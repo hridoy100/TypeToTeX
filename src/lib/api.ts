@@ -42,6 +42,7 @@ export interface Settings {
   editorFontSize: number;
   wordWrap: boolean;
   compileOnSave: boolean;
+  quickCompile: boolean;
 }
 
 export type Engine = "pdflatex" | "xelatex" | "lualatex";
@@ -61,6 +62,7 @@ export interface BuildOutcome {
   log: string;
   durationMs: number;
   cancelled: boolean;
+  quick: boolean;
 }
 
 export interface PdfSpot { page: number; x: number; y: number; width: number; height: number }
@@ -85,7 +87,8 @@ export const api = {
   renameEntry: (from: string, to: string) => call<void>("rename_entry", { from, to }),
   deleteEntry: (path: string) => call<void>("delete_entry", { path }),
   readBinary: async (path: string) => new Uint8Array(await call<ArrayBuffer>("read_binary", { path })),
-  compile: (mainFile: string, engine: Engine | null = null) => call<BuildOutcome>("compile", { mainFile, engine }),
+  compile: (mainFile: string, engine: Engine | null = null, quick = false) => call<BuildOutcome>("compile", { mainFile, engine, quick }),
+  importFiles: (sources: string[], destDir: string) => call<string[]>("import_files", { sources, destDir }),
   cancelCompile: () => call<void>("cancel_compile"),
   syncToPdf: (mainFile: string, file: string, line: number) => call<PdfSpot | null>("sync_to_pdf", { mainFile, file, line }),
   syncToSource: (mainFile: string, page: number, x: number, y: number) => call<SourceSpot | null>("sync_to_source", { mainFile, page, x, y }),

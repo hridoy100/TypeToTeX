@@ -140,7 +140,7 @@ mod tests {
             "\\documentclass{article}\n\\begin{document}\nFirst paragraph.\n\n\\input{ch/one}\n\\end{document}\n",
         )
         .unwrap();
-        assert!(build(dir.path(), "main.tex", None, &BuildHandle::default()).unwrap().ok);
+        assert!(build(dir.path(), "main.tex", None, crate::compile::Mode::Full, &BuildHandle::default()).unwrap().ok);
 
         let spot = forward(dir.path(), "main.tex", "ch/one.tex", 1).unwrap().expect("forward result");
         assert_eq!(spot.page, 1);

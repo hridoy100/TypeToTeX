@@ -34,7 +34,7 @@
         <span>Compile stopped</span>
       {:else if app.outcome}
         <span class="state" class:bad={!app.outcome.ok}>{app.outcome.ok ? "Compiled" : "Compile failed"}</span>
-        <span class="muted">{app.outcome.engine} · {seconds(app.outcome.durationMs)}s</span>
+        <span class="muted">{app.outcome.engine}{app.outcome.quick ? " · quick" : ""} · {seconds(app.outcome.durationMs)}s</span>
       {/if}
       <span class="spacer"></span>
       {#if errors}<span class="pill err">{errors} {errors === 1 ? "error" : "errors"}</span>{/if}

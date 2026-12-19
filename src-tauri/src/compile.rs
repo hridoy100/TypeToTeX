@@ -65,6 +65,16 @@ impl Engine {
     }
 }
 
+/// How thoroughly to build.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    /// latexmk: as many passes as needed, bibliography included.
+    Full,
+    /// One engine pass, images drawn as placeholder boxes. Much faster on big
+    /// documents; references come from the previous full build's .aux file.
+    Quick,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BuildOutcome {
@@ -76,6 +86,7 @@ pub struct BuildOutcome {
     pub log: String,
     pub duration_ms: u64,
     pub cancelled: bool,
+    pub quick: bool,
 }
 
 /// Lets the frontend stop a running build.
@@ -101,7 +112,7 @@ fn kill(pid: u32) {
     let _ = Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"]).status();
 }
 
-pub fn build(root: &Path, main_file: &str, engine: Option<Engine>, handle: &BuildHandle) -> Result<BuildOutcome> {
+pub fn build(root: &Path, main_file: &str, engine: Option<Engine>, mode: Mode, handle: &BuildHandle) -> Result<BuildOutcome> {
     let started = Instant::now();
     let started_wall = std::time::SystemTime::now();
     *handle.cancelled.lock().unwrap() = false;
@@ -118,7 +129,8 @@ pub fn build(root: &Path, main_file: &str, engine: Option<Engine>, handle: &Buil
 
     let mut console = String::new();
     let mut exited_ok = false;
-    let runs: Vec<(PathBuf, Vec<String>)> = if let Some(latexmk) = toolchain::find("latexmk") {
+    let latexmk = if mode == Mode::Full { toolchain::find("latexmk") } else { None };
+    let runs: Vec<(PathBuf, Vec<String>)> = if let Some(latexmk) = latexmk {
         vec![(
             latexmk,
             vec![
@@ -133,14 +145,21 @@ pub fn build(root: &Path, main_file: &str, engine: Option<Engine>, handle: &Buil
         )]
     } else {
         let tex = toolchain::find(engine.program()).ok_or(Error::NoTex(engine.program().into()))?;
-        let args: Vec<String> = vec![
+        let mut args: Vec<String> = vec![
             "-interaction=nonstopmode".into(),
             "-file-line-error".into(),
             "-synctex=1".into(),
             format!("-output-directory={}", out_dir.display()),
-            main_file.into(),
         ];
-        vec![(tex.clone(), args.clone()), (tex, args)]
+        if mode == Mode::Quick {
+            // Same job name keeps the PDF, .aux and SyncTeX files where a full build puts them.
+            args.push(format!("-jobname={stem}"));
+            args.push(format!("\\PassOptionsToPackage{{draft}}{{graphicx}}\\input{{{main_file}}}"));
+            vec![(tex, args)]
+        } else {
+            args.push(main_file.into());
+            vec![(tex.clone(), args.clone()), (tex, args)]
+        }
     };
 
     for (program, args) in runs {
@@ -190,6 +209,7 @@ pub fn build(root: &Path, main_file: &str, engine: Option<Engine>, handle: &Buil
         log,
         duration_ms: started.elapsed().as_millis() as u64,
         cancelled,
+        quick: mode == Mode::Quick,
     })
 }
 
@@ -265,20 +285,28 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("main.tex"), "\\documentclass{article}\\begin{document}Hi\\end{document}\n").unwrap();
         let handle = BuildHandle::default();
-        let ok = build(dir.path(), "main.tex", None, &handle).unwrap();
+        let ok = build(dir.path(), "main.tex", None, Mode::Full, &handle).unwrap();
         assert!(ok.ok, "{}", ok.log);
         assert_eq!(ok.pdf.as_deref(), Some(".typetex/build/main.pdf"));
         assert!(dir.path().join(".typetex/build/main.synctex.gz").exists());
 
         // Nothing changed: latexmk skips the run, which still counts as a success.
-        let again = build(dir.path(), "main.tex", None, &handle).unwrap();
+        let again = build(dir.path(), "main.tex", None, Mode::Full, &handle).unwrap();
         assert!(again.ok, "unchanged rebuild should succeed");
 
+        // Quick mode: one pass, same output files, still finds errors with lines.
+        let quick = build(dir.path(), "main.tex", None, Mode::Quick, &handle).unwrap();
+        assert!(quick.ok && quick.quick, "{}", quick.log);
+        assert!(dir.path().join(".typetex/build/main.synctex.gz").exists());
+
         std::fs::write(dir.path().join("main.tex"), "\\documentclass{article}\\begin{document}\n\\nosuchmacro\n\\end{document}\n").unwrap();
-        let bad = build(dir.path(), "main.tex", None, &handle).unwrap();
+        let bad = build(dir.path(), "main.tex", None, Mode::Full, &handle).unwrap();
         assert!(!bad.ok);
         let err = bad.diagnostics.iter().find(|d| d.severity == Severity::Error).unwrap();
         assert_eq!(err.file.as_deref(), Some("main.tex"));
         assert_eq!(err.line, Some(2));
+        let quick_bad = build(dir.path(), "main.tex", None, Mode::Quick, &handle).unwrap();
+        let err = quick_bad.diagnostics.iter().find(|d| d.severity == Severity::Error).unwrap();
+        assert_eq!((err.file.as_deref(), err.line), (Some("main.tex"), Some(2)));
     }
 }

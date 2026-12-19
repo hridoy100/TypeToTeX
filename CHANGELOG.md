@@ -12,4 +12,6 @@ TypeTeX 2 is a new app, rebuilt from the ground up on Tauri, Rust and Svelte.
 - TeX setup check with install steps for Windows, macOS and Linux
 - Templates for articles, theses and slides
 - Much smaller download (about 3 MB on Linux) with no bundled server
+- Drag files in from the desktop, drag to move within the tree, refresh button, and automatic refresh when files change on disk
+- Quick compile mode: one pass with image placeholders
 - Licensed MIT

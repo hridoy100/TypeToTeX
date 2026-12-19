@@ -15,7 +15,7 @@ class AppStore {
   active = $state<string | null>(null);
   openPaths = $state<string[]>([]);
   buffers = $state<Record<string, Buffer>>({});
-  settings = $state<Settings>({ recentProjects: [], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true });
+  settings = $state<Settings>({ recentProjects: [], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, quickCompile: false });
   /** The document that gets compiled (the one with \documentclass). */
   mainFile = $state<string | null>(null);
   /** Engine chosen for this project; null follows % !TeX program, else pdfLaTeX. */
@@ -35,6 +35,9 @@ class AppStore {
   /** The editor's cursor line, kept up to date for SyncTeX and the outline. */
   cursorLine = $state(1);
   private rebuildQueued = false;
+  private queuedQuick = false;
+  /** Bumped when an open file is reloaded from disk, so the editor can show the new text. */
+  diskReload = $state<{ path: string; seq: number } | null>(null);
   notices = $state<Notice[]>([]);
   private noticeId = 0;
 
@@ -152,11 +155,13 @@ class AppStore {
     if (this.settings.compileOnSave) this.compile();
   }
 
-  async compile() {
+  /** Compile the main document. `quick` overrides the quick-compile setting for this run. */
+  async compile(quick = this.settings.quickCompile) {
     if (!this.project) return;
     if (this.building) {
       // A compile is running; run once more when it finishes so the newest text is used.
       this.rebuildQueued = true;
+      this.queuedQuick = quick;
       return;
     }
     const main = this.mainFile ?? (this.active?.endsWith(".tex") ? this.active : null);
@@ -166,7 +171,7 @@ class AppStore {
     try {
       let outcome: BuildOutcome | undefined;
       try {
-        outcome = await api.compile(main, this.engine);
+        outcome = await api.compile(main, this.engine, quick);
         this.texMissing = false;
       } catch (e) {
         const text = String(e);
@@ -184,8 +189,44 @@ class AppStore {
     }
     if (this.rebuildQueued) {
       this.rebuildQueued = false;
-      this.compile();
+      this.compile(this.queuedQuick);
     }
+  }
+
+  /** Files changed on disk outside TypeTeX: refresh the tree and reload open files. */
+  async onDiskChange(changed: string[]) {
+    await this.refreshTree();
+    for (const path of this.openPaths) {
+      if (!changed.some((c) => isWithin(path, c))) continue;
+      const b = this.buffers[path];
+      const text = await api.readFile(path).catch(() => null);
+      if (text === null) continue; // deleted or unreadable; keep what's open
+      if (!b || text === b.saved) continue;
+      if (b.text !== b.saved) {
+        this.notify(`${path} changed on disk. Your unsaved edits are kept; save to overwrite.`);
+        b.saved = text;
+        continue;
+      }
+      this.buffers[path] = { text, saved: text };
+      this.diskReload = { path, seq: ++this.revealSeq };
+    }
+    if (changed.some((c) => c.endsWith(".tex") || c.endsWith(".bib"))) this.refreshIndex();
+  }
+
+  /** Copy files from elsewhere on disk into a project folder. */
+  async importFiles(sources: string[], destDir: string) {
+    const added = await this.attempt(() => api.importFiles(sources, destDir));
+    if (!added) return;
+    await this.refreshTree();
+    this.notify(added.length === 1 ? `Added ${added[0]}` : `Added ${added.length} items to ${destDir || "the project"}`);
+  }
+
+  /** Move a file or folder into another folder ("" is the project root). */
+  async moveInto(path: string, destDir: string) {
+    const name = path.slice(path.lastIndexOf("/") + 1);
+    const to = destDir ? `${destDir}/${name}` : name;
+    if (to === path || isWithin(destDir, path)) return;
+    await this.rename(path, to);
   }
 
   cancelCompile() {

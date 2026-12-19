@@ -4,28 +4,30 @@ import type { Entry } from "./api";
 const files = new Map<string, string>([
   ["main.tex", String.raw`\documentclass[11pt]{article}
 \usepackage{amsmath}
-\usepackage{graphicx}
-
-\title{Notes on Typesetting}
-\author{A. Writer}
-
+\title{Light Through a Prism}
+\author{TypeTeX demo}
 \begin{document}
 \maketitle
 
 \section{Introduction}
-TypeTeX compiles on your own computer. % no account needed
-Inline math like $e^{i\pi} + 1 = 0$ sits in the text, and display math
-gets its own line:
-\[
-  \int_0^1 x^2 \, dx = \frac{1}{3}
-\]
+White light splits into colours when it passes through glass.
+This note gives the rule that explains why.
+
+\section{Refraction}\label{sec:refraction}
+Each colour bends by a slightly different angle, set by the
+refractive index $n$ of the glass:
+\begin{equation}
+  n_1 \sin\theta_1 = n_2 \sin\theta_2
+\end{equation}
+Blue light has a larger $n$ than red light, so it bends more.
 
 \input{chapters/method}
 
 \end{document}
 `],
-  ["chapters/method.tex", String.raw`\section{Method}\label{sec:method}
-We refer back to Section~\ref{sec:method} here.
+  ["chapters/method.tex", String.raw`\section{Measurement}
+We measured the angle for six colours, using the rule from
+Section~\ref{sec:refraction}.
 `],
   ["refs.bib", "@book{knuth1984,\n  title={The TeXbook},\n  author={Knuth, Donald},\n  year={1984}\n}\n"],
 ]);
@@ -47,10 +49,18 @@ function buildTree(prefix = ""): Entry[] {
   return out.sort((a, b) => Number(b.isDir) - Number(a.isDir) || a.name.localeCompare(b.name));
 }
 
-let settings = { recentProjects: ["/demo/thesis", "/demo/paper-draft"], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true };
+let settings = { recentProjects: ["/demo/thesis", "/demo/paper-draft"], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, quickCompile: false };
+
+type Hook = (cmd: string, args: Record<string, any>, files: Map<string, string>) => Promise<unknown>;
 
 export async function demoBackend<T>(cmd: string, a: Record<string, any>): Promise<T> {
   const r = (v: unknown) => v as T;
+  // Recording scripts can plug in a real compiler here; returning undefined falls through.
+  const hook = (globalThis as { __typetexDemoHook?: Hook }).__typetexDemoHook;
+  if (hook) {
+    const answer = await hook(cmd, a, files);
+    if (answer !== undefined) return r(answer);
+  }
   switch (cmd) {
     case "open_project": return r({ root: a.path, name: a.path.split("/").pop(), tree: buildTree(), config: { mainFile: null, engine: null } });
     case "save_project_config": return r(undefined);
@@ -93,17 +103,20 @@ export async function demoBackend<T>(cmd: string, a: Record<string, any>): Promi
       return r(undefined);
     case "compile": {
       await new Promise((ok) => setTimeout(ok, 600));
-      const broken = (files.get(a.mainFile) ?? "").includes("\\nosuch");
+      const source = files.get(a.mainFile) ?? "";
+      const brokenLine = source.split("\n").findIndex((l) => l.includes("\\nosuch")) + 1;
+      const broken = brokenLine > 0;
       return r({
         ok: !broken,
         engine: "pdflatex",
         pdf: ".typetex/build/main.pdf",
-        durationMs: 612,
+        durationMs: a.quick ? 180 : 612,
         cancelled: false,
+        quick: !!a.quick,
         log: "This is pdfTeX (demo log)",
         diagnostics: [
-          ...(broken ? [{ severity: "error", file: a.mainFile, line: 12, message: "Undefined control sequence. (near \"\\nosuch\")" }] : []),
-          { severity: "warning", file: "chapters/method.tex", line: 2, message: "Reference `sec:results' on page 1 undefined" },
+          ...(broken ? [{ severity: "error", file: a.mainFile, line: brokenLine, message: "Undefined control sequence. (near \"\\nosuch\")" }] : []),
+          { severity: "warning", file: "chapters/method.tex", line: 2, message: "Reference `fig:prism' on page 1 undefined" },
           { severity: "info", file: "main.tex", line: 13, message: "Overfull \\hbox (4.2pt too wide)" },
         ],
       });
@@ -114,6 +127,7 @@ export async function demoBackend<T>(cmd: string, a: Record<string, any>): Promi
       const labels = [...files].flatMap(([file, text]) => [...text.matchAll(/\\label\{([^}]+)\}/g)].map((m) => ({ key: m[1], file, line: 1 })));
       return r({ labels, citations: [{ key: "knuth1984", title: "The TeXbook" }] });
     }
+    case "import_files": throw "Dropping files works in the desktop app";
     case "cancel_compile": return r(undefined);
     case "read_binary": {
       const { default: url } = await import("./demo-assets/sample.pdf?url");

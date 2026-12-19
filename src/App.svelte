@@ -13,7 +13,7 @@
   import SettingsSheet from "./lib/components/SettingsSheet.svelte";
   import Editor from "./lib/editor/Editor.svelte";
   import { app } from "./lib/store.svelte";
-  import { pickFolder } from "./lib/api";
+  import { inDesktopApp, pickFolder } from "./lib/api";
 
   let railOpen = $state(true);
   let railTab = $state<"files" | "outline">("files");
@@ -43,6 +43,14 @@
     if (app.project) {
       list.unshift(
         { id: "compile", title: "Compile", hint: "Ctrl ↵", run: () => app.compile() },
+        { id: "quick-once", title: "Quick compile once (one pass, image placeholders)", hint: "Ctrl ⇧ ↵", run: () => app.compile(true) },
+        { id: "full-once", title: "Full compile once (all passes and bibliography)", run: () => app.compile(false) },
+        {
+          id: "quick-mode",
+          title: app.settings.quickCompile ? "Turn off quick compile mode" : "Turn on quick compile mode",
+          run: () => app.updateSettings({ quickCompile: !app.settings.quickCompile }),
+        },
+        { id: "refresh", title: "Refresh files", run: () => app.refreshTree() },
         { id: "save", title: "Save", hint: "Ctrl S", run: () => app.saveAndMaybeCompile() },
         { id: "save-all", title: "Save all files", hint: "Ctrl ⇧ S", run: () => app.saveAll() },
         { id: "sync", title: "Show this line in the PDF", hint: "Ctrl Alt J", run: () => app.syncToPdf() },
@@ -85,7 +93,17 @@
     const onChange = (e: MediaQueryListEvent) => (systemDark = e.matches);
     mq.addEventListener("change", onChange);
     app.loadSettings();
-    return () => mq.removeEventListener("change", onChange);
+    // The backend watches the project folder and reports outside changes.
+    let unlisten: (() => void) | undefined;
+    if (inDesktopApp) {
+      import("@tauri-apps/api/event").then(({ listen }) =>
+        listen<string[]>("project-changed", (e) => app.onDiskChange(e.payload)).then((u) => (unlisten = u)),
+      );
+    }
+    return () => {
+      mq.removeEventListener("change", onChange);
+      unlisten?.();
+    };
   });
 
   function toggleTheme() {
@@ -135,7 +153,7 @@
       e.shiftKey ? app.saveAll() : app.saveAndMaybeCompile();
     } else if (e.key === "Enter") {
       e.preventDefault();
-      app.compile();
+      app.compile(e.shiftKey ? true : undefined);
     }
   }
 

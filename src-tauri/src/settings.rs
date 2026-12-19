@@ -16,6 +16,7 @@ pub struct Settings {
     pub editor_font_size: u32,
     pub word_wrap: bool,
     pub compile_on_save: bool,
+    pub quick_compile: bool,
 }
 
 impl Default for Settings {
@@ -26,6 +27,7 @@ impl Default for Settings {
             editor_font_size: 14,
             word_wrap: true,
             compile_on_save: true,
+            quick_compile: false,
         }
     }
 }

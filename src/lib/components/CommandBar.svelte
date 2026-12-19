@@ -31,6 +31,15 @@
   <div class="right">
     {#if app.project}
       <button class="btn" onclick={openFolder}><Icon name="folder" /> Open</button>
+      <button
+        class="btn quick"
+        class:on={app.settings.quickCompile}
+        title={app.settings.quickCompile
+          ? "Quick compile is on: one pass, images as placeholders. Click for full compiles."
+          : "Quick compile: one pass, images as placeholders. Faster on big documents. (Ctrl+Shift+Enter runs it once)"}
+        aria-pressed={app.settings.quickCompile}
+        onclick={() => app.updateSettings({ quickCompile: !app.settings.quickCompile })}
+      ><Icon name="bolt" /> Quick</button>
       {#if app.building}
         <button class="btn stop" onclick={() => app.cancelCompile()}><span class="spin"></span> Stop</button>
       {:else}
@@ -80,6 +89,7 @@
   .file { color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .unsaved { font-size: 11px; color: var(--accent); }
   .btn.primary kbd { color: rgb(255 255 255 / 0.75); border-color: rgb(255 255 255 / 0.3); }
+  .btn.quick.on { color: var(--accent); background: var(--accent-soft); }
   .btn.stop { border: 1px solid var(--rule); color: var(--ink); }
   .spin { width: 12px; height: 12px; border: 2px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }

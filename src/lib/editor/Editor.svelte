@@ -40,6 +40,7 @@
       keymap.of([
         { key: "Mod-s", run: () => (app.saveAndMaybeCompile(path), true), preventDefault: true },
         { key: "Mod-Enter", run: () => (app.compile(), true), preventDefault: true },
+        { key: "Mod-Shift-Enter", run: () => (app.compile(true), true), preventDefault: true },
         { key: "Mod-Alt-j", run: () => (app.syncToPdf(path), true), preventDefault: true },
         ...completionKeymap,
         { key: "Mod-b", run: wrapSelection("\\textbf{", "}") },
@@ -98,6 +99,18 @@
       effects: EditorView.scrollIntoView(line.from, { y: "center" }),
     });
     view.focus();
+  });
+
+  // An open file changed on disk: replace the text but keep undo history.
+  $effect(() => {
+    const r = app.diskReload;
+    if (!r || !view) return;
+    const text = app.buffers[r.path]?.text ?? "";
+    if (r.path === shown) {
+      if (view.state.doc.toString() !== text) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+    } else {
+      states.delete(r.path);
+    }
   });
 
   $effect(() => {

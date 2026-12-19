@@ -102,6 +102,29 @@ impl Workspace {
         Ok(())
     }
 
+    /// Copy files or folders from elsewhere on disk into `dest_dir` (project-relative).
+    /// Names that already exist get " 2", " 3"... added. Returns the new paths.
+    pub fn import(&self, sources: &[PathBuf], dest_dir: &str) -> Result<Vec<String>> {
+        let dest = self.resolve(dest_dir)?;
+        if !dest.is_dir() {
+            return Err(Error::NotADirectory(dest_dir.to_string()));
+        }
+        let mut added = Vec::new();
+        for src in sources {
+            let src = fs::canonicalize(src).map_err(|_| Error::NotFound(src.display().to_string()))?;
+            // Copying a folder into itself would never finish.
+            if dest.starts_with(&src) {
+                return Err(Error::OutsideProject(src.display().to_string()));
+            }
+            let name = src.file_name().ok_or_else(|| Error::NotFound(src.display().to_string()))?;
+            let target = free_name(&dest, &name.to_string_lossy());
+            copy_recursive(&src, &target)?;
+            let rel = target.strip_prefix(&self.root).unwrap_or(&target);
+            added.push(rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"));
+        }
+        Ok(added)
+    }
+
     pub fn delete(&self, rel: &str) -> Result<()> {
         let path = self.resolve(rel)?;
         if path == self.root {
@@ -114,6 +137,32 @@ impl Workspace {
         }
         Ok(())
     }
+}
+
+/// `dir/name`, or `dir/stem 2.ext`, `dir/stem 3.ext`... if that is taken.
+fn free_name(dir: &Path, name: &str) -> PathBuf {
+    let first = dir.join(name);
+    if !first.exists() {
+        return first;
+    }
+    let (stem, ext) = match name.rfind('.') {
+        Some(i) if i > 0 => (&name[..i], &name[i..]),
+        _ => (name, ""),
+    };
+    (2..).map(|n| dir.join(format!("{stem} {n}{ext}"))).find(|p| !p.exists()).unwrap()
+}
+
+fn copy_recursive(src: &Path, dst: &Path) -> Result<()> {
+    if src.is_dir() {
+        fs::create_dir_all(dst)?;
+        for item in fs::read_dir(src)? {
+            let item = item?;
+            copy_recursive(&item.path(), &dst.join(item.file_name()))?;
+        }
+    } else {
+        fs::copy(src, dst)?;
+    }
+    Ok(())
 }
 
 fn walk(dir: &Path, prefix: &str) -> Result<Vec<Entry>> {
@@ -189,5 +238,25 @@ mod tests {
         ws.delete("figures").unwrap();
         assert!(!ws.resolve("figures").unwrap().exists());
         assert!(ws.delete("").is_err());
+    }
+
+    #[test]
+    fn imports_files_and_folders_without_overwriting() {
+        let (_d, ws) = project();
+        let outside = tempfile::tempdir().unwrap();
+        fs::write(outside.path().join("main.tex"), "other").unwrap();
+        fs::create_dir(outside.path().join("img")).unwrap();
+        fs::write(outside.path().join("img/a.png"), "png").unwrap();
+
+        let added = ws.import(&[outside.path().join("main.tex"), outside.path().join("img")], "chapters").unwrap();
+        assert_eq!(added, ["chapters/main.tex", "chapters/img"]);
+        assert_eq!(ws.read("chapters/img/a.png").unwrap(), "png");
+
+        let again = ws.import(&[outside.path().join("main.tex")], "").unwrap();
+        assert_eq!(again, ["main 2.tex"]);
+        assert_eq!(ws.read("main.tex").unwrap(), "\\documentclass{article}");
+
+        // A folder can't be dropped into itself.
+        assert!(ws.import(&[ws.resolve("chapters").unwrap()], "chapters").is_err());
     }
 }

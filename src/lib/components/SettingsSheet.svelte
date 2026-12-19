@@ -47,6 +47,11 @@
     <input type="checkbox" checked={app.settings.compileOnSave} onchange={(e) => app.updateSettings({ compileOnSave: e.currentTarget.checked })} />
   </label>
 
+  <label class="row">
+    <span>Quick compile <small>One pass with images as placeholders. Faster; run a full compile for final output.</small></span>
+    <input type="checkbox" checked={app.settings.quickCompile} onchange={(e) => app.updateSettings({ quickCompile: e.currentTarget.checked })} />
+  </label>
+
   {#if app.project}
     <label class="row">
       <span>Main document</span>
@@ -74,6 +79,7 @@
   h3:first-child { margin-top: 0; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--rule); }
   .row > span { color: var(--ink-soft); }
+  .row small { display: block; font-size: 11.5px; color: var(--ink-faint); max-width: 320px; }
   .seg { display: flex; border: 1px solid var(--rule); border-radius: 7px; overflow: hidden; }
   .seg button { padding: 4px 12px; }
   .seg button.on { background: var(--accent); color: white; }

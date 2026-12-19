@@ -3,14 +3,105 @@
   import Icon from "./Icon.svelte";
   import TreeNode from "./TreeNode.svelte";
   import type { Entry } from "../api";
-  import { confirmAction } from "../api";
+  import { confirmAction, inDesktopApp } from "../api";
+  import { onMount } from "svelte";
   import { app } from "../store.svelte";
-  import { dirname, joinPath, validName } from "../paths";
+  import { dirname, isWithin, joinPath, validName } from "../paths";
 
   const expanded = new SvelteSet<string>();
   let renaming = $state<string | null>(null);
   let menu = $state<{ x: number; y: number; entry: Entry | null } | null>(null);
   let creating = $state<{ dir: string; isDir: boolean } | null>(null);
+
+  let refreshing = $state(false);
+  async function refresh() {
+    refreshing = true;
+    await app.refreshTree();
+    setTimeout(() => (refreshing = false), 300);
+  }
+
+  // ---- Dropping and dragging -------------------------------------------
+  // `dropTarget` is the folder that would receive a drop: a folder path, or ""
+  // for the project root. null means nothing is being dragged over the tree.
+  let dropTarget = $state<string | null>(null);
+  let treeEl: HTMLElement;
+
+  /** Which folder is under this point in the window? */
+  function folderAt(x: number, y: number): string | null {
+    const el = document.elementFromPoint(x, y);
+    if (!el || !treeEl.contains(el)) return null;
+    const row = el.closest<HTMLElement>("[data-path]");
+    if (!row) return "";
+    const path = row.dataset.path!;
+    return row.dataset.dir ? path : dirname(path);
+  }
+
+  // Files dragged in from Finder / Explorer / a file manager (desktop app only).
+  onMount(() => {
+    if (!inDesktopApp) return;
+    let unlisten: (() => void) | undefined;
+    let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+    import("@tauri-apps/api/webview").then(({ getCurrentWebview }) =>
+      getCurrentWebview()
+        .onDragDropEvent((event) => {
+          const p = event.payload;
+          if (p.type === "leave") return void (dropTarget = null);
+          const dpr = window.devicePixelRatio || 1;
+          const target = folderAt(p.position.x / dpr, p.position.y / dpr);
+          if (p.type === "over" || p.type === "enter") {
+            if (target !== dropTarget && target) {
+              // Hovering a closed folder opens it, so you can drop deeper.
+              clearTimeout(hoverTimer);
+              hoverTimer = setTimeout(() => expanded.add(target), 700);
+            }
+            dropTarget = target;
+          } else if (p.type === "drop") {
+            dropTarget = null;
+            if (target !== null && p.paths.length) {
+              if (target) expanded.add(target);
+              app.importFiles(p.paths, target);
+            }
+          }
+        })
+        .then((u) => (unlisten = u)),
+    );
+    return () => unlisten?.();
+  });
+
+  // Moving files inside the tree, with pointer events (works in every webview).
+  let dragging = $state<{ path: string; name: string; x: number; y: number } | null>(null);
+  let pressed: { path: string; name: string; x: number; y: number } | null = null;
+  let suppressClick = false;
+
+  function onPointerDown(e: PointerEvent) {
+    if (e.button !== 0) return;
+    const row = (e.target as HTMLElement).closest<HTMLElement>("button[data-path]");
+    if (!row) return;
+    pressed = { path: row.dataset.path!, name: row.textContent?.trim() ?? "", x: e.clientX, y: e.clientY };
+  }
+
+  function onPointerMove(e: PointerEvent) {
+    if (!pressed) return;
+    if (!dragging && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 5) return;
+    dragging = { ...pressed, name: pressed.path.slice(pressed.path.lastIndexOf("/") + 1), x: e.clientX, y: e.clientY };
+    const target = folderAt(e.clientX, e.clientY);
+    // Can't drop a folder into itself or its own subfolders.
+    dropTarget = target !== null && !isWithin(target, pressed.path) ? target : null;
+  }
+
+  async function onPointerUp() {
+    const d = dragging, target = dropTarget;
+    pressed = null;
+    if (!d) return;
+    dragging = null;
+    dropTarget = null;
+    suppressClick = true;
+    setTimeout(() => (suppressClick = false), 0);
+    if (target !== null && target !== dirname(d.path)) {
+      if (target) expanded.add(target);
+      await app.moveInto(d.path, target);
+    }
+  }
 
   function toggle(path: string) {
     expanded.has(path) ? expanded.delete(path) : expanded.add(path);
@@ -60,12 +151,22 @@
   }
 </script>
 
-<svelte:window onclick={() => (menu = null)} />
+<svelte:window onclick={() => (menu = null)} onpointermove={onPointerMove} onpointerup={onPointerUp} />
 
-<section class="tree" oncontextmenu={(e) => openMenu(e, null)} role="tree" tabindex="-1">
+<section
+  class="tree"
+  class:drop-root={dropTarget === ""}
+  bind:this={treeEl}
+  oncontextmenu={(e) => openMenu(e, null)}
+  onpointerdown={onPointerDown}
+  onclickcapture={(e) => { if (suppressClick) { e.stopPropagation(); e.preventDefault(); } }}
+  role="tree"
+  tabindex="-1"
+>
   <header>
-    <span></span>
+    <span class="hint">{dropTarget !== null ? `Drop into ${dropTarget || "the project"}` : ""}</span>
     <div>
+      <button class="btn icon" class:spin={refreshing} title="Refresh" onclick={refresh}><Icon name="refresh" /></button>
       <button class="btn icon" title="New file" onclick={() => startCreate(false)}><Icon name="plus" /></button>
       <button class="btn icon" title="New folder" onclick={() => startCreate(true)}><Icon name="folder-plus" /></button>
     </div>
@@ -82,10 +183,14 @@
 
   <ul>
     {#each app.tree as entry (entry.path)}
-      <TreeNode {entry} depth={0} {expanded} {renaming} onToggle={toggle} onMenu={openMenu} onRenameDone={finishRename} />
+      <TreeNode {entry} depth={0} {expanded} {renaming} {dropTarget} onToggle={toggle} onMenu={openMenu} onRenameDone={finishRename} />
     {/each}
   </ul>
 </section>
+
+{#if dragging}
+  <div class="ghost" style:left="{dragging.x + 12}px" style:top="{dragging.y + 8}px">{dragging.name}</div>
+{/if}
 
 {#if menu}
   <div class="menu" style:left="{menu.x}px" style:top="{menu.y}px" role="menu">
@@ -104,7 +209,15 @@
 {/if}
 
 <style>
-  .tree { height: 100%; overflow: auto; padding: 4px 8px 24px; }
+  .tree { height: 100%; overflow: auto; padding: 4px 8px 24px; user-select: none; }
+  .tree.drop-root { box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent-soft) 40%, transparent); }
+  .hint { font-size: 11px; text-transform: none; letter-spacing: 0; color: var(--accent); }
+  .spin :global(svg) { animation: spin 0.5s linear; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .ghost {
+    position: fixed; z-index: 80; pointer-events: none; padding: 3px 10px; border-radius: 6px;
+    background: var(--ink); color: var(--paper); font-size: 12px; box-shadow: 0 6px 16px rgb(0 0 0 / 0.2);
+  }
   header {
     display: flex;
     align-items: center;

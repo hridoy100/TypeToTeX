@@ -1,12 +1,11 @@
 <p align="center">
-  <img src="src-tauri/icons/128x128@2x.png" width="96" height="96" alt="TypeTeX icon">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
+    <img src="docs/hero-light.svg" alt="TypeTeX: write LaTeX and see it typeset. LaTeX source appears in an editor and becomes a typeset PDF page, offline" width="900">
+  </picture>
 </p>
 
-<h1 align="center">TypeTeX</h1>
-
-<p align="center"><strong>Write LaTeX. See it typeset. Everything stays on your computer.</strong><br>
-A small, fast LaTeX editor for Windows, macOS and Linux. No account, no upload, no compile limits.</p>
-
+<h3 align="center">Download TypeTeX</h3>
 <p align="center">
   <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Windows-Setup.exe"><b>Windows</b></a> ·
   <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Mac-AppleSilicon.dmg"><b>macOS (Apple Silicon)</b></a> ·
@@ -15,10 +14,20 @@ A small, fast LaTeX editor for Windows, macOS and Linux. No account, no upload, 
   <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Linux.deb"><b>Linux (.deb)</b></a>
 </p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
-  <img src="docs/screenshot-light.png" alt="TypeTeX with a LaTeX file open on the left and the typeset PDF on the right">
-</picture>
+<p align="center">
+  <a href="https://github.com/hridoy100/TypeTeX/releases/latest"><img src="https://img.shields.io/github/v/release/hridoy100/TypeTeX?style=flat-square&labelColor=1D1B24&color=4F46E5&label=Release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4F46E5?style=flat-square&labelColor=1D1B24" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-1D1B24?style=flat-square" alt="Windows, macOS and Linux">
+</p>
+
+# TypeTeX
+
+**Write LaTeX. See it typeset. Everything stays on your computer.** A small, fast LaTeX editor for Windows, macOS and Linux. No account, no upload, no compile limits.
+
+<p align="center">
+  <img src="docs/demo.gif" alt="TypeTeX demo: compile with Ctrl+Enter, format with Ctrl+I and Ctrl+B, autocomplete a reference, double-click the PDF to jump to the source, Ctrl+Alt+J to jump back, and Ctrl+K for every command" width="900">
+</p>
+<p align="center"><sub><a href="docs/demo.mp4">Watch as MP4</a></sub></p>
 
 ## What it does
 
@@ -28,10 +37,25 @@ A small, fast LaTeX editor for Windows, macOS and Linux. No account, no upload, 
 - **Helpful editor.** LaTeX highlighting, autocomplete for commands, environments, `\ref` labels and `\cite` keys, Ctrl+B / I / M for bold, italic and math, find and replace, an outline of your headings.
 - **Command palette.** Ctrl+K finds any action or file.
 - **Your folders, your files.** Open any folder as a project. Nothing is copied or uploaded. Build output goes in a hidden `.typetex` folder.
+- **Drag and drop.** Drop files or folders from Finder or Explorer onto the file tree to add them, and drag inside the tree to move things. Changes made outside TypeTeX (another editor, git) show up by themselves.
+- **Quick compile.** One pass with images as placeholders for fast previews of big documents. Turn it on with the Quick button, or press Ctrl+Shift+Enter for a single quick run.
 - **Starts you off.** New projects from Blank, Article, Thesis or Slides templates.
 - **Checks your TeX setup** and tells you exactly what to install if something is missing.
 - **pdfLaTeX, XeLaTeX or LuaLaTeX**, chosen per project or with a `% !TeX program = xelatex` line.
 - Light and dark themes. A 3 MB app with no bundled server.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Editor with the outline and the PDF preview](docs/screenshots/editor-and-pdf.png) | ![Dark theme with the problems list](docs/screenshots/dark.png) |
+| Source, outline and PDF side by side | Dark theme, with errors you can click |
+| ![Autocomplete suggesting a label](docs/screenshots/autocomplete.png) | ![Command palette](docs/screenshots/command-palette.png) |
+| Autocomplete for labels, citations and commands | Ctrl+K for every action and file |
+| ![TeX setup check](docs/screenshots/tex-setup.png) | ![New project from a template](docs/screenshots/new-project.png) |
+| TeX setup tells you what to install | Start from a template |
+| ![Welcome screen](docs/screenshots/welcome.png) | ![Settings](docs/screenshots/settings.png) |
+| Recent projects | Settings, per project and global |
 
 ## Install
 
@@ -63,6 +87,7 @@ sudo apt install texlive-latex-extra texlive-fonts-recommended latexmk
 | Keys | Action |
 |---|---|
 | Ctrl/⌘ Enter | Compile |
+| Ctrl/⌘ Shift Enter | Quick compile once |
 | Ctrl/⌘ S | Save, and compile if that's on (Shift saves all) |
 | Ctrl/⌘ K | Command palette |
 | Ctrl/⌘ B / I / M | Bold, italic, inline math (press again to undo) |
@@ -101,6 +126,7 @@ src/                    interface
   lib/components/       command bar, file tree, PDF viewer, dialogs
 src-tauri/src/          backend
   workspace.rs          project folder access, confined to the project root
+  watcher.rs            notices outside changes to the project folder
   compile.rs            runs latexmk (or the engine) into .typetex/build
   diagnostics.rs        turns the TeX log into errors and warnings with file:line
   synctex.rs            source to PDF and PDF to source
@@ -113,4 +139,5 @@ src-tauri/src/          backend
 
 ## License
 
-[MIT](LICENSE) © Raihan
+TypeTeX is free and open source under the [MIT License](LICENSE). Copyright © 2026 Raihan.
+You can use, change and share it, including commercially, as long as the copyright notice stays with it.

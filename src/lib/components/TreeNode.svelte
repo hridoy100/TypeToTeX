@@ -9,6 +9,7 @@
     depth,
     expanded,
     renaming,
+    dropTarget,
     onToggle,
     onMenu,
     onRenameDone,
@@ -17,6 +18,7 @@
     depth: number;
     expanded: Set<string>;
     renaming: string | null;
+    dropTarget: string | null;
     onToggle: (path: string) => void;
     onMenu: (e: MouseEvent, entry: Entry) => void;
     onRenameDone: (entry: Entry, name: string | null) => void;
@@ -53,6 +55,9 @@
     <button
       class="row"
       class:active={app.active === entry.path}
+      class:drop={entry.isDir && dropTarget === entry.path}
+      data-path={entry.path}
+      data-dir={entry.isDir ? "1" : undefined}
       style:padding-left="{8 + depth * 14}px"
       onclick={activate}
       oncontextmenu={(e) => onMenu(e, entry)}
@@ -72,7 +77,7 @@
   {#if entry.isDir && open && entry.children}
     <ul>
       {#each entry.children as child (child.path)}
-        <TreeNode entry={child} depth={depth + 1} {expanded} {renaming} {onToggle} {onMenu} {onRenameDone} />
+        <TreeNode entry={child} depth={depth + 1} {expanded} {renaming} {dropTarget} {onToggle} {onMenu} {onRenameDone} />
       {/each}
     </ul>
   {/if}
@@ -94,6 +99,7 @@
   }
   button.row:hover { background: var(--paper-sunk); color: var(--ink); }
   .row.active { background: var(--accent-soft); color: var(--ink); }
+  .row.drop { background: var(--accent-soft); outline: 1.5px dashed var(--accent); outline-offset: -1.5px; color: var(--ink); }
   .chev { width: 12px; display: inline-flex; transition: transform 0.12s; }
   .chev.open { transform: rotate(90deg); }
   .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

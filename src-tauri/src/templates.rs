@@ -256,7 +256,7 @@ mod tests {
         let ids: &[&str] = if has_pgf { &["blank", "article", "thesis", "slides"] } else { &["blank", "article", "thesis"] };
         for &id in ids {
             let made = create(dir.path(), id, id).unwrap();
-            let out = crate::compile::build(&made, "main.tex", None, &Default::default()).unwrap();
+            let out = crate::compile::build(&made, "main.tex", None, crate::compile::Mode::Full, &Default::default()).unwrap();
             assert!(out.ok, "{id} failed: {:?}", out.diagnostics);
         }
     }

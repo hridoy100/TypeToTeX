@@ -9,6 +9,7 @@ mod settings;
 mod synctex;
 mod templates;
 mod toolchain;
+mod watcher;
 mod workspace;
 
 use std::path::PathBuf;
@@ -25,6 +26,8 @@ struct AppState {
     settings: Mutex<Settings>,
     settings_path: PathBuf,
     build: BuildHandle,
+    /// Dropped (and so stopped) when another project opens.
+    watcher: Mutex<Option<watcher::ProjectWatcher>>,
 }
 
 impl AppState {
@@ -45,7 +48,7 @@ struct OpenedProject {
 }
 
 #[tauri::command]
-fn open_project(path: String, state: State<AppState>) -> Result<OpenedProject> {
+fn open_project(path: String, app: tauri::AppHandle, state: State<AppState>) -> Result<OpenedProject> {
     let ws = Workspace::open(&path)?;
     let opened = OpenedProject {
         root: ws.root().display().to_string(),
@@ -62,6 +65,8 @@ fn open_project(path: String, state: State<AppState>) -> Result<OpenedProject> {
         settings.remember_project(ws.root());
         settings.save(&state.settings_path)?;
     }
+    // Watching is a convenience: if the OS refuses, the refresh button still works.
+    *state.watcher.lock().unwrap() = watcher::watch(app, ws.root().to_path_buf()).ok();
     *state.workspace.lock().unwrap() = Some(ws);
     Ok(opened)
 }
@@ -92,6 +97,12 @@ fn rename_entry(from: String, to: String, state: State<AppState>) -> Result<()> 
 }
 
 #[tauri::command]
+fn import_files(sources: Vec<String>, dest_dir: String, state: State<AppState>) -> Result<Vec<String>> {
+    let sources: Vec<PathBuf> = sources.into_iter().map(PathBuf::from).collect();
+    state.with_workspace(|ws| ws.import(&sources, &dest_dir))
+}
+
+#[tauri::command]
 fn delete_entry(path: String, state: State<AppState>) -> Result<()> {
     state.with_workspace(|ws| ws.delete(&path))
 }
@@ -104,10 +115,11 @@ fn read_binary(path: String, state: State<AppState>) -> Result<Response> {
 }
 
 #[tauri::command]
-async fn compile(main_file: String, engine: Option<Engine>, state: State<'_, AppState>) -> Result<BuildOutcome> {
+async fn compile(main_file: String, engine: Option<Engine>, quick: Option<bool>, state: State<'_, AppState>) -> Result<BuildOutcome> {
     let root = project_root(&state)?;
     let handle = state.build.clone();
-    tauri::async_runtime::spawn_blocking(move || compile::build(&root, &main_file, engine, &handle))
+    let mode = if quick.unwrap_or(false) { compile::Mode::Quick } else { compile::Mode::Full };
+    tauri::async_runtime::spawn_blocking(move || compile::build(&root, &main_file, engine, mode, &handle))
         .await
         .map_err(|e| Error::Io(std::io::Error::other(e.to_string())))?
 }
@@ -192,6 +204,7 @@ pub fn run() {
                 settings: Mutex::new(Settings::load(&settings_path)),
                 settings_path,
                 build: BuildHandle::default(),
+                watcher: Mutex::new(None),
             });
             Ok(())
         })
@@ -203,6 +216,7 @@ pub fn run() {
             create_entry,
             rename_entry,
             delete_entry,
+            import_files,
             read_binary,
             compile,
             cancel_compile,
