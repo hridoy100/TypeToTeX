@@ -1,6 +1,6 @@
 [package]
 name = "typetex"
-version = "2.0.1"
+version = "2.0.2"
 description = "TypeTeX: a fast, offline LaTeX editor"
 authors = ["Raihanul Alam Hridoy <raihanul.hridoy100@gmail.com>"]
 license = "PolyForm-Noncommercial-1.0.0"

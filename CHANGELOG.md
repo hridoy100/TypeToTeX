@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.2
+
+- Downloads are now simply TypeTeX.exe, TypeTeX.dmg, TypeTeX.AppImage and TypeTeX.deb
+- One Mac download that runs natively on both Apple Silicon and Intel
+
 ## 2.0.1
 
 - Licence changed to the PolyForm Noncommercial License 1.0.0: free for non-commercial use, not for commercial use. Copies of 2.0.0 stay under MIT.

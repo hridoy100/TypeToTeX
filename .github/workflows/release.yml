@@ -1,12 +1,15 @@
 name: Release
 
-# Builds installers for Windows, macOS (Apple Silicon and Intel) and Linux.
+# Builds installers for Windows, macOS (one universal build for Apple Silicon
+# and Intel) and Linux, named TypeTeX.exe, TypeTeX.dmg, TypeTeX.AppImage and
+# TypeTeX.deb.
 #
 # - On a pull request: builds every platform to prove the installers still
 #   build, and keeps them as downloadable workflow artifacts. Nothing is published.
 # - On a push to main (or a v* tag, or a manual run): if there is no published
 #   release yet for the version in package.json, builds and publishes one as
-#   v<version>, with copies under fixed names so the README download links work.
+#   v<version>. The file names stay the same across versions, so the README
+#   download links (releases/latest/download/...) always work.
 #   To ship a new version, bump "version" in package.json, Cargo.toml and
 #   tauri.conf.json and merge.
 on:
@@ -63,14 +66,10 @@ jobs:
           - name: windows
             os: windows-latest
             args: --bundles nsis
-          - name: macos-apple-silicon
+          - name: macos
             os: macos-latest
-            args: --target aarch64-apple-darwin --bundles dmg
-            rust_target: aarch64-apple-darwin
-          - name: macos-intel
-            os: macos-latest
-            args: --target x86_64-apple-darwin --bundles dmg
-            rust_target: x86_64-apple-darwin
+            args: --target universal-apple-darwin --bundles dmg
+            rust_target: aarch64-apple-darwin,x86_64-apple-darwin
           - name: linux
             os: ubuntu-22.04
             args: --bundles appimage,deb
@@ -92,19 +91,8 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev patchelf
       - run: npm ci
-      - uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          # Empty tag on pull requests: build only, no release.
-          tagName: ${{ needs.prepare.outputs.release == 'true' && needs.prepare.outputs.tag || '' }}
-          releaseName: TypeTeX ${{ needs.prepare.outputs.tag }}
-          releaseBody: |
-            Download for your system below. See the README for install steps.
-            These builds are not code-signed yet: on Windows choose More info, then Run anyway; on macOS right-click the app and choose Open the first time.
-          releaseDraft: true
-          releaseCommitish: ${{ github.sha }}
-          args: ${{ matrix.args }}
+      - name: Build installers
+        run: npx tauri build ${{ matrix.args }}
       - name: Keep installers as workflow artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -116,8 +104,7 @@ jobs:
             src-tauri/target/**/release/bundle/appimage/*.AppImage
             src-tauri/target/**/release/bundle/deb/*.deb
 
-  # Add copies under fixed names (so releases/latest/download/... links keep
-  # working across versions), then publish the draft.
+  # Rename the installers to plain TypeTeX.* names and publish the release.
   publish:
     needs: [prepare, build]
     if: needs.prepare.outputs.release == 'true'
@@ -126,21 +113,29 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       TAG: ${{ needs.prepare.outputs.tag }}
     steps:
-      - name: Copy assets to fixed names and publish
+      - uses: actions/download-artifact@v4
+        with:
+          path: built
+      - name: Rename installers and publish
         run: |
           set -euo pipefail
-          mkdir out && cd out
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*'
-          ls -la
-          copy() {
-            src=$(ls $1 2>/dev/null | head -1 || true)
-            if [ -z "$src" ]; then echo "::error::no asset matching $1"; exit 1; fi
-            cp "$src" "$2"; echo "$src -> $2"
+          find built -type f | sort
+          mkdir out
+          pick() {
+            src=$(find built -type f -name "$1" | head -1)
+            if [ -z "$src" ]; then echo "::error::no installer matching $1"; exit 1; fi
+            cp "$src" "out/$2"; echo "$src -> $2"
           }
-          copy '*_x64-setup.exe'   TypeTeX-Windows-Setup.exe
-          copy '*_aarch64.dmg'     TypeTeX-Mac-AppleSilicon.dmg
-          copy '*_x64.dmg'         TypeTeX-Mac-Intel.dmg
-          copy '*_amd64.AppImage'  TypeTeX-Linux.AppImage
-          copy '*_amd64.deb'       TypeTeX-Linux.deb
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber TypeTeX-Windows-Setup.exe TypeTeX-Mac-AppleSilicon.dmg TypeTeX-Mac-Intel.dmg TypeTeX-Linux.AppImage TypeTeX-Linux.deb
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          pick '*-setup.exe'  TypeTeX.exe
+          pick '*.dmg'        TypeTeX.dmg
+          pick '*.AppImage'   TypeTeX.AppImage
+          pick '*.deb'        TypeTeX.deb
+          # Replace a leftover draft for this tag, if any.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
+          fi
+          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "TypeTeX $TAG" \
+            --notes "Download for your system below. TypeTeX.dmg works on both Apple Silicon and Intel Macs. See the README for install steps.
+
+          These builds are not code-signed yet: on Windows choose More info, then Run anyway; on macOS right-click the app and choose Open the first time."
