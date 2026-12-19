@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.1
+
+- Licence changed to the PolyForm Noncommercial License 1.0.0: free for non-commercial use, not for commercial use. Copies of 2.0.0 stay under MIT.
+- New download buttons in the README
+
 ## 2.0.0
 
 TypeTeX 2 is a new app, rebuilt from the ground up on Tauri, Rust and Svelte.

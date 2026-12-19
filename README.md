@@ -7,16 +7,17 @@
 
 <h3 align="center">Download TypeTeX</h3>
 <p align="center">
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Windows-Setup.exe"><b>Windows</b></a> ·
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Mac-AppleSilicon.dmg"><b>macOS (Apple Silicon)</b></a> ·
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Mac-Intel.dmg"><b>macOS (Intel)</b></a> ·
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Linux.AppImage"><b>Linux (AppImage)</b></a> ·
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Linux.deb"><b>Linux (.deb)</b></a>
+  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Mac-AppleSilicon.dmg"><img src="docs/download/macos-apple-silicon.svg" alt="Download TypeTeX for macOS (Apple Silicon)" width="420"></a><br>
+  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Mac-Intel.dmg"><img src="docs/download/macos-intel.svg" alt="Download TypeTeX for macOS (Intel)" width="420"></a><br>
+  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Windows-Setup.exe"><img src="docs/download/windows.svg" alt="Download TypeTeX for Windows" width="420"></a><br>
+  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Linux.AppImage"><img src="docs/download/linux-appimage.svg" alt="Download TypeTeX for Linux (AppImage)" width="420"></a><br>
+  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Linux.deb"><img src="docs/download/linux-deb.svg" alt="Download TypeTeX for Linux (.deb)" width="420"></a>
 </p>
+<p align="center"><sub>Free for personal, educational and other non-commercial use. <a href="#license">Not for commercial use.</a></sub></p>
 
 <p align="center">
   <a href="https://github.com/hridoy100/TypeTeX/releases/latest"><img src="https://img.shields.io/github/v/release/hridoy100/TypeTeX?style=flat-square&labelColor=1D1B24&color=4F46E5&label=Release" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4F46E5?style=flat-square&labelColor=1D1B24" alt="MIT license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial-4F46E5?style=flat-square&labelColor=1D1B24" alt="PolyForm Noncommercial license"></a>
   <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-1D1B24?style=flat-square" alt="Windows, macOS and Linux">
 </p>
 
@@ -139,5 +140,8 @@ src-tauri/src/          backend
 
 ## License
 
-TypeTeX is free and open source under the [MIT License](LICENSE). Copyright © 2026 Raihan.
-You can use, change and share it, including commercially, as long as the copyright notice stays with it.
+TypeTeX is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). Copyright © 2026 Raihan.
+
+**Not for commercial use.** You're free to use, study, change and share TypeTeX for personal projects, study, research, teaching, hobby work, and at charities, schools and government bodies. Using it to make money, inside a company, or as part of a paid product or service is not allowed without a separate commercial licence. To ask about one, [open an issue](https://github.com/hridoy100/TypeTeX/issues).
+
+Versions released before 2.0.1 were published under the MIT License, and those copies stay MIT.
