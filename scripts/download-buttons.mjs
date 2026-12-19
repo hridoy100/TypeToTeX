@@ -12,11 +12,11 @@ const linux = `<path d="M12.504 0c-.155 0-.315.008-.48.021-4.226.333-3.105 4.807
 const windows = '<path d="M1.5 1.5h9.75v9.75H1.5zM12.75 1.5h9.75v9.75h-9.75zM1.5 12.75h9.75v9.75H1.5zM12.75 12.75h9.75v9.75h-9.75z"/>';
 
 const buttons = [
-  { file: "macos-apple-silicon", icon: apple, os: "macOS", note: "Apple Silicon" },
-  { file: "macos-intel", icon: apple, os: "macOS", note: "Intel" },
-  { file: "windows", icon: windows, os: "Windows", note: "" },
-  { file: "linux-appimage", icon: linux, os: "Linux", note: "AppImage" },
-  { file: "linux-deb", icon: linux, os: "Linux", note: ".deb" },
+  { file: "macos-apple-silicon", color: "#1D1D1F", icon: apple, os: "macOS", note: "Apple Silicon" },
+  { file: "macos-intel", color: "#52525B", icon: apple, os: "macOS", note: "Intel" },
+  { file: "windows", color: "#0067C0", icon: windows, os: "Windows", note: "" },
+  { file: "linux-appimage", color: "#0F766E", icon: linux, os: "Linux", note: "AppImage" },
+  { file: "linux-deb", color: "#C2410C", icon: linux, os: "Linux", note: ".deb" },
 ];
 
 const W = 660, H = 72, PAD = 7; // PAD: transparent space so stacked buttons do not touch
@@ -27,10 +27,10 @@ for (const b of buttons) {
   const label = `Download TypeTeX for ${b.os}`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H + 2 * PAD}" viewBox="0 -${PAD} ${W} ${H + 2 * PAD}" role="img" aria-label="${label} (${right})">
   <title>${label} (${right})</title>
-  <rect width="${W}" height="${H}" rx="16" fill="#4338CA"/>
+  <rect width="${W}" height="${H}" rx="16" fill="${b.color}" stroke="#FFFFFF" stroke-opacity="0.14"/>
   <g transform="translate(28 ${(H - 26) / 2}) scale(1.0833)" fill="#FFFFFF">${b.icon}</g>
   <text x="76" y="${H / 2}" dominant-baseline="central" font-family="${font}" font-size="22" font-weight="600" fill="#FFFFFF">${label}</text>
-  <text x="${W - 28}" y="${H / 2}" dominant-baseline="central" text-anchor="end" font-family="${font}" font-size="19" font-weight="500" fill="#FFFFFF" fill-opacity="0.6">${right}</text>
+  <text x="${W - 28}" y="${H / 2}" dominant-baseline="central" text-anchor="end" font-family="${font}" font-size="19" font-weight="500" fill="#FFFFFF" fill-opacity="0.72">${right}</text>
 </svg>
 `;
   writeFileSync(new URL(`${b.file}.svg`, out), svg);
