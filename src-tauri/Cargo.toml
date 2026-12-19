@@ -1,9 +1,9 @@
 [package]
 name = "typetex"
-version = "2.0.0"
+version = "2.0.1"
 description = "TypeTeX: a fast, offline LaTeX editor"
-authors = ["Raihan"]
-license = "MIT"
+authors = ["Raihanul Alam Hridoy <raihanul.hridoy100@gmail.com>"]
+license = "PolyForm-Noncommercial-1.0.0"
 repository = "https://github.com/hridoy100/TypeTeX"
 edition = "2021"
 rust-version = "1.77"
