@@ -6,11 +6,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Mac-AppleSilicon.dmg"><img src="docs/download/macos-apple-silicon.svg" alt="Download TypeTeX for macOS (Apple Silicon)" width="420"></a><br>
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Mac-Intel.dmg"><img src="docs/download/macos-intel.svg" alt="Download TypeTeX for macOS (Intel)" width="420"></a><br>
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Windows-Setup.exe"><img src="docs/download/windows.svg" alt="Download TypeTeX for Windows" width="420"></a><br>
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Linux.AppImage"><img src="docs/download/linux-appimage.svg" alt="Download TypeTeX for Linux (AppImage)" width="420"></a><br>
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Linux.deb"><img src="docs/download/linux-deb.svg" alt="Download TypeTeX for Linux (.deb)" width="420"></a>
+  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX.dmg"><img src="docs/download/macos.svg" alt="Download TypeTeX for macOS (Apple Silicon and Intel)" width="420"></a><br>
+  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX.exe"><img src="docs/download/windows.svg" alt="Download TypeTeX for Windows" width="420"></a><br>
+  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX.AppImage"><img src="docs/download/linux-appimage.svg" alt="Download TypeTeX for Linux (AppImage)" width="420"></a><br>
+  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX.deb"><img src="docs/download/linux-deb.svg" alt="Download TypeTeX for Linux (.deb)" width="420"></a>
 </p>
 
 <p align="center"><sub>Free for non-commercial use · No account · Works offline · <a href="#download">All downloads</a> · <a href="https://github.com/hridoy100/TypeTeX/releases/latest">Release notes</a> · <a href="#frequently-asked-questions">FAQ</a></sub></p>
@@ -65,11 +64,10 @@
 
 | Your computer | Download | Notes |
 |---|---|---|
-| **Windows** 10 / 11 | [TypeTeX-Windows-Setup.exe](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Windows-Setup.exe) | If SmartScreen appears: More info, then Run anyway |
-| **Mac** with Apple Silicon (M1 to M4) | [TypeTeX-Mac-AppleSilicon.dmg](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Mac-AppleSilicon.dmg) | Macs from late 2020 on. Not sure? Apple menu, About This Mac, "Chip" |
-| **Mac** with Intel | [TypeTeX-Mac-Intel.dmg](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Mac-Intel.dmg) | Older Macs with an Intel processor |
-| **Linux** x64 | [TypeTeX-Linux.AppImage](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Linux.AppImage) | Any distribution: make it executable, then run |
-| **Debian / Ubuntu** x64 | [TypeTeX-Linux.deb](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Linux.deb) | `sudo apt install ./TypeTeX-Linux.deb` |
+| **Windows** 10 / 11 | [TypeTeX.exe](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX.exe) | If SmartScreen appears: More info, then Run anyway |
+| **Mac** (Apple Silicon or Intel) | [TypeTeX.dmg](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX.dmg) | One download for every Mac running macOS 11 or later |
+| **Linux** x64 | [TypeTeX.AppImage](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX.AppImage) | Any distribution: make it executable, then run |
+| **Debian / Ubuntu** x64 | [TypeTeX.deb](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX.deb) | `sudo apt install ./TypeTeX.deb` |
 
 The installers aren't code-signed yet, so Windows and macOS show a warning the first time; the steps below get past it. Every version is listed under [Releases](https://github.com/hridoy100/TypeTeX/releases).
 
@@ -77,7 +75,7 @@ The installers aren't code-signed yet, so Windows and macOS show a warning the f
 
 TypeTeX needs a **TeX distribution** (the free program that turns LaTeX into PDF). If it can't find one, the **TeX setup** screen shows the exact steps for your system.
 
-**Windows 10/11.** Run `TypeTeX-Windows-Setup.exe` (if SmartScreen appears: More info, then Run anyway). Then install MiKTeX and Perl:
+**Windows 10/11.** Run `TypeTeX.exe` (if SmartScreen appears: More info, then Run anyway). Then install MiKTeX and Perl:
 
 ```powershell
 winget install --id MiKTeX.MiKTeX --exact
@@ -86,7 +84,7 @@ winget install --id StrawberryPerl.StrawberryPerl --exact
 
 In MiKTeX Console, set **Install missing packages** to **Always**.
 
-**macOS 11+.** Open the DMG for your Mac (Apple menu, About This Mac, Chip) and drag TypeTeX to Applications. The first time, right-click the app and choose Open. If macOS says it is damaged, run `xattr -cr /Applications/TypeTeX.app`. Then install TeX:
+**macOS 11+.** Open `TypeTeX.dmg` and drag TypeTeX to Applications. The first time, right-click the app and choose Open. If macOS says it is damaged, run `xattr -cr /Applications/TypeTeX.app`. Then install TeX:
 
 ```bash
 brew install --cask mactex-no-gui

@@ -12,8 +12,7 @@ const linux = `<path d="M12.504 0c-.155 0-.315.008-.48.021-4.226.333-3.105 4.807
 const windows = '<path d="M1.5 1.5h9.75v9.75H1.5zM12.75 1.5h9.75v9.75h-9.75zM1.5 12.75h9.75v9.75H1.5zM12.75 12.75h9.75v9.75h-9.75z"/>';
 
 const buttons = [
-  { file: "macos-apple-silicon", from: "#8B5CF6", to: "#5B21B6", icon: apple, os: "macOS", note: "Apple Silicon" },
-  { file: "macos-intel", from: "#6366F1", to: "#3730A3", icon: apple, os: "macOS", note: "Intel" },
+  { file: "macos", from: "#8B5CF6", to: "#5B21B6", icon: apple, os: "macOS", note: "Universal" },
   { file: "windows", from: "#0EA5E9", to: "#075985", icon: windows, os: "Windows", note: "" },
   { file: "linux-appimage", from: "#10B981", to: "#065F46", icon: linux, os: "Linux", note: "AppImage" },
   { file: "linux-deb", from: "#F97316", to: "#9A3412", icon: linux, os: "Linux", note: ".deb" },
