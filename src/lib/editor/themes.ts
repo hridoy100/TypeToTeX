@@ -1,5 +1,5 @@
 // Editor colour themes. Each one sets CSS variables on the editor element,
-// which the editor styles in theme.ts read. "typetex" follows the app's own
+// which the editor styles in theme.ts read. "texarex" follows the app's own
 // light or dark palette; the others are well-known public colour schemes.
 
 export interface EditorColors {
@@ -107,7 +107,7 @@ const themes: EditorTheme[] = [
 ];
 
 /** The default theme: uses the app's own paper-and-ink colours (light or dark). */
-export const TYPETEX_THEME = "typetex";
+export const TEXAREX_THEME = "texarex";
 
 export const editorThemes: ReadonlyArray<EditorTheme> = themes;
 
@@ -118,7 +118,7 @@ export function findTheme(id: string): EditorTheme | undefined {
 /** CSS custom properties for a theme, applied to the editor's host element. */
 export function themeVariables(id: string): Record<string, string> {
   const theme = findTheme(id);
-  if (!theme) return {}; // "typetex": theme.ts falls back to the app palette
+  if (!theme) return {}; // "texarex": theme.ts falls back to the app palette
   const vars: Record<string, string> = {};
   for (const [key, value] of Object.entries(theme.colors)) vars[`--ed-${kebab(key)}`] = value;
   return vars;

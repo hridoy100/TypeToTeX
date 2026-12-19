@@ -29,7 +29,7 @@ impl Default for Settings {
             word_wrap: true,
             compile_on_save: true,
             quick_compile: false,
-            editor_theme: "typetex".into(),
+            editor_theme: "texarex".into(),
         }
     }
 }
@@ -38,7 +38,13 @@ impl Settings {
     pub fn load(file: &Path) -> Self {
         fs::read_to_string(file)
             .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
+            .and_then(|s| serde_json::from_str::<Settings>(&s).ok())
+            .map(|mut s| {
+                if s.editor_theme == "typetex" {
+                    s.editor_theme = "texarex".into(); // id from before the rename
+                }
+                s
+            })
             .unwrap_or_default()
     }
 
@@ -63,9 +69,38 @@ pub fn settings_file(config_dir: PathBuf) -> PathBuf {
     config_dir.join("settings.json")
 }
 
+/// Config folder name used before the app was renamed from TypeTeX.
+const OLD_CONFIG_DIR: &str = "app.typetex.editor";
+
+/// Load settings, carrying them over from the pre-rename config folder the first time.
+pub fn load_with_fallback(file: &Path, config_dir: &Path) -> Settings {
+    if !file.exists() {
+        if let Some(old) = config_dir.parent().map(|p| settings_file(p.join(OLD_CONFIG_DIR))) {
+            if old.exists() {
+                return Settings::load(&old);
+            }
+        }
+    }
+    Settings::load(file)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn carries_over_settings_from_before_the_rename() {
+        let root = tempfile::tempdir().unwrap();
+        let old = settings_file(root.path().join(OLD_CONFIG_DIR));
+        let mut s = Settings::default();
+        s.editor_theme = "typetex".into();
+        s.editor_font_size = 17;
+        s.save(&old).unwrap();
+        let new_dir = root.path().join("app.texarex.editor");
+        let loaded = load_with_fallback(&settings_file(new_dir.clone()), &new_dir);
+        assert_eq!(loaded.editor_font_size, 17);
+        assert_eq!(loaded.editor_theme, "texarex");
+    }
 
     #[test]
     fn recent_projects_are_unique_and_newest_first() {

@@ -1,4 +1,4 @@
-/* TypeTeX design tokens: "paper and ink". One accent colour, quiet surfaces. */
+/* TexaRex design tokens: "paper and ink". One accent colour, quiet surfaces. */
 :root {
   --paper: #f7f5ef;
   --paper-raised: #fffdf8;

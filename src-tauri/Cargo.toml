@@ -1,7 +1,7 @@
 [package]
-name = "typetex"
+name = "texarex"
 version = "2.0.2"
-description = "TypeTeX: a fast, offline LaTeX editor"
+description = "TexaRex: a fast, offline LaTeX editor"
 authors = ["Raihanul Alam Hridoy <raihanul.hridoy100@gmail.com>"]
 license = "PolyForm-Noncommercial-1.0.0"
 repository = "https://github.com/hridoy100/TypeTeX"
@@ -9,7 +9,7 @@ edition = "2021"
 rust-version = "1.77"
 
 [lib]
-name = "typetex_lib"
+name = "texarex_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

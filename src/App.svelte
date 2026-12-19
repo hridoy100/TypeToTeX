@@ -14,7 +14,7 @@
   import Editor from "./lib/editor/Editor.svelte";
   import { app } from "./lib/store.svelte";
   import { inDesktopApp, pickFolder } from "./lib/api";
-  import { editorThemes, TYPETEX_THEME } from "./lib/editor/themes";
+  import { editorThemes, TEXAREX_THEME } from "./lib/editor/themes";
 
   let railOpen = $state(true);
   let railTab = $state<"files" | "outline">("files");
@@ -39,7 +39,7 @@
       { id: "new", title: "New project from a template", run: () => (newProjectOpen = true) },
       { id: "settings", title: "Settings", hint: "Ctrl ,", run: () => (settingsOpen = true) },
       { id: "tex", title: "Check TeX setup", run: () => (texSetupOpen = true) },
-      ...[{ id: TYPETEX_THEME, name: "TypeTeX" }, ...editorThemes].map((t) => ({
+      ...[{ id: TEXAREX_THEME, name: "TexaRex" }, ...editorThemes].map((t) => ({
         id: "editor-theme:" + t.id,
         title: `Editor colours: ${t.name}`,
         hint: app.settings.editorTheme === t.id ? "current" : undefined,

@@ -2,7 +2,7 @@
 
 ## 2.0.2
 
-- Downloads are now simply TypeTeX.exe, TypeTeX.dmg, TypeTeX.AppImage and TypeTeX.deb
+- Downloads are now simply TexaRex.exe, TexaRex.dmg, TexaRex.AppImage and TexaRex.deb
 - One Mac download that runs natively on both Apple Silicon and Intel
 
 ## 2.0.1
@@ -12,7 +12,7 @@
 
 ## 2.0.0
 
-TypeTeX 2 is a new app, rebuilt from the ground up on Tauri, Rust and Svelte.
+TexaRex 2 is a new app, rebuilt from the ground up on Tauri, Rust and Svelte.
 
 - New interface: command bar with a Ctrl+K palette, Files and Outline side panel, problems drawer, light and dark themes
 - Compile with latexmk or directly with pdfLaTeX, XeLaTeX or LuaLaTeX; compile on save; cancel a running build

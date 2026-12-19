@@ -4,7 +4,7 @@
 
   let { id, name, colors, selected, onpick }: { id: string; name: string; colors?: EditorColors; selected: boolean; onpick: () => void } = $props();
 
-  // The TypeTeX theme has no fixed colours; preview it with the app palette.
+  // The TexaRex theme has no fixed colours; preview it with the app palette.
   const c = $derived(
     colors ?? {
       bg: "var(--paper-raised)", fg: "var(--ink)", comment: "var(--ink-faint)", keyword: "var(--accent)",

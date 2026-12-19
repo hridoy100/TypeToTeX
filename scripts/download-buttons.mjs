@@ -23,7 +23,7 @@ const font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, A
 
 for (const b of buttons) {
   const right = [b.note, version].filter(Boolean).join(" · ");
-  const label = `Download TypeTeX for ${b.os}`;
+  const label = `Download TexaRex for ${b.os}`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H + 2 * PAD}" viewBox="0 -${PAD} ${W} ${H + 2 * PAD}" role="img" aria-label="${label} (${right})">
   <title>${label} (${right})</title>
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${b.from}"/><stop offset="1" stop-color="${b.to}"/></linearGradient></defs>

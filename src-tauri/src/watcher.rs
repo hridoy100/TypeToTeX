@@ -11,11 +11,12 @@ pub type ProjectWatcher = Debouncer<notify_debouncer_mini::notify::RecommendedWa
 /// Paths we write ourselves or that never matter to the user.
 fn ignored(rel: &str) -> bool {
     rel.is_empty()
+        || rel.starts_with(".texarex")
         || rel.starts_with(".typetex")
         || rel.starts_with(".git/")
         || rel == ".git"
         || rel.contains("/node_modules/")
-        || rel.ends_with(".typetex-save")
+        || rel.ends_with(".texarex-save")
 }
 
 /// Changed paths relative to `root`, with ignored ones removed, deduplicated and sorted.
@@ -53,7 +54,7 @@ mod tests {
         let root = Path::new("/p");
         let got = relevant(
             root,
-            ["/p/main.tex", "/p/.typetex/build/main.pdf", "/p/.git/index", "/p/main.tex", "/p/ch/a.tex", "/p/main.typetex-save", "/elsewhere/x"]
+            ["/p/main.tex", "/p/.texarex/build/main.pdf", "/p/.git/index", "/p/main.tex", "/p/ch/a.tex", "/p/main.texarex-save", "/elsewhere/x"]
                 .map(PathBuf::from),
         );
         assert_eq!(got, ["ch/a.tex", "main.tex"]);
