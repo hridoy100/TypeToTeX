@@ -15,7 +15,7 @@ class AppStore {
   active = $state<string | null>(null);
   openPaths = $state<string[]>([]);
   buffers = $state<Record<string, Buffer>>({});
-  settings = $state<Settings>({ recentProjects: [], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, quickCompile: false });
+  settings = $state<Settings>({ recentProjects: [], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, quickCompile: false, editorTheme: "typetex" });
   /** The document that gets compiled (the one with \documentclass). */
   mainFile = $state<string | null>(null);
   /** Engine chosen for this project; null follows % !TeX program, else pdfLaTeX. */

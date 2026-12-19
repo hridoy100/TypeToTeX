@@ -17,6 +17,7 @@ pub struct Settings {
     pub word_wrap: bool,
     pub compile_on_save: bool,
     pub quick_compile: bool,
+    pub editor_theme: String,
 }
 
 impl Default for Settings {
@@ -28,6 +29,7 @@ impl Default for Settings {
             word_wrap: true,
             compile_on_save: true,
             quick_compile: false,
+            editor_theme: "typetex".into(),
         }
     }
 }

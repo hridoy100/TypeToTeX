@@ -2,6 +2,8 @@
   import Sheet from "./Sheet.svelte";
   import { app } from "../store.svelte";
   import type { Engine, Entry } from "../api";
+  import { editorThemes, TYPETEX_THEME } from "../editor/themes";
+  import ThemeSwatch from "./ThemeSwatch.svelte";
 
   let { open = $bindable(false), onTexSetup }: { open?: boolean; onTexSetup: () => void } = $props();
 
@@ -18,13 +20,22 @@
   ];
 </script>
 
-<Sheet title="Settings" bind:open width={520}>
+<Sheet title="Settings" bind:open width={600}>
   <h3>Appearance</h3>
   <div class="row">
     <span>Theme</span>
     <div class="seg">
       {#each [["system", "System"], ["light", "Light"], ["dark", "Dark"]] as [value, label] (value)}
         <button class:on={app.settings.theme === value} onclick={() => app.updateSettings({ theme: value as "system" | "light" | "dark" })}>{label}</button>
+      {/each}
+    </div>
+  </div>
+  <div class="themes">
+    <span class="label">Editor colours</span>
+    <div class="grid">
+      <ThemeSwatch id={TYPETEX_THEME} name="TypeTeX" selected={app.settings.editorTheme === TYPETEX_THEME} onpick={() => app.updateSettings({ editorTheme: TYPETEX_THEME })} />
+      {#each editorThemes as t (t.id)}
+        <ThemeSwatch id={t.id} name={t.name} colors={t.colors} selected={app.settings.editorTheme === t.id} onpick={() => app.updateSettings({ editorTheme: t.id })} />
       {/each}
     </div>
   </div>
@@ -80,6 +91,9 @@
   .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--rule); }
   .row > span { color: var(--ink-soft); }
   .row small { display: block; font-size: 11.5px; color: var(--ink-faint); max-width: 320px; }
+  .themes { padding: 8px 0; border-top: 1px solid var(--rule); }
+  .label { color: var(--ink-soft); display: block; margin-bottom: 8px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   .seg { display: flex; border: 1px solid var(--rule); border-radius: 7px; overflow: hidden; }
   .seg button { padding: 4px 12px; }
   .seg button.on { background: var(--accent); color: white; }

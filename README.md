@@ -42,7 +42,7 @@
 - **Starts you off.** New projects from Blank, Article, Thesis or Slides templates.
 - **Checks your TeX setup** and tells you exactly what to install if something is missing.
 - **pdfLaTeX, XeLaTeX or LuaLaTeX**, chosen per project or with a `% !TeX program = xelatex` line.
-- Light and dark themes. A 3 MB app with no bundled server.
+- Light and dark app themes, plus 16 editor colour schemes: TextMate, Eclipse, GitHub Light, Solarized, Tomorrow, Xcode, Dracula, Monokai, Cobalt, Nord, One Dark, Gruvbox, Twilight and more. A 3 MB app with no bundled server.
 
 ## Screenshots
 
