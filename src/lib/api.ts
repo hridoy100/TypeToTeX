@@ -43,6 +43,8 @@ export interface Settings {
   wordWrap: boolean;
   compileOnSave: boolean;
   quickCompile: boolean;
+  /** Editor colour theme id; "typetex" follows the app's light or dark look. */
+  editorTheme: string;
 }
 
 export type Engine = "pdflatex" | "xelatex" | "lualatex";

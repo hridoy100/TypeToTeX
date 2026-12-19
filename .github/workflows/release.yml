@@ -1,30 +1,78 @@
 name: Release
 
-# Push a tag like v2.0.0 to build installers for every platform and attach
-# them to a draft GitHub release. Review the draft, then publish it.
+# Builds installers for Windows, macOS (Apple Silicon and Intel) and Linux.
+#
+# - On a pull request: builds every platform to prove the installers still
+#   build, and keeps them as downloadable workflow artifacts. Nothing is published.
+# - On a push to main (or a v* tag, or a manual run): if there is no published
+#   release yet for the version in package.json, builds and publishes one as
+#   v<version>, with copies under fixed names so the README download links work.
+#   To ship a new version, bump "version" in package.json, Cargo.toml and
+#   tauri.conf.json and merge.
 on:
   push:
+    branches: [main]
     tags: ["v*"]
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "src-tauri/**"
+      - "package.json"
+      - "package-lock.json"
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          tag="v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          release=false
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            # Only publish once per version: skip if that release is already out.
+            published=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft | not' 2>/dev/null || echo false)
+            if [ "$published" != "true" ]; then release=true; fi
+          fi
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "Version $version, tag $tag, publish release: $release"
+
   build:
+    needs: prepare
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
+          - name: windows
+            os: windows-latest
             args: --bundles nsis
-          - os: macos-latest
+          - name: macos-apple-silicon
+            os: macos-latest
             args: --target aarch64-apple-darwin --bundles dmg
             rust_target: aarch64-apple-darwin
-          - os: macos-latest
+          - name: macos-intel
+            os: macos-latest
             args: --target x86_64-apple-darwin --bundles dmg
             rust_target: x86_64-apple-darwin
-          - os: ubuntu-22.04
+          - name: linux
+            os: ubuntu-22.04
             args: --bundles appimage,deb
     runs-on: ${{ matrix.os }}
     steps:
@@ -39,6 +87,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          key: ${{ matrix.name }}
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev patchelf
@@ -47,33 +96,51 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: TypeTeX ${{ github.ref_name }}
-          releaseBody: See the README for install steps. Unsigned builds; see the notes for first launch on macOS and Windows.
+          # Empty tag on pull requests: build only, no release.
+          tagName: ${{ needs.prepare.outputs.release == 'true' && needs.prepare.outputs.tag || '' }}
+          releaseName: TypeTeX ${{ needs.prepare.outputs.tag }}
+          releaseBody: |
+            Download for your system below. See the README for install steps.
+            These builds are not code-signed yet: on Windows choose More info, then Run anyway; on macOS right-click the app and choose Open the first time.
           releaseDraft: true
+          releaseCommitish: ${{ github.sha }}
           args: ${{ matrix.args }}
+      - name: Keep installers as workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: typetex-${{ matrix.name }}
+          if-no-files-found: error
+          path: |
+            src-tauri/target/**/release/bundle/nsis/*.exe
+            src-tauri/target/**/release/bundle/dmg/*.dmg
+            src-tauri/target/**/release/bundle/appimage/*.AppImage
+            src-tauri/target/**/release/bundle/deb/*.deb
 
-  # Also attach copies under fixed names, so README links like
-  # releases/latest/download/TypeTeX-Windows-Setup.exe keep working across versions.
-  stable-names:
-    needs: build
+  # Add copies under fixed names (so releases/latest/download/... links keep
+  # working across versions), then publish the draft.
+  publish:
+    needs: [prepare, build]
+    if: needs.prepare.outputs.release == 'true'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ needs.prepare.outputs.tag }}
     steps:
-      - name: Copy assets to fixed names
+      - name: Copy assets to fixed names and publish
         run: |
           set -euo pipefail
           mkdir out && cd out
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*'
+          ls -la
           copy() {
             src=$(ls $1 2>/dev/null | head -1 || true)
-            if [ -n "$src" ]; then cp "$src" "$2"; echo "$src -> $2"; else echo "no match for $1"; fi
+            if [ -z "$src" ]; then echo "::error::no asset matching $1"; exit 1; fi
+            cp "$src" "$2"; echo "$src -> $2"
           }
           copy '*_x64-setup.exe'   TypeTeX-Windows-Setup.exe
           copy '*_aarch64.dmg'     TypeTeX-Mac-AppleSilicon.dmg
           copy '*_x64.dmg'         TypeTeX-Mac-Intel.dmg
           copy '*_amd64.AppImage'  TypeTeX-Linux.AppImage
           copy '*_amd64.deb'       TypeTeX-Linux.deb
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber TypeTeX-*.exe TypeTeX-*.dmg TypeTeX-Linux.*
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber TypeTeX-Windows-Setup.exe TypeTeX-Mac-AppleSilicon.dmg TypeTeX-Mac-Intel.dmg TypeTeX-Linux.AppImage TypeTeX-Linux.deb
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest

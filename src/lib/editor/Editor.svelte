@@ -11,6 +11,7 @@
   import { paperTheme, paperHighlight } from "./theme";
   import { wrapSelection } from "./formatting";
   import { app } from "../store.svelte";
+  import { themeVariables } from "./themes";
 
   let host: HTMLDivElement;
   let view: EditorView | undefined;
@@ -19,6 +20,9 @@
   const wrapping = new Compartment();
   const fontSize = new Compartment();
   let shown: string | null = null;
+  const themeStyle = $derived(
+    Object.entries(themeVariables(app.settings.editorTheme)).map(([k, val]) => `${k}:${val}`).join(";"),
+  );
 
   function extensions(path: string): Extension[] {
     return [
@@ -125,7 +129,7 @@
   });
 </script>
 
-<div class="editor" bind:this={host} class:hidden={!app.active}></div>
+<div class="editor" bind:this={host} class:hidden={!app.active} style={themeStyle}></div>
 
 <style>
   .editor { height: 100%; overflow: hidden; }
