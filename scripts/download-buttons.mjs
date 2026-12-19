@@ -1,8 +1,9 @@
-// Writes the README download buttons (docs/download/*.svg).
-// Run with `npm run buttons` after changing them.
+// Writes the README download buttons (docs/download/*.svg) for the version in package.json.
+// Run with `npm run buttons` after bumping the version.
 // Platform marks: Apple and Linux paths from Simple Icons (CC0); the Windows mark is drawn here.
-import { writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 
+const version = JSON.parse(readFileSync(new URL("../package.json", import.meta.url))).version;
 const out = new URL("../docs/download/", import.meta.url);
 mkdirSync(out, { recursive: true });
 
@@ -11,28 +12,29 @@ const linux = `<path d="M12.504 0c-.155 0-.315.008-.48.021-4.226.333-3.105 4.807
 const windows = '<path d="M1.5 1.5h9.75v9.75H1.5zM12.75 1.5h9.75v9.75h-9.75zM1.5 12.75h9.75v9.75H1.5zM12.75 12.75h9.75v9.75h-9.75z"/>';
 
 const buttons = [
-  { file: "get-windows", from: "#38BDF8", to: "#0369A1", icon: windows, top: "Download for", main: "Windows" },
-  { file: "get-mac-apple-silicon", from: "#A78BFA", to: "#6D28D9", icon: apple, top: "Download for Mac", main: "Apple Silicon" },
-  { file: "get-mac-intel", from: "#818CF8", to: "#4338CA", icon: apple, top: "Download for Mac", main: "Intel" },
-  { file: "get-linux", from: "#34D399", to: "#047857", icon: linux, top: "Download for", main: "Linux" },
+  { file: "macos-apple-silicon", from: "#8B5CF6", to: "#5B21B6", icon: apple, os: "macOS", note: "Apple Silicon" },
+  { file: "macos-intel", from: "#6366F1", to: "#3730A3", icon: apple, os: "macOS", note: "Intel" },
+  { file: "windows", from: "#0EA5E9", to: "#075985", icon: windows, os: "Windows", note: "" },
+  { file: "linux-appimage", from: "#10B981", to: "#065F46", icon: linux, os: "Linux", note: "AppImage" },
+  { file: "linux-deb", from: "#F97316", to: "#9A3412", icon: linux, os: "Linux", note: ".deb" },
 ];
 
-// Drawn at 2x the size the README shows them (200 x 53).
-const W = 400, H = 106;
+const W = 660, H = 72, PAD = 7; // PAD: transparent space so stacked buttons do not touch
 const font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif";
 
 for (const b of buttons) {
-  const label = `${b.top} ${b.main}`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">
-  <title>${label}</title>
+  const right = [b.note, version].filter(Boolean).join(" · ");
+  const label = `Download TypeTeX for ${b.os}`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H + 2 * PAD}" viewBox="0 -${PAD} ${W} ${H + 2 * PAD}" role="img" aria-label="${label} (${right})">
+  <title>${label} (${right})</title>
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${b.from}"/><stop offset="1" stop-color="${b.to}"/></linearGradient></defs>
-  <rect width="${W}" height="${H}" rx="22" fill="url(#g)"/>
-  <rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="21" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="2"/>
-  <g transform="translate(34 29) scale(2)" fill="#FFFFFF">${b.icon}</g>
-  <text x="108" y="44" font-family="${font}" font-size="21" font-weight="500" fill="#FFFFFF" fill-opacity="0.85">${b.top}</text>
-  <text x="108" y="78" font-family="${font}" font-size="32" font-weight="700" fill="#FFFFFF">${b.main}</text>
+  <rect width="${W}" height="${H}" rx="16" fill="url(#g)"/>
+  <rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="15.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.18"/>
+  <g transform="translate(28 ${(H - 26) / 2}) scale(1.0833)" fill="#FFFFFF">${b.icon}</g>
+  <text x="76" y="${H / 2}" dominant-baseline="central" font-family="${font}" font-size="22" font-weight="600" fill="#FFFFFF">${label}</text>
+  <text x="${W - 28}" y="${H / 2}" dominant-baseline="central" text-anchor="end" font-family="${font}" font-size="19" font-weight="500" fill="#FFFFFF" fill-opacity="0.72">${right}</text>
 </svg>
 `;
   writeFileSync(new URL(`${b.file}.svg`, out), svg);
 }
-console.log(`Wrote ${buttons.length} download buttons`);
+console.log(`Wrote ${buttons.length} download buttons for ${version}`);
