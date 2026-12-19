@@ -13,7 +13,7 @@
 
 <header class="bar">
   <div class="left">
-    <span class="mark" aria-label="TexaRex">T<sub>R</sub></span>
+    <span class="mark" aria-label="TypeToTeX">T<sub>T</sub></span>
     {#if app.project}
       <button class="btn" title="Toggle file panel (Ctrl+\)" onclick={onToggleRail}><Icon name="files" /></button>
       <button class="crumb" title={app.project.root} onclick={() => app.closeProject()}>

@@ -1,15 +1,15 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="TexaRex: write LaTeX and see it typeset. LaTeX source appears in an editor and becomes a typeset PDF page, offline" width="900">
+    <img src="docs/hero-light.svg" alt="TypeToTeX: write LaTeX and see it typeset. LaTeX source appears in an editor and becomes a typeset PDF page, offline" width="900">
   </picture>
 </p>
 
 <p align="center">
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TexaRex.dmg"><img src="docs/download/macos.svg" alt="Download TexaRex for macOS (Apple Silicon and Intel)" width="420"></a><br>
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TexaRex.exe"><img src="docs/download/windows.svg" alt="Download TexaRex for Windows" width="420"></a><br>
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TexaRex.AppImage"><img src="docs/download/linux-appimage.svg" alt="Download TexaRex for Linux (AppImage)" width="420"></a><br>
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TexaRex.deb"><img src="docs/download/linux-deb.svg" alt="Download TexaRex for Linux (.deb)" width="420"></a>
+  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeToTeX.dmg"><img src="docs/download/macos.svg" alt="Download TypeToTeX for macOS (Apple Silicon and Intel)" width="420"></a><br>
+  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeToTeX.exe"><img src="docs/download/windows.svg" alt="Download TypeToTeX for Windows" width="420"></a><br>
+  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeToTeX.AppImage"><img src="docs/download/linux-appimage.svg" alt="Download TypeToTeX for Linux (AppImage)" width="420"></a><br>
+  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeToTeX.deb"><img src="docs/download/linux-deb.svg" alt="Download TypeToTeX for Linux (.deb)" width="420"></a>
 </p>
 
 <p align="center"><sub>Free for non-commercial use · No account · Works offline · <a href="#download">All downloads</a> · <a href="https://github.com/hridoy100/TypeTeX/releases/latest">Release notes</a> · <a href="#frequently-asked-questions">FAQ</a></sub></p>
@@ -21,14 +21,14 @@
   <a href="https://github.com/hridoy100/TypeTeX/stargazers"><img src="https://img.shields.io/github/stars/hridoy100/TypeTeX?style=for-the-badge&color=3A3A48&label=Stars" alt="GitHub stars"></a>
 </p>
 
-# TexaRex: a fast, offline LaTeX editor
+# TypeToTeX: a fast, offline LaTeX editor
 
-**TexaRex is a small LaTeX editor for Windows, macOS and Linux that runs on your own computer.** Write LaTeX on the left and see the PDF on the right. It compiles with the TeX distribution already on your machine (MiKTeX, TeX Live or MacTeX), so there's no account, no upload and no compile time limit, and it works without internet.
+**TypeToTeX is a small LaTeX editor for Windows, macOS and Linux that runs on your own computer.** Write LaTeX on the left and see the PDF on the right. It compiles with the TeX distribution already on your machine (MiKTeX, TeX Live or MacTeX), so there's no account, no upload and no compile time limit, and it works without internet.
 
-## See TexaRex in action
+## See TypeToTeX in action
 
 <p align="center">
-  <img src="docs/demo.gif" alt="TexaRex demo: compile with Ctrl+Enter, format with Ctrl+I and Ctrl+B, autocomplete a reference, double-click the PDF to jump to the source, Ctrl+Alt+J to jump back, and Ctrl+K for every command" width="900">
+  <img src="docs/demo.gif" alt="TypeToTeX demo: compile with Ctrl+Enter, format with Ctrl+I and Ctrl+B, autocomplete a reference, double-click the PDF to jump to the source, Ctrl+Alt+J to jump back, and Ctrl+K for every command" width="900">
 </p>
 <p align="center"><sub><a href="docs/demo.mp4">Watch as MP4</a></sub></p>
 
@@ -39,8 +39,8 @@
 - **Readable errors.** Problems are listed under the editor in plain words. Click one to go to the line.
 - **Helpful editor.** LaTeX highlighting, autocomplete for commands, environments, `\ref` labels and `\cite` keys, Ctrl+B / I / M for bold, italic and math, find and replace, an outline of your headings.
 - **Command palette.** Ctrl+K finds any action or file.
-- **Your folders, your files.** Open any folder as a project. Nothing is copied or uploaded. Build output goes in a hidden `.texarex` folder.
-- **Drag and drop.** Drop files or folders from Finder or Explorer onto the file tree to add them, and drag inside the tree to move things. Changes made outside TexaRex (another editor, git) show up by themselves.
+- **Your folders, your files.** Open any folder as a project. Nothing is copied or uploaded. Build output goes in a hidden `.typetotex` folder.
+- **Drag and drop.** Drop files or folders from Finder or Explorer onto the file tree to add them, and drag inside the tree to move things. Changes made outside TypeToTeX (another editor, git) show up by themselves.
 - **Quick compile.** One pass with images as placeholders for fast previews of big documents. Turn it on with the Quick button, or press Ctrl+Shift+Enter for a single quick run.
 - **Starts you off.** New projects from Blank, Article, Thesis or Slides templates.
 - **Checks your TeX setup** and tells you exactly what to install if something is missing.
@@ -64,18 +64,18 @@
 
 | Your computer | Download | Notes |
 |---|---|---|
-| **Windows** 10 / 11 | [TexaRex.exe](https://github.com/hridoy100/TypeTeX/releases/latest/download/TexaRex.exe) | If SmartScreen appears: More info, then Run anyway |
-| **Mac** (Apple Silicon or Intel) | [TexaRex.dmg](https://github.com/hridoy100/TypeTeX/releases/latest/download/TexaRex.dmg) | One download for every Mac running macOS 11 or later |
-| **Linux** x64 | [TexaRex.AppImage](https://github.com/hridoy100/TypeTeX/releases/latest/download/TexaRex.AppImage) | Any distribution: make it executable, then run |
-| **Debian / Ubuntu** x64 | [TexaRex.deb](https://github.com/hridoy100/TypeTeX/releases/latest/download/TexaRex.deb) | `sudo apt install ./TexaRex.deb` |
+| **Windows** 10 / 11 | [TypeToTeX.exe](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeToTeX.exe) | If SmartScreen appears: More info, then Run anyway |
+| **Mac** (Apple Silicon or Intel) | [TypeToTeX.dmg](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeToTeX.dmg) | One download for every Mac running macOS 11 or later |
+| **Linux** x64 | [TypeToTeX.AppImage](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeToTeX.AppImage) | Any distribution: make it executable, then run |
+| **Debian / Ubuntu** x64 | [TypeToTeX.deb](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeToTeX.deb) | `sudo apt install ./TypeToTeX.deb` |
 
 The installers aren't code-signed yet, so Windows and macOS show a warning the first time; the steps below get past it. Every version is listed under [Releases](https://github.com/hridoy100/TypeTeX/releases).
 
 ### Install
 
-TexaRex needs a **TeX distribution** (the free program that turns LaTeX into PDF). If it can't find one, the **TeX setup** screen shows the exact steps for your system.
+TypeToTeX needs a **TeX distribution** (the free program that turns LaTeX into PDF). If it can't find one, the **TeX setup** screen shows the exact steps for your system.
 
-**Windows 10/11.** Run `TexaRex.exe` (if SmartScreen appears: More info, then Run anyway). Then install MiKTeX and Perl:
+**Windows 10/11.** Run `TypeToTeX.exe` (if SmartScreen appears: More info, then Run anyway). Then install MiKTeX and Perl:
 
 ```powershell
 winget install --id MiKTeX.MiKTeX --exact
@@ -84,7 +84,7 @@ winget install --id StrawberryPerl.StrawberryPerl --exact
 
 In MiKTeX Console, set **Install missing packages** to **Always**.
 
-**macOS 11+.** Open `TexaRex.dmg` and drag TexaRex to Applications. The first time, right-click the app and choose Open. If macOS says it is damaged, run `xattr -cr /Applications/TexaRex.app`. Then install TeX:
+**macOS 11+.** Open `TypeToTeX.dmg` and drag TypeToTeX to Applications. The first time, right-click the app and choose Open. If macOS says it is damaged, run `xattr -cr /Applications/TypeToTeX.app`. Then install TeX:
 
 ```bash
 brew install --cask mactex-no-gui
@@ -114,11 +114,11 @@ sudo apt install texlive-latex-extra texlive-fonts-recommended latexmk
 
 ## Frequently asked questions
 
-### Is TexaRex free?
+### Is TypeToTeX free?
 Yes, for non-commercial use: personal projects, study, research, teaching, and work at charities, schools and public bodies. There's no account, no trial and no paid tier. Commercial use needs a separate licence (see [License](#license)).
 
 ### Do I need to install TeX Live or MiKTeX?
-Yes. TexaRex uses the TeX distribution on your computer to make the PDF. If it can't find one, the TeX setup screen shows exactly what to install for your system.
+Yes. TypeToTeX uses the TeX distribution on your computer to make the PDF. If it can't find one, the TeX setup screen shows exactly what to install for your system.
 
 ### Does it work offline?
 Yes. Writing and compiling never need internet. Your projects are ordinary folders on your own disk, and nothing is uploaded.
@@ -153,7 +153,7 @@ Merging to `main` builds installers for every platform and publishes them as rel
 ### How it's put together
 
 - **Tauri 2** shell with a **Rust** backend: project files, the LaTeX build, log parsing, SyncTeX, TeX detection, templates.
-- **Svelte 5 + TypeScript** interface, built with Vite; **CodeMirror 6** editor with TexaRex's own LaTeX mode; **pdf.js** preview.
+- **Svelte 5 + TypeScript** interface, built with Vite; **CodeMirror 6** editor with TypeToTeX's own LaTeX mode; **pdf.js** preview.
 
 ```
 src/                    interface
@@ -164,7 +164,7 @@ src/                    interface
 src-tauri/src/          backend
   workspace.rs          project folder access, confined to the project root
   watcher.rs            notices outside changes to the project folder
-  compile.rs            runs latexmk (or the engine) into .texarex/build
+  compile.rs            runs latexmk (or the engine) into .typetotex/build
   diagnostics.rs        turns the TeX log into errors and warnings with file:line
   synctex.rs            source to PDF and PDF to source
   toolchain.rs          finds TeX programs and reports what is installed
@@ -176,8 +176,8 @@ src-tauri/src/          backend
 
 ## License
 
-TexaRex is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). Copyright © 2026 Raihanul Alam Hridoy ([@hridoy100](https://github.com/hridoy100)).
+TypeToTeX is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). Copyright © 2026 Raihanul Alam Hridoy ([@hridoy100](https://github.com/hridoy100)).
 
-**Not for commercial use.** You're free to use, study, change and share TexaRex for personal projects, study, research, teaching, hobby work, and at charities, schools and government bodies. Using it to make money, inside a company, or as part of a paid product or service is not allowed without a separate commercial licence. To ask about one, [open an issue](https://github.com/hridoy100/TypeTeX/issues).
+**Not for commercial use.** You're free to use, study, change and share TypeToTeX for personal projects, study, research, teaching, hobby work, and at charities, schools and government bodies. Using it to make money, inside a company, or as part of a paid product or service is not allowed without a separate commercial licence. To ask about one, [open an issue](https://github.com/hridoy100/TypeTeX/issues).
 
 Versions released before 2.0.1 were published under the MIT License, and those copies stay MIT.

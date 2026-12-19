@@ -1,4 +1,4 @@
-//! TexaRex desktop app. The frontend talks to these commands through Tauri's IPC.
+//! TypeToTeX desktop app. The frontend talks to these commands through Tauri's IPC.
 
 mod compile;
 mod diagnostics;
@@ -232,5 +232,5 @@ pub fn run() {
             save_settings,
         ])
         .run(tauri::generate_context!())
-        .expect("TexaRex failed to start");
+        .expect("TypeToTeX failed to start");
 }

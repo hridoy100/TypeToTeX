@@ -5,7 +5,7 @@ const files = new Map<string, string>([
   ["main.tex", String.raw`\documentclass[11pt]{article}
 \usepackage{amsmath}
 \title{Light Through a Prism}
-\author{TexaRex demo}
+\author{TypeToTeX demo}
 \begin{document}
 \maketitle
 
@@ -49,14 +49,14 @@ function buildTree(prefix = ""): Entry[] {
   return out.sort((a, b) => Number(b.isDir) - Number(a.isDir) || a.name.localeCompare(b.name));
 }
 
-let settings = { recentProjects: ["/demo/thesis", "/demo/paper-draft"], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, quickCompile: false, editorTheme: "texarex" };
+let settings = { recentProjects: ["/demo/thesis", "/demo/paper-draft"], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, quickCompile: false, editorTheme: "typetotex" };
 
 type Hook = (cmd: string, args: Record<string, any>, files: Map<string, string>) => Promise<unknown>;
 
 export async function demoBackend<T>(cmd: string, a: Record<string, any>): Promise<T> {
   const r = (v: unknown) => v as T;
   // Recording scripts can plug in a real compiler here; returning undefined falls through.
-  const hook = (globalThis as { __texarexDemoHook?: Hook }).__texarexDemoHook;
+  const hook = (globalThis as { __typetotexDemoHook?: Hook }).__typetotexDemoHook;
   if (hook) {
     const answer = await hook(cmd, a, files);
     if (answer !== undefined) return r(answer);
@@ -109,7 +109,7 @@ export async function demoBackend<T>(cmd: string, a: Record<string, any>): Promi
       return r({
         ok: !broken,
         engine: "pdflatex",
-        pdf: ".texarex/build/main.pdf",
+        pdf: ".typetotex/build/main.pdf",
         durationMs: a.quick ? 180 : 612,
         cancelled: false,
         quick: !!a.quick,

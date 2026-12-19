@@ -76,7 +76,7 @@ pub struct ToolchainStatus {
     /// "TeX Live 2024", "MiKTeX 24.1", or None when nothing is installed.
     pub distribution: Option<String>,
     pub tools: Vec<Tool>,
-    /// True when TexaRex can compile at all.
+    /// True when TypeToTeX can compile at all.
     pub ready: bool,
     pub os: &'static str,
 }

@@ -12,7 +12,7 @@ use crate::error::{Error, Result};
 use crate::toolchain;
 
 /// Where build output goes, relative to the project root. Hidden from the file tree.
-pub const OUT_DIR: &str = ".texarex/build";
+pub const OUT_DIR: &str = ".typetotex/build";
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -287,8 +287,8 @@ mod tests {
         let handle = BuildHandle::default();
         let ok = build(dir.path(), "main.tex", None, Mode::Full, &handle).unwrap();
         assert!(ok.ok, "{}", ok.log);
-        assert_eq!(ok.pdf.as_deref(), Some(".texarex/build/main.pdf"));
-        assert!(dir.path().join(".texarex/build/main.synctex.gz").exists());
+        assert_eq!(ok.pdf.as_deref(), Some(".typetotex/build/main.pdf"));
+        assert!(dir.path().join(".typetotex/build/main.synctex.gz").exists());
 
         // Nothing changed: latexmk skips the run, which still counts as a success.
         let again = build(dir.path(), "main.tex", None, Mode::Full, &handle).unwrap();
@@ -297,7 +297,7 @@ mod tests {
         // Quick mode: one pass, same output files, still finds errors with lines.
         let quick = build(dir.path(), "main.tex", None, Mode::Quick, &handle).unwrap();
         assert!(quick.ok && quick.quick, "{}", quick.log);
-        assert!(dir.path().join(".texarex/build/main.synctex.gz").exists());
+        assert!(dir.path().join(".typetotex/build/main.synctex.gz").exists());
 
         std::fs::write(dir.path().join("main.tex"), "\\documentclass{article}\\begin{document}\n\\nosuchmacro\n\\end{document}\n").unwrap();
         let bad = build(dir.path(), "main.tex", None, Mode::Full, &handle).unwrap();

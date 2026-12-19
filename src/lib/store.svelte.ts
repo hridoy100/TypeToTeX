@@ -15,7 +15,7 @@ class AppStore {
   active = $state<string | null>(null);
   openPaths = $state<string[]>([]);
   buffers = $state<Record<string, Buffer>>({});
-  settings = $state<Settings>({ recentProjects: [], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, quickCompile: false, editorTheme: "texarex" });
+  settings = $state<Settings>({ recentProjects: [], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, quickCompile: false, editorTheme: "typetotex" });
   /** The document that gets compiled (the one with \documentclass). */
   mainFile = $state<string | null>(null);
   /** Engine chosen for this project; null follows % !TeX program, else pdfLaTeX. */
@@ -193,7 +193,7 @@ class AppStore {
     }
   }
 
-  /** Files changed on disk outside TexaRex: refresh the tree and reload open files. */
+  /** Files changed on disk outside TypeToTeX: refresh the tree and reload open files. */
   async onDiskChange(changed: string[]) {
     await this.refreshTree();
     for (const path of this.openPaths) {

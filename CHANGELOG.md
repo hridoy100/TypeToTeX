@@ -2,12 +2,12 @@
 
 ## 2.1.0
 
-- TypeTeX is now TexaRex, with a new icon. Your settings, recent projects and per-project choices carry over.
-- Downloads are now TexaRex.exe, TexaRex.dmg, TexaRex.AppImage and TexaRex.deb
+- TypeTeX is now TypeToTeX. Your settings, recent projects and per-project choices carry over.
+- Downloads are now TypeToTeX.exe, TypeToTeX.dmg, TypeToTeX.AppImage and TypeToTeX.deb
 
 ## 2.0.2
 
-- Downloads are now simply TexaRex.exe, TexaRex.dmg, TexaRex.AppImage and TexaRex.deb
+- Downloads are now simply TypeToTeX.exe, TypeToTeX.dmg, TypeToTeX.AppImage and TypeToTeX.deb
 - One Mac download that runs natively on both Apple Silicon and Intel
 
 ## 2.0.1
@@ -17,7 +17,7 @@
 
 ## 2.0.0
 
-TexaRex 2 is a new app, rebuilt from the ground up on Tauri, Rust and Svelte.
+TypeToTeX 2 is a new app, rebuilt from the ground up on Tauri, Rust and Svelte.
 
 - New interface: command bar with a Ctrl+K palette, Files and Outline side panel, problems drawer, light and dark themes
 - Compile with latexmk or directly with pdfLaTeX, XeLaTeX or LuaLaTeX; compile on save; cancel a running build

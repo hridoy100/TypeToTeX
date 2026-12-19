@@ -10,7 +10,7 @@ use std::path::{Component, Path, PathBuf};
 use crate::error::{Error, Result};
 
 /// Folder names that are never interesting to show in the file tree.
-const SKIPPED_DIRS: &[&str] = &[".git", "node_modules", "_minted", ".texarex", ".typetex"];
+const SKIPPED_DIRS: &[&str] = &[".git", "node_modules", "_minted", ".typetotex", ".typetex"];
 
 /// One entry in the file tree. Directories carry their children.
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -70,7 +70,7 @@ impl Workspace {
     pub fn write(&self, rel: &str, contents: &str) -> Result<()> {
         let path = self.resolve(rel)?;
         // Write to a sibling temp file first so a crash never leaves half a document.
-        let tmp = path.with_extension("texarex-save");
+        let tmp = path.with_extension("typetotex-save");
         fs::write(&tmp, contents)?;
         fs::rename(&tmp, &path)?;
         Ok(())

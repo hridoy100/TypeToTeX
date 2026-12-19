@@ -1,4 +1,4 @@
-//! Per-project choices (main document, engine) kept in `.texarex/project.json`
+//! Per-project choices (main document, engine) kept in `.typetotex/project.json`
 //! inside the project, so they travel with the folder.
 
 use serde::{Deserialize, Serialize};
@@ -8,7 +8,7 @@ use crate::compile::Engine;
 use crate::error::Result;
 use crate::workspace::Workspace;
 
-const FILE: &str = ".texarex/project.json";
+const FILE: &str = ".typetotex/project.json";
 /// Where the app kept it before it was renamed from TypeTeX.
 const OLD_FILE: &str = ".typetex/project.json";
 

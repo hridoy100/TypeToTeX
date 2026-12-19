@@ -1,9 +1,9 @@
 {
-  "name": "texarex",
+  "name": "typetotex",
   "version": "2.1.0",
   "private": true,
   "type": "module",
-  "description": "TexaRex: a fast, offline LaTeX editor for Windows, macOS and Linux.",
+  "description": "TypeToTeX: a fast, offline LaTeX editor for Windows, macOS and Linux.",
   "license": "PolyForm-Noncommercial-1.0.0",
   "author": "Raihanul Alam Hridoy <raihanul.hridoy100@gmail.com>",
   "scripts": {

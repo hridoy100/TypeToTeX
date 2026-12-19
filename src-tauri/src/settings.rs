@@ -29,7 +29,7 @@ impl Default for Settings {
             word_wrap: true,
             compile_on_save: true,
             quick_compile: false,
-            editor_theme: "texarex".into(),
+            editor_theme: "typetotex".into(),
         }
     }
 }
@@ -41,7 +41,7 @@ impl Settings {
             .and_then(|s| serde_json::from_str::<Settings>(&s).ok())
             .map(|mut s| {
                 if s.editor_theme == "typetex" {
-                    s.editor_theme = "texarex".into(); // id from before the rename
+                    s.editor_theme = "typetotex".into(); // id from before the rename
                 }
                 s
             })
@@ -96,10 +96,10 @@ mod tests {
         s.editor_theme = "typetex".into();
         s.editor_font_size = 17;
         s.save(&old).unwrap();
-        let new_dir = root.path().join("app.texarex.editor");
+        let new_dir = root.path().join("app.typetotex.editor");
         let loaded = load_with_fallback(&settings_file(new_dir.clone()), &new_dir);
         assert_eq!(loaded.editor_font_size, 17);
-        assert_eq!(loaded.editor_theme, "texarex");
+        assert_eq!(loaded.editor_theme, "typetotex");
     }
 
     #[test]
