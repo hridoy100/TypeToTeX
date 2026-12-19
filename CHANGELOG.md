@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.0
+
+- TypeTeX is now TexaRex, with a new icon. Your settings, recent projects and per-project choices carry over.
+- Downloads are now TexaRex.exe, TexaRex.dmg, TexaRex.AppImage and TexaRex.deb
+
 ## 2.0.2
 
 - Downloads are now simply TexaRex.exe, TexaRex.dmg, TexaRex.AppImage and TexaRex.deb

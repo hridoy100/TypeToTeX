@@ -1,6 +1,6 @@
 [package]
 name = "texarex"
-version = "2.0.2"
+version = "2.1.0"
 description = "TexaRex: a fast, offline LaTeX editor"
 authors = ["Raihanul Alam Hridoy <raihanul.hridoy100@gmail.com>"]
 license = "PolyForm-Noncommercial-1.0.0"
