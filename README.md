@@ -111,7 +111,7 @@ cd src-tauri && cargo test   # backend tests (compile tests run when TeX is inst
 npm run tauri build          # installers for this platform
 ```
 
-Pushing a tag such as `v2.0.0` builds installers for every platform and attaches them to a draft GitHub release.
+Merging to `main` builds installers for every platform and publishes them as release `v<version>` (from `package.json`) if that version isn't released yet. To ship an update, bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`. Pull requests that touch the app build all installers too, as downloadable workflow artifacts, without publishing.
 
 ### How it's put together
 
