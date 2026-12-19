@@ -5,25 +5,27 @@
   </picture>
 </p>
 
-<h3 align="center">Download TypeTeX</h3>
 <p align="center">
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Mac-AppleSilicon.dmg"><img src="docs/download/macos-apple-silicon.svg" alt="Download TypeTeX for macOS (Apple Silicon)" width="420"></a><br>
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Mac-Intel.dmg"><img src="docs/download/macos-intel.svg" alt="Download TypeTeX for macOS (Intel)" width="420"></a><br>
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Windows-Setup.exe"><img src="docs/download/windows.svg" alt="Download TypeTeX for Windows" width="420"></a><br>
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Linux.AppImage"><img src="docs/download/linux-appimage.svg" alt="Download TypeTeX for Linux (AppImage)" width="420"></a><br>
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Linux.deb"><img src="docs/download/linux-deb.svg" alt="Download TypeTeX for Linux (.deb)" width="420"></a>
-</p>
-<p align="center"><sub>Free for personal, educational and other non-commercial use. <a href="#license">Not for commercial use.</a></sub></p>
-
-<p align="center">
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest"><img src="https://img.shields.io/github/v/release/hridoy100/TypeTeX?style=flat-square&labelColor=1D1B24&color=4F46E5&label=Release" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial-4F46E5?style=flat-square&labelColor=1D1B24" alt="PolyForm Noncommercial license"></a>
-  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-1D1B24?style=flat-square" alt="Windows, macOS and Linux">
+  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Windows-Setup.exe"><img src="docs/download/get-windows.svg" alt="Download TypeTeX for Windows x64 (EXE installer)" width="200" height="53"></a>
+  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Mac-AppleSilicon.dmg"><img src="docs/download/get-mac-apple-silicon.svg" alt="Download TypeTeX for Mac with Apple Silicon (DMG)" width="200" height="53"></a>
+  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Mac-Intel.dmg"><img src="docs/download/get-mac-intel.svg" alt="Download TypeTeX for Mac with Intel (DMG)" width="200" height="53"></a>
+  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Linux.AppImage"><img src="docs/download/get-linux.svg" alt="Download TypeTeX for Linux x64 (AppImage)" width="200" height="53"></a>
 </p>
 
-# TypeTeX
+<p align="center"><sub>Free for non-commercial use · No account · Works offline · <a href="#download">All downloads</a> · <a href="https://github.com/hridoy100/TypeTeX/releases/latest">Release notes</a> · <a href="#frequently-asked-questions">FAQ</a></sub></p>
 
-**Write LaTeX. See it typeset. Everything stays on your computer.** A small, fast LaTeX editor for Windows, macOS and Linux. No account, no upload, no compile limits.
+<p align="center">
+  <a href="https://github.com/hridoy100/TypeTeX/releases/latest"><img src="https://img.shields.io/github/v/release/hridoy100/TypeTeX?style=for-the-badge&color=6D28D9&label=Release" alt="Latest release"></a>
+  <a href="https://github.com/hridoy100/TypeTeX/releases"><img src="https://img.shields.io/github/downloads/hridoy100/TypeTeX/total?style=for-the-badge&color=047857&label=Downloads" alt="Total downloads"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial-0369A1?style=for-the-badge" alt="PolyForm Noncommercial license"></a>
+  <a href="https://github.com/hridoy100/TypeTeX/stargazers"><img src="https://img.shields.io/github/stars/hridoy100/TypeTeX?style=for-the-badge&color=3A3A48&label=Stars" alt="GitHub stars"></a>
+</p>
+
+# TypeTeX: a fast, offline LaTeX editor
+
+**TypeTeX is a small LaTeX editor for Windows, macOS and Linux that runs on your own computer.** Write LaTeX on the left and see the PDF on the right. It compiles with the TeX distribution already on your machine (MiKTeX, TeX Live or MacTeX), so there's no account, no upload and no compile time limit, and it works without internet.
+
+## See TypeTeX in action
 
 <p align="center">
   <img src="docs/demo.gif" alt="TypeTeX demo: compile with Ctrl+Enter, format with Ctrl+I and Ctrl+B, autocomplete a reference, double-click the PDF to jump to the source, Ctrl+Alt+J to jump back, and Ctrl+K for every command" width="900">
@@ -58,7 +60,19 @@
 | ![Welcome screen](docs/screenshots/welcome.png) | ![Settings](docs/screenshots/settings.png) |
 | Recent projects | Settings, per project and global |
 
-## Install
+## Download
+
+| Your computer | Download | Notes |
+|---|---|---|
+| **Windows** 10 / 11 | [TypeTeX-Windows-Setup.exe](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Windows-Setup.exe) | If SmartScreen appears: More info, then Run anyway |
+| **Mac** with Apple Silicon (M1 to M4) | [TypeTeX-Mac-AppleSilicon.dmg](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Mac-AppleSilicon.dmg) | Macs from late 2020 on. Not sure? Apple menu, About This Mac, "Chip" |
+| **Mac** with Intel | [TypeTeX-Mac-Intel.dmg](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Mac-Intel.dmg) | Older Macs with an Intel processor |
+| **Linux** x64 | [TypeTeX-Linux.AppImage](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Linux.AppImage) | Any distribution: make it executable, then run |
+| **Debian / Ubuntu** x64 | [TypeTeX-Linux.deb](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeTeX-Linux.deb) | `sudo apt install ./TypeTeX-Linux.deb` |
+
+The installers aren't code-signed yet, so Windows and macOS show a warning the first time; the steps below get past it. Every version is listed under [Releases](https://github.com/hridoy100/TypeTeX/releases).
+
+### Install
 
 TypeTeX needs a **TeX distribution** (the free program that turns LaTeX into PDF). If it can't find one, the **TeX setup** screen shows the exact steps for your system.
 
@@ -98,6 +112,29 @@ sudo apt install texlive-latex-extra texlive-fonts-recommended latexmk
 | Ctrl/⌘ O | Open a project folder |
 | Ctrl/⌘ , | Settings |
 | Ctrl/⌘ \\ | Show or hide the side panel |
+
+## Frequently asked questions
+
+### Is TypeTeX free?
+Yes, for non-commercial use: personal projects, study, research, teaching, and work at charities, schools and public bodies. There's no account, no trial and no paid tier. Commercial use needs a separate licence (see [License](#license)).
+
+### Do I need to install TeX Live or MiKTeX?
+Yes. TypeTeX uses the TeX distribution on your computer to make the PDF. If it can't find one, the TeX setup screen shows exactly what to install for your system.
+
+### Does it work offline?
+Yes. Writing and compiling never need internet. Your projects are ordinary folders on your own disk, and nothing is uploaded.
+
+### Is there a compile time limit?
+No. Compiles run on your own computer for as long as they need. For big documents, Quick compile does one pass with image placeholders so previews come back fast.
+
+### Can I open a project I wrote somewhere else?
+Yes. Any folder with .tex files is a project: open it with Ctrl+O. Projects downloaded from online editors as a .zip work once unzipped.
+
+### Which engines are supported?
+pdfLaTeX, XeLaTeX and LuaLaTeX through latexmk, with BibTeX or biber. Pick one per project, or put `% !TeX program = xelatex` at the top of the main file.
+
+### Does it work on Windows, Mac and Linux?
+Yes: Windows 10 and 11, macOS 11 or later on Apple Silicon and Intel, and Linux (AppImage or .deb).
 
 ## Build from source
 
@@ -140,7 +177,7 @@ src-tauri/src/          backend
 
 ## License
 
-TypeTeX is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). Copyright © 2026 Raihan.
+TypeTeX is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). Copyright © 2026 Raihanul Alam Hridoy ([@hridoy100](https://github.com/hridoy100)).
 
 **Not for commercial use.** You're free to use, study, change and share TypeTeX for personal projects, study, research, teaching, hobby work, and at charities, schools and government bodies. Using it to make money, inside a company, or as part of a paid product or service is not allowed without a separate commercial licence. To ask about one, [open an issue](https://github.com/hridoy100/TypeTeX/issues).
 

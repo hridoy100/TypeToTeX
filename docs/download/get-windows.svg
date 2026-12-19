@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="106" viewBox="0 0 400 106" role="img" aria-label="Download for Windows">
+  <title>Download for Windows</title>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38BDF8"/><stop offset="1" stop-color="#0369A1"/></linearGradient></defs>
+  <rect width="400" height="106" rx="22" fill="url(#g)"/>
+  <rect x="1" y="1" width="398" height="104" rx="21" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="2"/>
+  <g transform="translate(34 29) scale(2)" fill="#FFFFFF"><path d="M1.5 1.5h9.75v9.75H1.5zM12.75 1.5h9.75v9.75h-9.75zM1.5 12.75h9.75v9.75H1.5zM12.75 12.75h9.75v9.75h-9.75z"/></g>
+  <text x="108" y="44" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="21" font-weight="500" fill="#FFFFFF" fill-opacity="0.85">Download for</text>
+  <text x="108" y="78" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="32" font-weight="700" fill="#FFFFFF">Windows</text>
+</svg>

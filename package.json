@@ -5,7 +5,7 @@
   "type": "module",
   "description": "TypeTeX: a fast, offline LaTeX editor for Windows, macOS and Linux.",
   "license": "PolyForm-Noncommercial-1.0.0",
-  "author": "Raihan",
+  "author": "Raihanul Alam Hridoy <raihanul.hridoy100@gmail.com>",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
