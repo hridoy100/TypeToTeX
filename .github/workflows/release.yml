@@ -136,6 +136,15 @@ jobs:
             echo 'NO_UPDATER=1' >> "$GITHUB_ENV"
             exit 0
           fi
+          # Try the key on a small file first, so a wrong secret is reported clearly
+          # and the release still builds (just without update files).
+          echo probe > "$RUNNER_TEMP/probe.txt"
+          if ! npx tauri signer sign "$RUNNER_TEMP/probe.txt" > "$RUNNER_TEMP/sign.log" 2>&1; then
+            sed -E 's/[A-Za-z0-9+\/=]{40,}/[hidden]/g' "$RUNNER_TEMP/sign.log" | tail -5
+            echo "::error title=Updater key::TAURI_SIGNING_PRIVATE_KEY or TAURI_SIGNING_PRIVATE_KEY_PASSWORD doesn't work: $(grep -iE 'error|invalid|wrong|decode' "$RUNNER_TEMP/sign.log" | sed -E 's/[A-Za-z0-9+\/=]{40,}/[hidden]/g' | head -1). Building without update files."
+            echo 'NO_UPDATER=1' >> "$GITHUB_ENV"
+            exit 0
+          fi
           {
             echo "TAURI_SIGNING_PRIVATE_KEY<<KEY_EOF"; echo "$TAURI_SIGNING_PRIVATE_KEY"; echo "KEY_EOF"
             echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
