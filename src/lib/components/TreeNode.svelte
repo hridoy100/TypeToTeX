@@ -3,6 +3,7 @@
   import TreeNode from "./TreeNode.svelte";
   import type { Entry } from "../api";
   import { app } from "../store.svelte";
+  import { extension, viewKind } from "../paths";
 
   let {
     entry,
@@ -25,7 +26,17 @@
   } = $props();
 
   const open = $derived(expanded.has(entry.path));
-  const icon = $derived(entry.isDir ? (open ? "folder-open" : "folder") : entry.name.endsWith(".tex") ? "tex" : "file");
+  const icon = $derived(entry.isDir ? (open ? "folder-open" : "folder") : entry.name.endsWith(".tex") ? "tex" : viewKind(entry.path) === "image" ? "image" : "file");
+  // Colour by file type, so .tex, .bib, figures and PDFs are easy to tell apart.
+  const tint = $derived.by(() => {
+    if (entry.isDir) return "dir";
+    const ext = extension(entry.path);
+    if (ext === "tex" || ext === "ltx") return "tex";
+    if (ext === "bib" || ext === "bst") return "bib";
+    if (ext === "sty" || ext === "cls") return "sty";
+    if (ext === "pdf") return "pdf";
+    return viewKind(entry.path) === "image" ? "img" : "plain";
+  });
 
   function activate() {
     if (entry.isDir) onToggle(entry.path);
@@ -68,7 +79,7 @@
       {:else}
         <span class="chev"></span>
       {/if}
-      <Icon name={icon} />
+      <span class="ic {tint}"><Icon name={icon} /></span>
       <span class="name">{entry.name}</span>
       {#if app.mainFile === entry.path}<span class="main" title="Main document">main</span>{/if}
       {#if app.isDirty(entry.path)}<span class="dot" title="Unsaved changes"></span>{/if}
@@ -84,6 +95,13 @@
 </li>
 
 <style>
+  .ic { display: inline-flex; flex: none; color: var(--ink-faint); }
+  .ic.dir { color: var(--ink-soft); }
+  .ic.tex { color: #d97706; }
+  .ic.bib { color: #16a34a; }
+  .ic.sty { color: #0891b2; }
+  .ic.pdf { color: #dc2626; }
+  .ic.img { color: #9333ea; }
   ul { list-style: none; margin: 0; padding: 0; }
   li { list-style: none; }
   .row {

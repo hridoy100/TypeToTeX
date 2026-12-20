@@ -2,6 +2,7 @@
   import { onMount, untrack } from "svelte";
   import CommandBar from "./lib/components/CommandBar.svelte";
   import Rail from "./lib/components/Rail.svelte";
+  import Icon from "./lib/components/Icon.svelte";
   import CommandPalette, { type Action } from "./lib/components/CommandPalette.svelte";
   import Tabs from "./lib/components/Tabs.svelte";
   import Welcome from "./lib/components/Welcome.svelte";
@@ -21,7 +22,9 @@
   import { LAYOUTS, nudge, splitAt, type Layout } from "./lib/layout";
   import { COMPILE_MODES } from "./lib/compileModes";
 
-  let railOpen = $state(true);
+  // The side panel's open state and width are remembered between launches.
+  let railOpen = $state(localStorage.getItem("typetotex.rail") !== "closed");
+  $effect(() => localStorage.setItem("typetotex.rail", railOpen ? "open" : "closed"));
   let railTab = $state<"files" | "outline">("files");
   let paletteOpen = $state(false);
   let texSetupOpen = $state(false);
@@ -103,7 +106,14 @@
     }
     return list;
   }
-  let railWidth = $state(240);
+  let railWidth = $state(Math.min(420, Math.max(160, Number(localStorage.getItem("typetotex.railWidth")) || 240)));
+  $effect(() => localStorage.setItem("typetotex.railWidth", String(railWidth)));
+
+  /** Activity bar: a second click on the open panel's icon closes the panel. */
+  function showPanel(tab: "files" | "outline") {
+    if (railOpen && railTab === tab) railOpen = false;
+    else { railOpen = true; railTab = tab; }
+  }
   // While dragging, the divider moves locally; the setting is saved on release.
   let dragShare = $state<number | null>(null);
   const layout = $derived(app.settings.layout);
@@ -236,10 +246,18 @@
 <svelte:window onkeydown={onKey} onbeforeunload={beforeUnload} />
 
 <div class="shell">
-  <CommandBar {dark} {layout} onLayout={setLayout} onToggleTheme={toggleTheme} onToggleRail={() => (railOpen = !railOpen)} onPalette={() => (paletteOpen = true)} onSettings={() => (settingsOpen = true)} onGitHub={() => (githubOpen = true)} />
+  <CommandBar {dark} {layout} onLayout={setLayout} onToggleTheme={toggleTheme} onPalette={() => (paletteOpen = true)} onSettings={() => (settingsOpen = true)} onGitHub={() => (githubOpen = true)} />
 
   {#if app.project}
     <div class="body">
+      <nav class="activity" aria-label="Side panel">
+        <button class="act" aria-label={railOpen ? "Hide side panel" : "Show side panel"} title="{railOpen ? 'Hide' : 'Show'} side panel (Ctrl+\)" onclick={() => (railOpen = !railOpen)}><Icon name="menu" size={18} /></button>
+        <button class="act" class:on={railOpen && railTab === "files"} aria-label="Files" title="Files" aria-pressed={railOpen && railTab === "files"} onclick={() => showPanel("files")}><Icon name="files" size={18} /></button>
+        <button class="act" class:on={railOpen && railTab === "outline"} aria-label="Outline" title="Outline" aria-pressed={railOpen && railTab === "outline"} onclick={() => showPanel("outline")}><Icon name="outline" size={18} /></button>
+        <button class="act" aria-label="Search" title="Search commands and files (Ctrl+K)" onclick={() => (paletteOpen = true)}><Icon name="search" size={18} /></button>
+        <span class="grow"></span>
+        <button class="act" aria-label="Settings" title="Settings (Ctrl+,)" onclick={() => (settingsOpen = true)}><Icon name="gear" size={18} /></button>
+      </nav>
       {#if railOpen}
         <nav class="rail" style:width="{railWidth}px"><Rail bind:tab={railTab} /></nav>
         <div class="handle" role="separator" aria-orientation="vertical" onpointerdown={dragRail}></div>
@@ -290,6 +308,12 @@
   .shell { height: 100%; display: flex; flex-direction: column; }
   .body { flex: 1; display: flex; min-height: 0; }
   .body > :global(.welcome) { flex: 1; }
+  .activity { flex: none; width: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; background: var(--paper); border-right: 1px solid var(--rule); }
+  .activity .grow { flex: 1; }
+  .act { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; color: var(--ink-faint); position: relative; }
+  .act:hover { color: var(--ink); background: var(--paper-sunk); }
+  .act.on { color: var(--accent); background: var(--accent-soft); }
+  .act.on::before { content: ""; position: absolute; left: -5px; top: 7px; bottom: 7px; width: 3px; border-radius: 2px; background: var(--accent); }
   .rail { flex: none; background: var(--paper); border-right: 1px solid var(--rule); min-width: 0; }
   .work { flex: 1; display: flex; min-width: 0; }
   .editor-col { display: flex; flex-direction: column; min-width: 0; flex-grow: 0; flex-shrink: 0; }

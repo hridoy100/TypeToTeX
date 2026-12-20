@@ -164,6 +164,16 @@ export async function pickUploads(folders: boolean): Promise<string[]> {
   return picked === null ? [] : Array.isArray(picked) ? picked : [picked];
 }
 
+/** Show a folder or file in Finder, Explorer or the file manager. */
+export async function revealInFolder(path: string) {
+  if (!inDesktopApp) return;
+  const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
+  await revealItemInDir(path);
+}
+
+/** What the system file manager is called here, for menu labels. */
+export const fileManagerName = /Mac/i.test(navigator.userAgent) ? "Finder" : /Win/i.test(navigator.userAgent) ? "Explorer" : "file manager";
+
 /** Open a web page in the user's browser. */
 export async function openExternal(url: string) {
   if (!inDesktopApp) return void window.open(url, "_blank", "noopener");

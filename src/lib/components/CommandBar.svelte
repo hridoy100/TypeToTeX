@@ -1,26 +1,62 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import { app } from "../store.svelte";
-  import { pickFolder } from "../api";
+  import { fileManagerName, pickFolder, revealInFolder } from "../api";
   import type { Layout } from "../layout";
   import LayoutMenu from "./LayoutMenu.svelte";
   import CompileButton from "./CompileButton.svelte";
 
-  let { dark, onToggleTheme, onToggleRail, onPalette, onSettings, onGitHub, layout, onLayout }: { layout: Layout; onLayout: (l: Layout) => void; dark: boolean; onToggleTheme: () => void; onToggleRail: () => void; onPalette: () => void; onSettings: () => void; onGitHub: () => void } = $props();
+  let { dark, onToggleTheme, onPalette, onSettings, onGitHub, layout, onLayout }: { layout: Layout; onLayout: (l: Layout) => void; dark: boolean; onToggleTheme: () => void; onPalette: () => void; onSettings: () => void; onGitHub: () => void } = $props();
 
   async function openFolder() {
     const path = await pickFolder();
     if (path) await app.openProject(path);
   }
+
+  // The project name opens a menu; it no longer closes the project on a plain click.
+  let projectMenu = $state(false);
+  let menuLeft = $state(0);
+  const recent = $derived(app.settings.recentProjects.filter((p) => p !== app.project?.root).slice(0, 5));
+  const folderName = (p: string) => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
+
+  function run(action: () => unknown) {
+    projectMenu = false;
+    action();
+  }
+
+  async function copyPath() {
+    await navigator.clipboard.writeText(app.project!.root);
+    app.notify("Copied the project path");
+  }
 </script>
+
+<svelte:window onclick={() => (projectMenu = false)} onkeydown={(e) => e.key === "Escape" && (projectMenu = false)} />
+
+{#if projectMenu && app.project}
+  <div class="pmenu" role="menu" style:left="{menuLeft}px">
+    <div class="path" title={app.project.root}>{app.project.root}</div>
+    <button role="menuitem" onclick={() => run(() => revealInFolder(app.project!.root))}><Icon name="folder-open" /> Show in {fileManagerName}</button>
+    <button role="menuitem" onclick={() => run(copyPath)}><Icon name="copy" /> Copy path</button>
+    {#if recent.length}
+      <hr />
+      <div class="label">Recent projects</div>
+      {#each recent as p (p)}
+        <button role="menuitem" title={p} onclick={() => run(() => app.openProject(p))}><Icon name="folder" /> {folderName(p)}</button>
+      {/each}
+    {/if}
+    <hr />
+    <button role="menuitem" onclick={() => run(openFolder)}><Icon name="folder" /> Open another folder…</button>
+    <button role="menuitem" onclick={() => run(() => app.closeProject())}><Icon name="back" /> Close project</button>
+  </div>
+{/if}
 
 <header class="bar">
   <div class="left">
     <span class="mark" aria-label="TypeToTeX">T<sub>T</sub></span>
     {#if app.project}
-      <button class="btn" title="Toggle file panel (Ctrl+\)" onclick={onToggleRail}><Icon name="files" /></button>
-      <button class="crumb" title={app.project.root} onclick={() => app.closeProject()}>
-        <span class="proj">{app.project.name}</span>
+      <button class="crumb" title={app.project.root} aria-haspopup="menu" aria-expanded={projectMenu}
+        onclick={(e) => { e.stopPropagation(); menuLeft = e.currentTarget.getBoundingClientRect().left; projectMenu = !projectMenu; }}>
+        <span class="proj">{app.project.name}</span><span class="caret"><Icon name="chevron" size={12} /></span>
         {#if app.active}<span class="sep">/</span><span class="file">{app.active}</span>{/if}
         {#if app.active && app.isDirty(app.active)}<span class="unsaved">edited</span>{/if}
       </button>
@@ -86,6 +122,17 @@
   .crumb { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 4px 8px; border-radius: 6px; }
   .crumb:hover { background: var(--paper-sunk); }
   .proj { font: 600 14px var(--font-display); white-space: nowrap; }
+  .caret { display: inline-flex; transform: rotate(90deg); color: var(--ink-faint); align-self: center; margin-left: -2px; }
+  .pmenu {
+    position: fixed; top: calc(var(--bar-h) - 4px); z-index: 50; min-width: 240px; max-width: 360px;
+    padding: 6px; border: 1px solid var(--rule); border-radius: 9px; background: var(--paper-raised);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.14);
+  }
+  .pmenu button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border-radius: 5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pmenu button:hover { background: var(--paper-sunk); }
+  .pmenu .path { padding: 4px 8px 6px; font-size: 12px; color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pmenu .label { padding: 4px 8px 2px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); }
+  .pmenu hr { border: 0; border-top: 1px solid var(--rule); margin: 5px 2px; }
   .sep { color: var(--ink-faint); }
   .file { color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .unsaved { font-size: 11px; color: var(--accent); }
