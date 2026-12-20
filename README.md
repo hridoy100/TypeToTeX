@@ -9,7 +9,8 @@
   <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.dmg"><img src="docs/download/macos.svg" alt="Download TypeToTeX for macOS (Apple Silicon and Intel)" width="420"></a><br>
   <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.exe"><img src="docs/download/windows.svg" alt="Download TypeToTeX for Windows" width="420"></a><br>
   <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.AppImage"><img src="docs/download/linux-appimage.svg" alt="Download TypeToTeX for Linux (AppImage)" width="420"></a><br>
-  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.deb"><img src="docs/download/linux-deb.svg" alt="Download TypeToTeX for Linux (.deb)" width="420"></a>
+  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.deb"><img src="docs/download/linux-deb.svg" alt="Download TypeToTeX for Linux (.deb)" width="420"></a><br>
+  <a href="#chrome-extension"><img src="docs/download/chrome.svg" alt="Get TypeToTeX for Chrome (extension)" width="420"></a>
 </p>
 
 <p align="center"><sub>Free for non-commercial use · No account · Works offline · <a href="#download">All downloads</a> · <a href="https://github.com/hridoy100/TypeToTeX/releases/latest">Release notes</a> · <a href="#frequently-asked-questions">FAQ</a></sub></p>
@@ -43,6 +44,7 @@
 - **Your folders, your files.** Open any folder as a project. Nothing is copied or uploaded unless you link it to GitHub. Build output goes in a hidden `.typetotex` folder.
 - **Sync with GitHub.** Connect your GitHub account, link a project to a new or existing repository, and press Sync to send your changes and bring back your co-authors'. No git install needed. If a file changed on both sides, both versions are kept.
 - **Drag and drop, or upload.** Drop files or folders from Finder or Explorer onto the file tree, or right-click a folder and pick Upload files or Upload folder. Drag inside the tree to move things. Changes made outside TypeToTeX (another editor, git) show up by themselves.
+- **Also in Chrome.** Prefer a browser tab? The [Chrome extension](#chrome-extension) is the same editor in Chrome, Brave or Edge. It compiles with your local TeX through the TypeToTeX app, so nothing is uploaded.
 - **See your figures.** Click an image or PDF in the file tree to view it read-only, with zoom.
 - **Compile modes.** The arrow beside Compile picks what it runs: **Full** (every pass and the bibliography), **Fast** (one pass with images), **Draft** (one pass with images as boxes, the fastest for big documents) or **Current file only** (just the chapter you're editing, into its own PDF so the full one stays). The same menu has Compile when saving and Recompile from scratch.
 - **Starts you off.** New projects from Blank, Article, Thesis or Slides templates.
@@ -62,6 +64,8 @@
 | TeX setup tells you what to install | Start from a template |
 | ![Welcome screen](docs/screenshots/welcome.png) | ![Settings](docs/screenshots/settings.png) |
 | Recent projects | Settings, per project and global |
+| ![TypeToTeX in a Chrome tab](docs/screenshots/chrome-extension.png) | |
+| The Chrome extension, compiling with local TeX | |
 
 ## Download
 
@@ -71,6 +75,7 @@
 | **Mac** (Apple Silicon or Intel) | [TypeToTeX.dmg](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.dmg) | One download for every Mac running macOS 11 or later |
 | **Linux** x64 | [TypeToTeX.AppImage](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.AppImage) | Any distribution: make it executable, then run |
 | **Debian / Ubuntu** x64 | [TypeToTeX.deb](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.deb) | `sudo apt install ./TypeToTeX.deb` |
+| **Chrome**, Brave, Edge | [TypeToTeX-Chrome.zip](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX-Chrome.zip) | Needs the app above; see [Chrome extension](#chrome-extension) |
 
 The installers aren't code-signed yet, so Windows and macOS show a warning the first time; the steps below get past it. Every version is listed under [Releases](https://github.com/hridoy100/TypeToTeX/releases).
 
