@@ -49,7 +49,7 @@ function buildTree(prefix = ""): Entry[] {
   return out.sort((a, b) => Number(b.isDir) - Number(a.isDir) || a.name.localeCompare(b.name));
 }
 
-let settings = { recentProjects: ["/demo/thesis", "/demo/paper-draft"], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, quickCompile: false, editorTheme: "typetotex" };
+let settings = { recentProjects: ["/demo/thesis", "/demo/paper-draft"], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, quickCompile: false, editorTheme: "typetotex", layout: "side", split: 0.5 };
 
 type Hook = (cmd: string, args: Record<string, any>, files: Map<string, string>) => Promise<unknown>;
 

@@ -35,6 +35,8 @@
   function computeScale(): number {
     if (typeof fit === "number") return fit;
     if (!pages[0]) return 1;
+    // Hidden (editor-only layout): keep the last zoom until the viewer is shown again.
+    if (scroller.clientWidth < 80) return scale > 0 ? scale : 1;
     const base = pages[0].getViewport({ scale: 1 });
     const width = scroller.clientWidth - 48;
     const height = scroller.clientHeight - 32;

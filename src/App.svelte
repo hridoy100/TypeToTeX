@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import CommandBar from "./lib/components/CommandBar.svelte";
   import Rail from "./lib/components/Rail.svelte";
   import CommandPalette, { type Action } from "./lib/components/CommandPalette.svelte";
@@ -16,6 +16,7 @@
   import { app } from "./lib/store.svelte";
   import { inDesktopApp, pickFolder } from "./lib/api";
   import { editorThemes, TYPETOTEX_THEME } from "./lib/editor/themes";
+  import { LAYOUTS, nudge, splitAt, type Layout } from "./lib/layout";
 
   let railOpen = $state(true);
   let railTab = $state<"files" | "outline">("files");
@@ -71,6 +72,12 @@
       list.push(
         { id: "files", title: "Show files", run: () => { railOpen = true; railTab = "files"; } },
         { id: "outline", title: "Show outline", run: () => { railOpen = true; railTab = "outline"; } },
+        ...LAYOUTS.map((l) => ({
+          id: "layout:" + l.id,
+          title: `Layout: ${l.name}`,
+          hint: layout === l.id ? "current" : `Ctrl Alt ${l.key}`,
+          run: () => setLayout(l.id),
+        })),
         { id: "rail", title: railOpen ? "Hide side panel" : "Show side panel", hint: "Ctrl \\", run: () => (railOpen = !railOpen) },
         {
           id: "auto",
@@ -90,7 +97,23 @@
     return list;
   }
   let railWidth = $state(240);
-  let editorShare = $state(0.5); // fraction of the work area given to the editor
+  // While dragging, the divider moves locally; the setting is saved on release.
+  let dragShare = $state<number | null>(null);
+  const layout = $derived(app.settings.layout);
+  const editorShare = $derived(dragShare ?? app.settings.split);
+
+  function setLayout(l: Layout) {
+    app.updateSettings({ layout: l });
+  }
+
+  // Double-clicking the PDF in the PDF-only layout opens the editor beside it at that line.
+  let lastReveal = 0;
+  $effect(() => {
+    const r = app.reveal;
+    if (!r || r.seq === lastReveal) return;
+    lastReveal = r.seq;
+    if (untrack(() => app.settings.layout) === "pdf") setLayout("side");
+  });
   let workArea: HTMLDivElement | undefined = $state();
   let systemDark = $state(false);
 
@@ -132,16 +155,35 @@
 
   function dragSplit(e: PointerEvent) {
     const box = workArea!.getBoundingClientRect();
-    track(e, (ev) => (editorShare = Math.min(0.8, Math.max(0.2, (ev.clientX - box.left) / box.width))));
+    dragShare = app.settings.split;
+    track(
+      e,
+      (ev) => (dragShare = splitAt(layout, box, ev.clientX, ev.clientY)),
+      layout === "stacked" ? "row-resize" : "col-resize",
+      () => {
+        if (dragShare !== null) app.updateSettings({ split: dragShare });
+        dragShare = null;
+      },
+    );
   }
 
-  function track(e: PointerEvent, move: (ev: PointerEvent) => void) {
+  function splitKey(e: KeyboardEvent) {
+    const next = nudge(layout, app.settings.split, e.key, e.shiftKey);
+    if (next === null) return;
+    e.preventDefault();
+    app.updateSettings({ split: next });
+  }
+
+  function track(e: PointerEvent, move: (ev: PointerEvent) => void, cursor = "col-resize", done?: () => void) {
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
-    document.body.style.cursor = "col-resize";
+    document.body.style.cursor = cursor;
+    document.body.classList.add("dragging");
     const up = () => {
       el.removeEventListener("pointermove", move);
       document.body.style.cursor = "";
+      document.body.classList.remove("dragging");
+      done?.();
     };
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up, { once: true });
@@ -150,6 +192,13 @@
   async function onKey(e: KeyboardEvent) {
     const mod = e.ctrlKey || e.metaKey;
     if (!mod) return;
+    // Ctrl+Alt+1..4 (Cmd+Option on a Mac) switch layouts. e.code, since Option changes e.key.
+    const digit = e.altKey && /^Digit[1-4]$/.test(e.code) ? e.code.slice(5) : null;
+    if (digit && app.project) {
+      e.preventDefault();
+      setLayout(LAYOUTS.find((l) => l.key === digit)!.id);
+      return;
+    }
     if (e.key.toLowerCase() === "k" || (e.shiftKey && e.key.toLowerCase() === "p")) {
       e.preventDefault();
       paletteOpen = !paletteOpen;
@@ -179,7 +228,7 @@
 <svelte:window onkeydown={onKey} onbeforeunload={beforeUnload} />
 
 <div class="shell">
-  <CommandBar {dark} onToggleTheme={toggleTheme} onToggleRail={() => (railOpen = !railOpen)} onPalette={() => (paletteOpen = true)} onSettings={() => (settingsOpen = true)} onGitHub={() => (githubOpen = true)} />
+  <CommandBar {dark} {layout} onLayout={setLayout} onToggleTheme={toggleTheme} onToggleRail={() => (railOpen = !railOpen)} onPalette={() => (paletteOpen = true)} onSettings={() => (settingsOpen = true)} onGitHub={() => (githubOpen = true)} />
 
   {#if app.project}
     <div class="body">
@@ -187,8 +236,8 @@
         <nav class="rail" style:width="{railWidth}px"><Rail bind:tab={railTab} /></nav>
         <div class="handle" role="separator" aria-orientation="vertical" onpointerdown={dragRail}></div>
       {/if}
-      <div class="work" bind:this={workArea}>
-        <section class="editor-col" style:flex-basis="{editorShare * 100}%">
+      <div class="work {layout}" bind:this={workArea}>
+        <section class="editor-col" style:flex-basis={layout === "editor" ? "100%" : `${editorShare * 100}%`} hidden={layout === "pdf"}>
           <Tabs />
           <div class="editor-host">
             <Editor />
@@ -196,8 +245,24 @@
           </div>
           <ProblemsDrawer />
         </section>
-        <div class="handle" role="separator" aria-orientation="vertical" onpointerdown={dragSplit}></div>
-        <section class="preview-col"><PdfViewer /></section>
+        {#if layout === "side" || layout === "stacked"}
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+          <div
+            class="handle split"
+            role="separator"
+            tabindex="0"
+            aria-label="Resize editor and PDF"
+            aria-orientation={layout === "stacked" ? "horizontal" : "vertical"}
+            aria-valuenow={Math.round(editorShare * 100)}
+            aria-valuemin={15}
+            aria-valuemax={85}
+            title="Drag to resize. Double-click to split evenly."
+            onpointerdown={dragSplit}
+            ondblclick={() => app.updateSettings({ split: 0.5 })}
+            onkeydown={splitKey}
+          ></div>
+        {/if}
+        <section class="preview-col" hidden={layout === "editor"}><PdfViewer /></section>
       </div>
     </div>
   {:else}
@@ -221,7 +286,17 @@
   .editor-col { display: flex; flex-direction: column; min-width: 0; flex-grow: 0; flex-shrink: 0; }
   .editor-host { flex: 1; min-height: 0; position: relative; background: var(--paper-raised); }
   .empty { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--ink-faint); font: 15px var(--font-display); }
-  .preview-col { flex: 1; min-width: 0; border-left: 1px solid var(--rule); }
-  .handle { width: 5px; margin: 0 -2px; z-index: 5; cursor: col-resize; flex: none; }
-  .handle:hover { background: var(--accent-soft); }
+  .preview-col { flex: 1; min-width: 0; min-height: 0; border-left: 1px solid var(--rule); }
+  .work.stacked { flex-direction: column; }
+  .work.stacked .editor-col { min-height: 0; }
+  .work.stacked .preview-col { border-left: 0; border-top: 1px solid var(--rule); }
+  .work.pdf .preview-col { border-left: 0; }
+  [hidden] { display: none !important; }
+  .handle { width: 5px; margin: 0 -2px; z-index: 5; cursor: col-resize; flex: none; position: relative; }
+  .work.stacked .handle.split { width: auto; height: 5px; margin: -2px 0; cursor: row-resize; }
+  .handle:hover, .handle:focus-visible { background: var(--accent-soft); outline: none; }
+  .handle.split::after { content: ""; position: absolute; inset: 0; margin: auto; width: 3px; height: 28px; border-radius: 2px; background: var(--rule); }
+  .work.stacked .handle.split::after { width: 28px; height: 3px; }
+  .handle.split:hover::after, .handle.split:focus-visible::after { background: var(--accent); }
+  :global(body.dragging) :global(iframe), :global(body.dragging) :global(canvas) { pointer-events: none; }
 </style>

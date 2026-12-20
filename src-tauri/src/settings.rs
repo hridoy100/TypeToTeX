@@ -18,6 +18,10 @@ pub struct Settings {
     pub compile_on_save: bool,
     pub quick_compile: bool,
     pub editor_theme: String,
+    /// "side", "stacked", "editor" or "pdf".
+    pub layout: String,
+    /// Share of the work area given to the editor in the split layouts.
+    pub split: f64,
 }
 
 impl Default for Settings {
@@ -30,6 +34,8 @@ impl Default for Settings {
             compile_on_save: true,
             quick_compile: false,
             editor_theme: "typetotex".into(),
+            layout: "side".into(),
+            split: 0.5,
         }
     }
 }

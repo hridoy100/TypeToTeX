@@ -21,6 +21,10 @@
     bolt: "M9 1.5L3.5 9H8l-1 5.5L12.5 7H8z",
     gear: "M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z M8 1.5v2 M8 12.5v2 M1.5 8h2 M12.5 8h2 M3.4 3.4l1.4 1.4 M11.2 11.2l1.4 1.4 M3.4 12.6l1.4-1.4 M11.2 4.8l1.4-1.4",
     sync: "M2.5 7a5.5 5.5 0 0 1 10-2.5 M12.5 2v2.5H10 M13.5 9a5.5 5.5 0 0 1-10 2.5 M3.5 14v-2.5H6",
+    "layout-editor": "M2.5 3h11v10h-11z M5 6h6 M5 8.5h6 M5 11h3.5",
+    "layout-side": "M2.5 3h11v10h-11z M8 3v10",
+    "layout-stacked": "M2.5 3h11v10h-11z M2.5 8h11",
+    "layout-pdf": "M4 2h5.5l2.5 2.5V14H4z M9.5 2v2.5H12 M6 8h4 M6 10.5h4",
     sparkle: "M8 2l1.5 4.5L14 8l-4.5 1.5L8 14l-1.5-4.5L2 8l4.5-1.5z",
   };
   let { name, size = 16 }: { name: string; size?: number } = $props();

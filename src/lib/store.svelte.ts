@@ -1,6 +1,7 @@
 // App state shared by every component, using Svelte 5 runes.
 import { api, type GitHubStatus, type SyncReport, type BuildOutcome, type Engine, type Entry, type OpenedProject, type PdfSpot, type ProjectIndex, type Settings } from "./api";
 import { isEditable, isWithin, movedPath } from "./paths";
+import { clampSplit, isLayout } from "./layout";
 
 interface Buffer {
   text: string;
@@ -15,7 +16,7 @@ class AppStore {
   active = $state<string | null>(null);
   openPaths = $state<string[]>([]);
   buffers = $state<Record<string, Buffer>>({});
-  settings = $state<Settings>({ recentProjects: [], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, quickCompile: false, editorTheme: "typetotex" });
+  settings = $state<Settings>({ recentProjects: [], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, quickCompile: false, editorTheme: "typetotex", layout: "side", split: 0.5 });
   /** The document that gets compiled (the one with \documentclass). */
   mainFile = $state<string | null>(null);
   /** Engine chosen for this project; null follows % !TeX program, else pdfLaTeX. */
@@ -70,7 +71,7 @@ class AppStore {
 
   async loadSettings() {
     const s = await this.attempt(() => api.getSettings());
-    if (s) this.settings = s;
+    if (s) this.settings = { ...s, layout: isLayout(s.layout) ? s.layout : "side", split: clampSplit(s.split ?? 0.5) };
   }
 
   async updateSettings(patch: Partial<Settings>) {

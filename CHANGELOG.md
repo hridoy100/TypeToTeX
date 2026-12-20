@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Layouts: editor and PDF side by side, stacked (editor above PDF), editor only or PDF only. Pick one from the buttons in the top bar, the command palette, or Ctrl/⌘+Alt+1 to 4. The divider drags in both directions, double-clicks back to an even split, works with the arrow keys, and remembers its position.
+
 ## 2.2.0
 
 - Sync with GitHub: connect your account, link a project to a new or existing repository, and sync both ways with one click. No git install needed; files changed on both sides are kept as two copies.

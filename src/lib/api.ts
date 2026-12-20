@@ -45,6 +45,10 @@ export interface Settings {
   quickCompile: boolean;
   /** Editor colour theme id; "typetotex" follows the app's light or dark look. */
   editorTheme: string;
+  /** How the editor and PDF are arranged. */
+  layout: "side" | "stacked" | "editor" | "pdf";
+  /** Share of the work area given to the editor when split (0.15 to 0.85). */
+  split: number;
 }
 
 export type Engine = "pdflatex" | "xelatex" | "lualatex";
