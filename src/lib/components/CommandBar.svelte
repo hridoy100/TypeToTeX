@@ -85,7 +85,10 @@
       <CompileButton />
     {/if}
     <button class="btn" title="Switch theme" onclick={onToggleTheme}><Icon name={dark ? "sun" : "moon"} /></button>
-    <button class="btn" title="Settings (Ctrl+,)" onclick={onSettings}><Icon name="gear" /></button>
+    {#if !app.project}
+      <!-- With a project open, Settings lives in the activity bar on the left. -->
+      <button class="btn" title="Settings (Ctrl+,)" aria-label="Settings" onclick={onSettings}><Icon name="gear" /></button>
+    {/if}
   </div>
 </header>
 

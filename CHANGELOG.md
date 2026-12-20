@@ -7,6 +7,8 @@
 - Ctrl+S and Ctrl+Enter in the editor no longer compile twice.
 
 - Layouts: editor and PDF side by side, stacked (editor above PDF), editor only or PDF only. Pick one from the Layout menu in the top bar, the command palette, or Ctrl/⌘+Alt+1 to 4. The divider drags in both directions, double-clicks back to an even split, works with the arrow keys, and remembers its position.
+- Arrow buttons on the divider between the editor and the PDF: → shows the cursor's line in the PDF (double-click a word, then click it), ← opens the source of what the PDF is showing.
+- The Settings button moved from the top bar to the bottom of the activity bar.
 - A slim activity bar on the left: show or hide the side panel, switch between Files and Outline (clicking the open one again hides it), search, and settings. The panel's open state and width are remembered.
 - Clicking the project name in the top bar opens a menu (Show in Finder, Copy path, recent projects, Open another folder, Close project) instead of leaving the project.
 - Choose the main document from a drop-down in the Compile menu, by right-clicking a .tex file and picking Set as main document, from the command palette, or in Settings. The choice is saved with the project.

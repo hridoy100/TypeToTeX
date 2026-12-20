@@ -308,6 +308,12 @@ class AppStore {
     else if (spot === null) this.notify("That line isn't in the PDF yet. Try compiling first.");
   }
 
+  /** Bumped to ask the PDF viewer for the source of what it is showing. */
+  viewToSourceAsk = $state(0);
+  syncViewToSource() {
+    this.viewToSourceAsk++;
+  }
+
   /** PDF to source: open the file and line that produced this spot. */
   async syncToSource(page: number, x: number, y: number) {
     if (!this.mainFile) return;

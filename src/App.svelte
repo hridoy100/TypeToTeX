@@ -290,7 +290,13 @@
             onpointerdown={dragSplit}
             ondblclick={() => app.updateSettings({ split: 0.5 })}
             onkeydown={splitKey}
-          ></div>
+          >
+            <!-- Jump between the source and the PDF, like Overleaf's arrows on the divider. -->
+            <div class="syncbtns" onpointerdown={(e) => e.stopPropagation()} ondblclick={(e) => e.stopPropagation()} role="group" aria-label="Sync source and PDF">
+              <button class="syncbtn" aria-label="Show the cursor's line in the PDF" title="Show this line in the PDF (Ctrl+Alt+J)" disabled={!app.pdf} onclick={() => app.syncToPdf()}><Icon name="arrow-right" size={13} /></button>
+              <button class="syncbtn" aria-label="Show this part of the PDF in the source" title="Go to the source of what's shown in the PDF" disabled={!app.pdf} onclick={() => app.syncViewToSource()}><Icon name="arrow-left" size={13} /></button>
+            </div>
+          </div>
         {/if}
         <section class="preview-col" hidden={layout === "editor"}><PdfViewer /></section>
       </div>
@@ -334,6 +340,16 @@
   .handle:hover, .handle:focus-visible { background: var(--accent-soft); outline: none; }
   .handle.split::after { content: ""; position: absolute; inset: 0; margin: auto; width: 3px; height: 28px; border-radius: 2px; background: var(--rule); }
   .work.stacked .handle.split::after { width: 28px; height: 3px; }
+  .syncbtns { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; z-index: 6; cursor: default; }
+  .work.stacked .syncbtns { top: 50%; left: 14px; transform: translateY(-50%); flex-direction: row; }
+  .work.stacked .syncbtn :global(svg) { transform: rotate(90deg); }
+  .syncbtn {
+    width: 22px; height: 22px; display: grid; place-items: center; padding: 0;
+    border: 1px solid var(--rule); border-radius: 6px; background: var(--paper-raised); color: var(--ink-soft);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+  }
+  .syncbtn:hover:not(:disabled) { color: white; background: var(--accent); border-color: var(--accent); }
+  .syncbtn:disabled { opacity: 0.45; cursor: default; }
   .handle.split:hover::after, .handle.split:focus-visible::after { background: var(--accent); }
   :global(body.dragging) :global(iframe), :global(body.dragging) :global(canvas) { pointer-events: none; }
 </style>

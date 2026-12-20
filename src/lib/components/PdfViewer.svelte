@@ -124,6 +124,22 @@
     currentPage = acc + 1;
   }
 
+  // The ← arrow on the divider: find the source of the text a third of the way
+  // down the visible part of the PDF, at the middle of the page.
+  $effect(() => {
+    if (!app.viewToSourceAsk) return;
+    untrack(() => {
+      const view = scroller.getBoundingClientRect();
+      const y = view.top + view.height / 3;
+      const boxes = [...pagesEl.children] as HTMLElement[];
+      const box = boxes.find((b) => b.getBoundingClientRect().bottom > y) ?? boxes[boxes.length - 1];
+      if (!box) return;
+      const rect = box.getBoundingClientRect();
+      const p = clickToPdf(rect.left + rect.width / 2, Math.min(Math.max(y, rect.top), rect.bottom), rect, scale);
+      app.syncToSource(Number(box.dataset.index) + 1, p.x, p.y);
+    });
+  });
+
   /** Double-click a page: find the source line that produced that spot. */
   function onDblClick(e: MouseEvent) {
     const box = (e.target as HTMLElement).closest<HTMLElement>(".page");
