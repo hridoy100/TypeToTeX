@@ -72,6 +72,8 @@ export interface SourceSpot { file: string; line: number }
 export interface ProjectIndex {
   labels: Array<{ key: string; file: string; line: number }>;
   citations: Array<{ key: string; title: string | null }>;
+  macros: Array<{ name: string; args: number; file: string }>;
+  environments: string[];
 }
 
 export const inDesktopApp = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;

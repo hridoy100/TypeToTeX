@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findTrigger } from "./completion";
+import { findTrigger, pathOptions } from "./completion";
 
 describe("findTrigger", () => {
   it("completes commands after a backslash", () => {
@@ -25,5 +25,28 @@ describe("findTrigger", () => {
   it("does nothing in plain text or closed groups", () => {
     expect(findTrigger("just words")).toBeNull();
     expect(findTrigger("\\ref{done} and")).toBeNull();
+  });
+
+  it("completes project files, images and bibliographies", () => {
+    expect(findTrigger("\\input{chap")).toMatchObject({ kind: "file", prefix: "chap" });
+    expect(findTrigger("\\include{")).toMatchObject({ kind: "file", prefix: "" });
+    expect(findTrigger("\\includegraphics[width=3cm]{fig")).toMatchObject({ kind: "image", prefix: "fig" });
+    expect(findTrigger("\\bibliography{refs,ot")).toMatchObject({ kind: "bib", prefix: "ot" });
+    expect(findTrigger("\\addbibresource{")).toMatchObject({ kind: "bib" });
+  });
+
+  it("completes package and class names", () => {
+    expect(findTrigger("\\usepackage[utf8]{inp")).toMatchObject({ kind: "package", prefix: "inp" });
+    expect(findTrigger("\\usepackage{amsmath, gra")).toMatchObject({ kind: "package", prefix: "gra" });
+    expect(findTrigger("\\documentclass[11pt]{art")).toMatchObject({ kind: "class", prefix: "art" });
+  });
+});
+
+describe("pathOptions", () => {
+  const files = ["main.tex", "chapters/intro.tex", "figures/prism.png", "figures/plot.pdf", "refs.bib", "notes.txt"];
+  it("drops .tex for \\input but keeps image extensions", () => {
+    expect(pathOptions("file", files).map((o) => o.label)).toEqual(["main", "chapters/intro"]);
+    expect(pathOptions("image", files).map((o) => o.label)).toEqual(["figures/prism.png", "figures/plot.pdf"]);
+    expect(pathOptions("bib", files).map((o) => o.label)).toEqual(["refs"]);
   });
 });

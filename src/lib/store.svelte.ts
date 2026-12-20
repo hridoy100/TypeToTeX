@@ -31,7 +31,7 @@ class AppStore {
   private revealSeq = 0;
   /** Where the PDF viewer should scroll and flash after a source-to-PDF jump. */
   pdfTarget = $state<(PdfSpot & { seq: number }) | null>(null);
-  index = $state.raw<ProjectIndex>({ labels: [], citations: [] });
+  index = $state.raw<ProjectIndex>({ labels: [], citations: [], macros: [], environments: [] });
   /** The editor's cursor line, kept up to date for SyncTeX and the outline. */
   cursorLine = $state(1);
   private rebuildQueued = false;
@@ -232,6 +232,14 @@ class AppStore {
   cancelCompile() {
     this.rebuildQueued = false;
     api.cancelCompile();
+  }
+
+  /** Every file in the project, for path autocomplete. */
+  filePaths(): string[] {
+    const out: string[] = [];
+    const walk = (entries: Entry[]) => entries.forEach((e) => (e.children ? walk(e.children) : out.push(e.path)));
+    walk(this.tree);
+    return out;
   }
 
   async refreshIndex() {

@@ -1,5 +1,5 @@
-//! A quick scan of the project for \label keys and bibliography entries, used
-//! by autocomplete for \ref and \cite.
+//! A quick scan of the project for \label keys, bibliography entries, and the
+//! user's own commands and environments, used by autocomplete.
 
 use serde::Serialize;
 
@@ -20,10 +20,23 @@ pub struct Citation {
     pub title: Option<String>,
 }
 
+/// A command the project defines itself (\newcommand, \DeclareMathOperator, \def).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Macro {
+    /// Name without the backslash.
+    pub name: String,
+    /// Number of arguments it takes.
+    pub args: u8,
+    pub file: String,
+}
+
 #[derive(Debug, Default, Serialize)]
 pub struct ProjectIndex {
     pub labels: Vec<Label>,
     pub citations: Vec<Citation>,
+    pub macros: Vec<Macro>,
+    /// Environments the project defines (\newenvironment, \newtheorem).
+    pub environments: Vec<String>,
 }
 
 /// Files larger than this are skipped; they are almost never hand-written sources.
@@ -43,8 +56,15 @@ pub fn scan(ws: &Workspace) -> Result<ProjectIndex> {
             index.citations.extend(bib_entries(&text));
         } else {
             index.labels.extend(labels(&text, &path));
+            let (macros, envs) = definitions(&text, &path);
+            index.macros.extend(macros);
+            index.environments.extend(envs);
         }
     }
+    index.macros.sort_by(|a, b| a.name.cmp(&b.name));
+    index.macros.dedup_by(|a, b| a.name == b.name);
+    index.environments.sort();
+    index.environments.dedup();
     Ok(index)
 }
 
@@ -77,6 +97,60 @@ pub fn labels(text: &str, file: &str) -> Vec<Label> {
         }
     }
     out
+}
+
+/// Commands and environments defined in a file.
+pub fn definitions(text: &str, file: &str) -> (Vec<Macro>, Vec<String>) {
+    let mut macros = Vec::new();
+    let mut envs = Vec::new();
+    for line in text.lines() {
+        let code = strip_comment(line);
+        for cmd in ["\\newcommand", "\\renewcommand", "\\providecommand", "\\DeclareMathOperator", "\\DeclareRobustCommand"] {
+            let mut rest = code;
+            while let Some(i) = rest.find(cmd) {
+                rest = rest[i + cmd.len()..].trim_start_matches('*').trim_start();
+                // Name is either {\foo} or \foo
+                let name = if let Some(r) = rest.strip_prefix('{') {
+                    r.strip_prefix('\\').and_then(|r| r.split('}').next()).map(str::trim)
+                } else {
+                    rest.strip_prefix('\\').map(|r| r.split(|c: char| !c.is_ascii_alphabetic()).next().unwrap_or(""))
+                };
+                let Some(name) = name.filter(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphabetic())) else { continue };
+                let after = rest.find(name).map(|p| &rest[p + name.len()..]).unwrap_or("");
+                let after = after.trim_start_matches('}').trim_start();
+                let args = after
+                    .strip_prefix('[')
+                    .and_then(|r| r.split(']').next())
+                    .and_then(|n| n.trim().parse::<u8>().ok())
+                    .unwrap_or(0);
+                macros.push(Macro { name: name.to_string(), args: args.min(9), file: file.to_string() });
+            }
+        }
+        // \def\foo or \def\foo#1#2
+        let mut rest = code;
+        while let Some(i) = rest.find("\\def\\") {
+            rest = &rest[i + 5..];
+            let name: String = rest.chars().take_while(|c| c.is_ascii_alphabetic()).collect();
+            if !name.is_empty() {
+                let tail = &rest[name.len()..];
+                let params = tail.split('{').next().unwrap_or("").matches('#').count();
+                macros.push(Macro { name, args: params.min(9) as u8, file: file.to_string() });
+            }
+        }
+        for cmd in ["\\newenvironment{", "\\renewenvironment{", "\\newtheorem{", "\\newtheorem*{"] {
+            let mut rest = code;
+            while let Some(i) = rest.find(cmd) {
+                rest = &rest[i + cmd.len()..];
+                if let Some(end) = rest.find('}') {
+                    let name = rest[..end].trim();
+                    if !name.is_empty() {
+                        envs.push(name.to_string());
+                    }
+                }
+            }
+        }
+    }
+    (macros, envs)
 }
 
 /// Cut a line at the first unescaped %.
@@ -157,6 +231,22 @@ mod tests {
         let text = "\\section{A}\\label{sec:a}\n% \\label{old}\nSee \\label{eq:1} and \\label{eq:2}.\n50\\% \\label{pct}";
         let keys: Vec<_> = labels(text, "main.tex").into_iter().map(|l| (l.key, l.line)).collect();
         assert_eq!(keys, [("sec:a".into(), 1), ("eq:1".into(), 3), ("eq:2".into(), 3), ("pct".into(), 4)]);
+    }
+
+    #[test]
+    fn finds_user_commands_and_environments() {
+        let text = r"\newcommand{\R}{\mathbb{R}}
+\newcommand\vect[1]{\mathbf{#1}} % vector
+\renewcommand*{\abs}[1]{|#1|}
+\DeclareMathOperator{\argmax}{arg\,max}
+\def\pair#1#2{(#1,#2)}
+% \newcommand{\gone}{x}
+\newenvironment{note}{\itshape}{}
+\newtheorem{conjecture}{Conjecture}";
+        let (m, e) = definitions(text, "macros.tex");
+        let got: Vec<_> = m.iter().map(|m| (m.name.as_str(), m.args)).collect();
+        assert_eq!(got, [("R", 0), ("vect", 1), ("abs", 1), ("argmax", 0), ("pair", 2)]);
+        assert_eq!(e, ["note", "conjecture"]);
     }
 
     #[test]

@@ -125,7 +125,8 @@ export async function demoBackend<T>(cmd: string, a: Record<string, any>): Promi
     case "sync_to_source": return r({ file: a.y > 330 ? "chapters/method.tex" : "main.tex", line: a.y > 330 ? 2 : 12 });
     case "project_index": {
       const labels = [...files].flatMap(([file, text]) => [...text.matchAll(/\\label\{([^}]+)\}/g)].map((m) => ({ key: m[1], file, line: 1 })));
-      return r({ labels, citations: [{ key: "knuth1984", title: "The TeXbook" }] });
+      const macros = [...files].flatMap(([file, text]) => [...text.matchAll(/\\newcommand\{?\\([A-Za-z]+)\}?(?:\[(\d)\])?/g)].map((m) => ({ name: m[1], args: Number(m[2] ?? 0), file })));
+      return r({ labels, citations: [{ key: "knuth1984", title: "The TeXbook" }], macros, environments: [] });
     }
     case "import_files": throw "Dropping files works in the desktop app";
     case "cancel_compile": return r(undefined);

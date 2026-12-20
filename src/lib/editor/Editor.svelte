@@ -5,7 +5,7 @@
   import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
   import { bracketMatching, indentOnInput } from "@codemirror/language";
   import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
-  import { latexCompletions } from "./completion";
+  import { latexCompletions, openOnBrace } from "./completion";
   import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
   import { latex } from "./latex";
   import { paperTheme, paperHighlight } from "./theme";
@@ -35,7 +35,19 @@
       bracketMatching(),
       closeBrackets(),
       highlightSelectionMatches(),
-      autocompletion({ override: [latexCompletions({ labels: () => app.index.labels, citations: () => app.index.citations })], icons: false }),
+      autocompletion({
+        override: [
+          latexCompletions({
+            labels: () => app.index.labels,
+            citations: () => app.index.citations,
+            macros: () => app.index.macros,
+            environments: () => app.index.environments,
+            files: () => app.filePaths(),
+          }),
+        ],
+        icons: false,
+      }),
+      openOnBrace,
       latex,
       paperTheme,
       paperHighlight,
