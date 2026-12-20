@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Layouts: editor and PDF side by side, stacked (editor above PDF), editor only or PDF only. Pick one from the buttons in the top bar, the command palette, or Ctrl/⌘+Alt+1 to 4. The divider drags in both directions, double-clicks back to an even split, works with the arrow keys, and remembers its position.
+- Layouts: editor and PDF side by side, stacked (editor above PDF), editor only or PDF only. Pick one from the Layout menu in the top bar, the command palette, or Ctrl/⌘+Alt+1 to 4. The divider drags in both directions, double-clicks back to an even split, works with the arrow keys, and remembers its position.
 
 ## 2.2.0
 

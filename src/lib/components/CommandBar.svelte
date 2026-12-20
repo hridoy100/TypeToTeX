@@ -2,7 +2,8 @@
   import Icon from "./Icon.svelte";
   import { app } from "../store.svelte";
   import { pickFolder } from "../api";
-  import { LAYOUTS, type Layout } from "../layout";
+  import type { Layout } from "../layout";
+  import LayoutMenu from "./LayoutMenu.svelte";
 
   let { dark, onToggleTheme, onToggleRail, onPalette, onSettings, onGitHub, layout, onLayout }: { layout: Layout; onLayout: (l: Layout) => void; dark: boolean; onToggleTheme: () => void; onToggleRail: () => void; onPalette: () => void; onSettings: () => void; onGitHub: () => void } = $props();
 
@@ -32,6 +33,7 @@
   <div class="right">
     {#if app.project}
       <button class="btn" onclick={openFolder}><Icon name="folder" /> Open</button>
+      <LayoutMenu {layout} {onLayout} />
       {#if app.github.link && app.github.login}
         <button
           class="btn"
@@ -59,15 +61,6 @@
           <Icon name="play" /> Compile <kbd>Ctrl ↵</kbd>
         </button>
       {/if}
-    {/if}
-    {#if app.project}
-      <div class="layouts" role="radiogroup" aria-label="Layout">
-        {#each LAYOUTS as l (l.id)}
-          <button role="radio" aria-checked={layout === l.id} class:on={layout === l.id} title="{l.name} (Ctrl+Alt+{l.key})" aria-label={l.name} onclick={() => onLayout(l.id)}>
-            <Icon name={l.icon} />
-          </button>
-        {/each}
-      </div>
     {/if}
     <button class="btn" title="Switch theme" onclick={onToggleTheme}><Icon name={dark ? "sun" : "moon"} /></button>
     <button class="btn" title="Settings (Ctrl+,)" onclick={onSettings}><Icon name="gear" /></button>
@@ -112,11 +105,6 @@
   .unsaved { font-size: 11px; color: var(--accent); }
   .btn.primary kbd { color: rgb(255 255 255 / 0.75); border-color: rgb(255 255 255 / 0.3); }
   .btn.quick.on { color: var(--accent); background: var(--accent-soft); }
-  .layouts { display: flex; border: 1px solid var(--rule); border-radius: 7px; overflow: hidden; margin: 0 2px; }
-  .layouts button { display: grid; place-items: center; width: 28px; height: 26px; color: var(--ink-faint); }
-  .layouts button + button { border-left: 1px solid var(--rule); }
-  .layouts button:hover { color: var(--ink); background: var(--paper-sunk); }
-  .layouts button.on { color: var(--accent); background: var(--accent-soft); }
   .btn.stop { border: 1px solid var(--rule); color: var(--ink); }
   .spin { width: 12px; height: 12px; border: 2px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }

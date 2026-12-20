@@ -35,7 +35,7 @@
 ## What it does
 
 - **Source and PDF side by side.** Compile with Ctrl+Enter or on every save; the preview keeps your place.
-- **Your layout.** Editor and PDF side by side or one above the other, or just the editor or just the PDF. Drag the divider to resize; double-click it to split evenly.
+- **Your layout.** The Layout menu in the top bar puts the editor and PDF side by side or one above the other, or shows just one of them. Drag the divider to resize; double-click it to split evenly.
 - **Jump between them.** Double-click the PDF to land on the source line. Press Ctrl+Alt+J to see the current line in the PDF.
 - **Readable errors.** Problems are listed under the editor in plain words. Click one to go to the line.
 - **Helpful editor.** LaTeX highlighting, autocomplete for about 250 commands (type `\textb` for `\textbf{}`), environments, packages, your own `\newcommand` macros, `\ref` labels, `\cite` keys and file names for `\input` and `\includegraphics`, Ctrl+B / I / M for bold, italic and math, find and replace, an outline of your headings.
