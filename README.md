@@ -26,6 +26,9 @@
 
 **TypeToTeX is a small LaTeX editor for Windows, macOS and Linux that runs on your own computer.** Write LaTeX on the left and see the PDF on the right. It compiles with the TeX distribution already on your machine (MiKTeX, TeX Live or MacTeX), so there's no account, no upload and no compile time limit, and it works without internet.
 
+> [!TIP]
+> **Contributors wanted!** Bug reports, testing, docs and code are all welcome. See [Contributing](CONTRIBUTING.md) to get started.
+
 ## See TypeToTeX in action
 
 https://github.com/user-attachments/assets/63062ced-d328-40c8-ba5c-0b421fd2e91a
@@ -260,6 +263,10 @@ src-tauri/src/          backend
   project_config.rs     per-project main file and engine
   settings.rs           preferences and recent projects
 ```
+
+## Contributing
+
+TypeToTeX is looking for contributors, and you don't need to be an expert to help. You can report a bug, test on your system, improve the docs, or pick up an issue labelled [good first issue](https://github.com/hridoy100/TypeToTeX/labels/good%20first%20issue). Read [CONTRIBUTING.md](CONTRIBUTING.md) for how to set up, check your change and open a pull request.
 
 ## License
 
