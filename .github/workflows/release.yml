@@ -92,9 +92,6 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev patchelf
       - run: npm ci
       - name: Build installers
-        env:
-          # OAuth App client ID for "Sign in with GitHub" (public, not a secret). Without it the app offers token sign-in.
-          TYPETOTEX_GITHUB_CLIENT_ID: ${{ vars.TYPETOTEX_GITHUB_CLIENT_ID }}
         run: npx tauri build ${{ matrix.args }}
       - name: Keep installers as workflow artifacts
         uses: actions/upload-artifact@v4

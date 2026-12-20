@@ -18,10 +18,13 @@ use crate::sync::{Change, Remote};
 const API: &str = "https://api.github.com";
 /// OAuth app used for "Sign in with GitHub". Set at build time; without it the
 /// app offers token sign-in only.
-/// OAuth App client ID baked in at build time. An unset or empty variable means
-/// this build signs in with a pasted token only.
+/// Client ID of the TypeToTeX OAuth App (device flow). It is public, not a secret.
+/// A build can point at another app with TYPETOTEX_GITHUB_CLIENT_ID.
+const DEFAULT_CLIENT_ID: &str = "Ov23liv8LFrYIwQILCrv";
+
 pub fn client_id() -> Option<&'static str> {
-    option_env!("TYPETOTEX_GITHUB_CLIENT_ID").map(str::trim).filter(|id| !id.is_empty())
+    let id = option_env!("TYPETOTEX_GITHUB_CLIENT_ID").map(str::trim).filter(|id| !id.is_empty());
+    Some(id.unwrap_or(DEFAULT_CLIENT_ID))
 }
 
 fn http() -> Client {
