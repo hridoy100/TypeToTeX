@@ -30,6 +30,6 @@ describe("editor themes", () => {
     const vars = themeVariables("dracula");
     expect(vars["--ed-bg"]).toBe("#282a36");
     expect(vars["--ed-active-line"]).toBe("#44475a66");
-    expect(themeVariables("typetex")).toEqual({});
+    expect(themeVariables("typetotex")).toEqual({});
   });
 });

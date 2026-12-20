@@ -27,7 +27,7 @@
       steps: [
         { text: "Install MiKTeX and Perl from PowerShell:", command: "winget install --id MiKTeX.MiKTeX --exact; winget install --id StrawberryPerl.StrawberryPerl --exact" },
         { text: "Open MiKTeX Console, go to Settings, and set \u201cInstall missing packages\u201d to Always." },
-        { text: "Restart TypeTeX and press Check again." },
+        { text: "Restart TypeToTeX and press Check again." },
       ],
       link: { label: "miktex.org/download", url: "https://miktex.org/download" },
     }],
@@ -36,7 +36,7 @@
       steps: [
         { text: "With Homebrew, install the full distribution (about 5 GB):", command: "brew install --cask mactex-no-gui" },
         { text: "Or a smaller one, adding packages later with tlmgr:", command: "brew install --cask basictex && sudo tlmgr update --self && sudo tlmgr install latexmk" },
-        { text: "Restart TypeTeX and press Check again." },
+        { text: "Restart TypeToTeX and press Check again." },
       ],
       link: { label: "tug.org/mactex", url: "https://tug.org/mactex/" },
     }],
@@ -68,7 +68,7 @@
       {#if status.ready}
         <strong>Ready to compile.</strong> Found {status.distribution ?? "a TeX distribution"}.
       {:else}
-        <strong>No TeX distribution found.</strong> TypeTeX needs one to turn LaTeX into PDF. It's free; follow the steps below.
+        <strong>No TeX distribution found.</strong> TypeToTeX needs one to turn LaTeX into PDF. It's free; follow the steps below.
       {/if}
     </div>
 

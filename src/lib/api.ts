@@ -43,7 +43,7 @@ export interface Settings {
   wordWrap: boolean;
   compileOnSave: boolean;
   quickCompile: boolean;
-  /** Editor colour theme id; "typetex" follows the app's light or dark look. */
+  /** Editor colour theme id; "typetotex" follows the app's light or dark look. */
   editorTheme: string;
 }
 
@@ -121,5 +121,5 @@ export async function openExternal(url: string) {
 export async function confirmAction(message: string): Promise<boolean> {
   if (!inDesktopApp) return window.confirm(message);
   const { ask } = await import("@tauri-apps/plugin-dialog");
-  return ask(message, { title: "TypeTeX", kind: "warning" });
+  return ask(message, { title: "TypeToTeX", kind: "warning" });
 }

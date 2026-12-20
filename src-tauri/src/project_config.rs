@@ -1,4 +1,4 @@
-//! Per-project choices (main document, engine) kept in `.typetex/project.json`
+//! Per-project choices (main document, engine) kept in `.typetotex/project.json`
 //! inside the project, so they travel with the folder.
 
 use serde::{Deserialize, Serialize};
@@ -8,7 +8,9 @@ use crate::compile::Engine;
 use crate::error::Result;
 use crate::workspace::Workspace;
 
-const FILE: &str = ".typetex/project.json";
+const FILE: &str = ".typetotex/project.json";
+/// Where the app kept it before it was renamed from TypeTeX.
+const OLD_FILE: &str = ".typetex/project.json";
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
@@ -19,9 +21,9 @@ pub struct ProjectConfig {
 }
 
 pub fn load(ws: &Workspace) -> ProjectConfig {
-    ws.resolve(FILE)
-        .ok()
-        .and_then(|p| fs::read_to_string(p).ok())
+    [FILE, OLD_FILE]
+        .iter()
+        .find_map(|f| ws.resolve(f).ok().and_then(|p| fs::read_to_string(p).ok()))
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_default()
 }

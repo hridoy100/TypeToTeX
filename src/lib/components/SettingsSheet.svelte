@@ -2,7 +2,7 @@
   import Sheet from "./Sheet.svelte";
   import { app } from "../store.svelte";
   import type { Engine, Entry } from "../api";
-  import { editorThemes, TYPETEX_THEME } from "../editor/themes";
+  import { editorThemes, TYPETOTEX_THEME } from "../editor/themes";
   import ThemeSwatch from "./ThemeSwatch.svelte";
 
   let { open = $bindable(false), onTexSetup }: { open?: boolean; onTexSetup: () => void } = $props();
@@ -33,7 +33,7 @@
   <div class="themes">
     <span class="label">Editor colours</span>
     <div class="grid">
-      <ThemeSwatch id={TYPETEX_THEME} name="TypeTeX" selected={app.settings.editorTheme === TYPETEX_THEME} onpick={() => app.updateSettings({ editorTheme: TYPETEX_THEME })} />
+      <ThemeSwatch id={TYPETOTEX_THEME} name="TypeToTeX" selected={app.settings.editorTheme === TYPETOTEX_THEME} onpick={() => app.updateSettings({ editorTheme: TYPETOTEX_THEME })} />
       {#each editorThemes as t (t.id)}
         <ThemeSwatch id={t.id} name={t.name} colors={t.colors} selected={app.settings.editorTheme === t.id} onpick={() => app.updateSettings({ editorTheme: t.id })} />
       {/each}

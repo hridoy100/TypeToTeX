@@ -14,7 +14,7 @@
 
 <main class="welcome">
   <div class="card">
-    <h1>Type<span>TeX</span></h1>
+    <h1>TypeTo<span>TeX</span></h1>
     <p class="lede">Write LaTeX. See it typeset. Everything stays on your computer.</p>
 
     <div class="cta">

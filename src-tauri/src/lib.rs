@@ -1,4 +1,4 @@
-//! TypeTeX desktop app. The frontend talks to these commands through Tauri's IPC.
+//! TypeToTeX desktop app. The frontend talks to these commands through Tauri's IPC.
 
 mod compile;
 mod diagnostics;
@@ -198,10 +198,11 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let config_dir = app.path().app_config_dir()?;
-            let settings_path = settings::settings_file(config_dir);
+            let settings_path = settings::settings_file(config_dir.clone());
+            let settings = settings::load_with_fallback(&settings_path, &config_dir);
             app.manage(AppState {
                 workspace: Mutex::new(None),
-                settings: Mutex::new(Settings::load(&settings_path)),
+                settings: Mutex::new(settings),
                 settings_path,
                 build: BuildHandle::default(),
                 watcher: Mutex::new(None),
@@ -231,5 +232,5 @@ pub fn run() {
             save_settings,
         ])
         .run(tauri::generate_context!())
-        .expect("TypeTeX failed to start");
+        .expect("TypeToTeX failed to start");
 }

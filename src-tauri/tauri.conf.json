@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "TypeTeX",
-  "version": "2.0.2",
-  "identifier": "app.typetex.editor",
+  "productName": "TypeToTeX",
+  "version": "2.1.0",
+  "identifier": "app.typetotex.editor",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:5310",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "TypeTeX",
+        "title": "TypeToTeX",
         "width": 1360,
         "height": 860,
         "minWidth": 760,

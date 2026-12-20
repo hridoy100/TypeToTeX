@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="560" viewBox="0 0 1280 560" role="img" aria-labelledby="t d">
-<title id="t">TypeTeX: write LaTeX, see it typeset on your own computer</title>
+<title id="t">TypeToTeX: write LaTeX, see it typeset on your own computer</title>
 <desc id="d">Animated: LaTeX source appears line by line in an editor, compiles, and the typeset PDF page appears beside it; a SyncTeX highlight links a source line to the PDF.</desc>
 <style>@keyframes l0{0%,5.56%{opacity:0}8.33%,92.22%{opacity:1}97.78%,100%{opacity:0}}.l0{animation:l0 9.0s ease-out infinite;opacity:0}
 @keyframes l1{0%,9.11%{opacity:0}11.89%,92.22%{opacity:1}97.78%,100%{opacity:0}}.l1{animation:l1 9.0s ease-out infinite;opacity:0}
@@ -29,15 +29,14 @@
 <rect width="1280" height="560" rx="28" fill="url(#glow)"/>
 
 <g transform="translate(64 78)">
-  <g transform="scale(0.25)"><rect width="256" height="256" rx="56" fill="#1E1B4B"/><g stroke-linecap="round"><path d="M84 156H172" stroke="#818CF8" stroke-width="20"/><path d="M128 120V192" stroke="#1E1B4B" stroke-width="44" stroke-linecap="butt"/><path d="M128 96V204" stroke="#F8FAFC" stroke-width="28"/><path d="M60 86H196" stroke="#1E1B4B" stroke-width="44"/><path d="M60 86H196" stroke="#A5B4FC" stroke-width="28"/></g>
-</g>
-  <text x="80" y="44" font-family="Iowan Old Style,Palatino Linotype,Palatino,Georgia,serif" font-size="38" font-weight="600" fill="#1D1B24" letter-spacing="-1">Type<tspan fill="#4F46E5">TeX</tspan></text>
+  <g transform="scale(0.25)"><rect width="256" height="256" rx="56" fill="#1E1B4B"/><g stroke-linecap="round"><path d="M84 156H172" stroke="#818CF8" stroke-width="20"/><path d="M128 120V192" stroke="#1E1B4B" stroke-width="44" stroke-linecap="butt"/><path d="M128 96V204" stroke="#F8FAFC" stroke-width="28"/><path d="M60 86H196" stroke="#1E1B4B" stroke-width="44"/><path d="M60 86H196" stroke="#A5B4FC" stroke-width="28"/></g></g>
+  <text x="80" y="44" font-family="Iowan Old Style,Palatino Linotype,Palatino,Georgia,serif" font-size="38" font-weight="600" fill="#1D1B24" letter-spacing="-1">TypeTo<tspan fill="#4F46E5">TeX</tspan></text>
 </g>
 <text x="64" y="222" font-family="Iowan Old Style,Palatino Linotype,Palatino,Georgia,serif" font-size="60" font-weight="600" fill="#1D1B24" letter-spacing="-1.5">Write LaTeX.</text>
 <text x="64" y="292" font-family="Iowan Old Style,Palatino Linotype,Palatino,Georgia,serif" font-size="60" font-weight="600" fill="#4F46E5" letter-spacing="-1.5" font-style="italic">See it typeset.</text>
 <text font-family="Inter,Segoe UI,system-ui,-apple-system,sans-serif" font-size="19" fill="#5B5866"><tspan x="64" y="346">A small, fast LaTeX editor that compiles on your</tspan><tspan x="64" y="374">own computer. No account, no upload, no limits.</tspan></text>
 <g font-family="Inter,Segoe UI,system-ui,-apple-system,sans-serif" font-size="14" font-weight="600" fill="#4F46E5">
-  <rect x="64" y="410" width="140" height="34" rx="17" fill="none" stroke="#4F46E5" stroke-opacity="0.5"/><text x="134" y="432" text-anchor="middle">Free · MIT</text>
+  <rect x="64" y="410" width="140" height="34" rx="17" fill="none" stroke="#4F46E5" stroke-opacity="0.5"/><text x="134" y="432" text-anchor="middle">Free to use</text>
   <rect x="214" y="410" width="132" height="34" rx="17" fill="none" stroke="#4F46E5" stroke-opacity="0.5"/><text x="280" y="432" text-anchor="middle">Works offline</text>
   <rect x="356" y="410" width="190" height="34" rx="17" fill="none" stroke="#4F46E5" stroke-opacity="0.5"/><text x="451" y="432" text-anchor="middle">Windows · macOS · Linux</text>
 </g>
