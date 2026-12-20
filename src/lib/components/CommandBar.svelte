@@ -76,14 +76,15 @@
     -webkit-app-region: drag;
   }
   .bar button { -webkit-app-region: no-drag; }
-  .left, .right { flex: 1; }
-  .right { justify-content: flex-end; }
+  .left { flex: 1 1 auto; }
+  .right { flex: 1 0 auto; justify-content: flex-end; }
   .search {
     -webkit-app-region: no-drag;
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    width: min(360px, 32vw); height: 28px; padding: 0 6px 0 12px;
+    flex: 0 1 360px; min-width: 120px; height: 28px; margin: 0 12px; padding: 0 6px 0 12px;
     border: 1px solid var(--rule); border-radius: 7px; background: var(--paper-raised); color: var(--ink-faint);
   }
+  .search span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .search:hover { border-color: var(--ink-faint); }
   .left, .right { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .mark {
@@ -95,7 +96,7 @@
   .mark sub { color: var(--accent); font-size: 12px; vertical-align: -3px; margin-left: -1px; }
   .crumb { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 4px 8px; border-radius: 6px; }
   .crumb:hover { background: var(--paper-sunk); }
-  .proj { font: 600 14px var(--font-display); }
+  .proj { font: 600 14px var(--font-display); white-space: nowrap; }
   .sep { color: var(--ink-faint); }
   .file { color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .unsaved { font-size: 11px; color: var(--accent); }

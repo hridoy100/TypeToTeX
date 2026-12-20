@@ -80,6 +80,7 @@ input.field {
 input.field:focus { outline: none; border-color: var(--accent); }
 
 kbd {
+  white-space: nowrap;
   font: 11px var(--font-mono);
   color: var(--ink-faint);
   border: 1px solid var(--rule);
