@@ -27,10 +27,9 @@
 
 ## See TypeToTeX in action
 
-<p align="center">
-  <img src="docs/demo.gif" alt="TypeToTeX demo: compile with Ctrl+Enter, format with Ctrl+I and Ctrl+B, autocomplete a reference, double-click the PDF to jump to the source, Ctrl+Alt+J to jump back, and Ctrl+K for every command" width="900">
-</p>
-<p align="center"><sub><a href="docs/demo.mp4">Watch as MP4</a></sub></p>
+https://github.com/user-attachments/assets/fa870c64-7f5a-4409-9c86-19701a10fd17
+
+<p align="center"><sub>Compile with Ctrl+Enter, format with Ctrl+I and Ctrl+B, autocomplete a reference, double-click the PDF to jump to the source, Ctrl+Alt+J to jump back, and Ctrl+K for every command.</sub></p>
 
 ## What it does
 
