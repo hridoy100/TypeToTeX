@@ -86,7 +86,7 @@ function compile(files, mainFile, quick) {
   const started = Date.now();
   const args = quick
     ? ["-interaction=nonstopmode", "-file-line-error", "-synctex=1", "-output-directory=build", `\\PassOptionsToPackage{draft}{graphicx}\\input{${mainFile}}`]
-    : ["-pdf", "-interaction=nonstopmode", "-file-line-error", "-synctex=1", "-outdir=build", mainFile];
+    : ["-pdf", "-g", "-interaction=nonstopmode", "-file-line-error", "-synctex=1", "-outdir=build", mainFile];
   fs.mkdirSync(path.join(tex, "build"), { recursive: true });
   const run = spawnSync(quick ? "pdflatex" : "latexmk", quick ? ["-jobname=main", ...args] : args, { cwd: tex, encoding: "utf8" });
   const log = fs.existsSync(path.join(tex, "build/main.log")) ? fs.readFileSync(path.join(tex, "build/main.log"), "latin1") : run.stdout;
@@ -128,6 +128,7 @@ const overlay = (ZOOM) => {
     #demo-card h1{font-size:54px;font-weight:700;letter-spacing:-.03em;margin:22px 0 10px}
     #demo-card p{font-size:23px;opacity:.82;margin:0}
     #demo-card .chips{display:flex;gap:10px;justify-content:center;margin-top:30px}
+    .sheet{max-height:calc(86vh / ${ZOOM}) !important} /* vh ignores the CSS zoom */
     #demo-card .chips span{font-size:16px;padding:8px 16px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18)}`;
   const install = () => {
     if (document.getElementById("demo-cursor")) return;
@@ -167,6 +168,7 @@ const overlay = (ZOOM) => {
     return r;
   });
   await page.exposeFunction("__demoPdf", () => (lastPdf ? lastPdf.toString("base64") : null));
+  await page.exposeFunction("__demoImage", () => fs.readFileSync(path.join(work, "spectrum.png")).toString("base64"));
   await page.exposeFunction("__demoForward", (file, line) => {
     const out = synctex(["view", "-i", `${line}:0:${path.join(tex, file)}`, "-o", path.join(tex, "build/main.pdf")]);
     const page_ = num(out, "Page"), h = num(out, "h"), v = num(out, "v"), w = num(out, "W"), hh = num(out, "H");
@@ -199,7 +201,7 @@ const overlay = (ZOOM) => {
         files.set("figures/spectrum.png", "");
       }
       switch (cmd) {
-        case "get_settings": return { recentProjects: ["/Users/astudent/prism-notes", "/Users/astudent/thesis"], theme: "light", editorFontSize: 14, wordWrap: true, compileOnSave: true, compileMode: "full", editorTheme: "typetotex", layout: "side", split: 0.5 };
+        case "get_settings": return { recentProjects: ["/Users/astudent/prism-notes", "/Users/astudent/thesis"], theme: "light", editorFontSize: 14, wordWrap: true, compileOnSave: true, compileMode: "full", editorTheme: "typetotex", layout: "side", split: 0.5, pdfDark: true, swapPanes: false };
         case "save_settings": return null;
         case "compile": {
           const quick = a.mode === "draft";
@@ -207,7 +209,7 @@ const overlay = (ZOOM) => {
           return { ...r, engine: "pdflatex", pdf: ".typetotex/build/main.pdf", cancelled: false, mode: a.mode ?? "full", part: null };
         }
         case "read_binary": {
-          const b64 = await window.__demoPdf();
+          const b64 = a.path.endsWith(".png") ? await window.__demoImage() : await window.__demoPdf();
           return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
         }
         case "sync_to_pdf": return (await window.__demoForward(a.file, a.line)) ?? null;
@@ -326,7 +328,7 @@ const overlay = (ZOOM) => {
   await page.evaluate(() => document.fonts.ready);
   await page.mouse.move(mouse.x, mouse.y);
   await card(`<div><div class="logo">T<sub>T</sub></div><h1>TypeToTeX</h1><p>A LaTeX editor that runs on your own computer</p>
-    <div class="chips"><span>Free</span><span>Offline</span><span>Windows · macOS · Linux</span></div></div>`);
+    <div class="chips"><span>Free</span><span>Offline</span><span>Windows · macOS · Linux</span><span>Chrome</span></div></div>`);
   mark("start");
   await sleep(3400);
   await hideCard();
@@ -392,6 +394,32 @@ const overlay = (ZOOM) => {
   await page.evaluate(() => { const s = document.querySelector(".scroller"); s.scrollTo({ top: s.scrollHeight * 0.22, behavior: "smooth" }); });
   await sleep(1800);
 
+  // Image and PDF viewer
+  await caption("Open images and PDFs from the file list", "Zoom in, nothing to edit by accident");
+  await click(page.locator(".tree button, .tree [role=treeitem]", { hasText: "figures" }).first(), { ms: 800 });
+  await sleep(500);
+  await click(page.locator(".tree button, .tree [role=treeitem]", { hasText: "spectrum.png" }).first(), { ms: 600 });
+  await page.locator(".viewer img").waitFor({ timeout: 10000 });
+  await sleep(1100);
+  await click(page.getByRole("button", { name: "Zoom in", exact: true }), { ms: 700 });
+  await sleep(400);
+  await click(page.getByRole("button", { name: "Zoom in", exact: true }), { ms: 250 });
+  await sleep(900);
+
+  // Upload
+  await caption("Right-click to upload files or folders", "Or set the main document");
+  await moveTo(...(await center(page.locator(".tree button, .tree [role=treeitem]", { hasText: "chapters" }).first())), 700);
+  await sleep(150);
+  mark("click");
+  await page.mouse.click(mouse.x, mouse.y, { button: "right" });
+  await sleep(500);
+  await moveTo(...(await center(page.locator("button", { hasText: "Upload folder" }).first())), 600);
+  await sleep(1300);
+  await press("Escape");
+  await sleep(300);
+  await click(page.locator(".tab, [role=tab]", { hasText: "main.tex" }).first(), { ms: 700 });
+  await sleep(600);
+
   // PDF -> source
   await caption("Double-click the PDF to find the source", "SyncTeX, both ways");
   const pageBox = page.locator(".page").first();
@@ -407,7 +435,7 @@ const overlay = (ZOOM) => {
   mark("click"); await page.mouse.dblclick(ex, ey); mark("click", { soft: true });
   await sleep(1800);
 
-  await caption("Ctrl+Alt+J shows the line in the PDF", "Exact at every zoom level");
+  await caption("The arrows on the divider sync both ways", "Editor to PDF, or PDF back to the editor");
   await clickLineEnd("We measured three colours:");
   await sleep(200);
   await click(page.getByTitle("Zoom in"), { ms: 700 });
@@ -415,8 +443,17 @@ const overlay = (ZOOM) => {
   await click(page.getByTitle("Zoom in"), { ms: 250 });
   await sleep(500);
   await clickLineEnd("Blue light has a larger", { ms: 900 });
-  await press("Control+Alt+j", "Ctrl Alt J");
-  await sleep(2000);
+  await sleep(200);
+  await click(page.getByRole("button", { name: "Show the cursor's line in the PDF" }), { ms: 800 });
+  await sleep(1800);
+  await page.evaluate(() => { const s = document.querySelector(".scroller"); s.scrollBy({ top: 420, behavior: "smooth" }); });
+  await sleep(900);
+  await click(page.getByRole("button", { name: "Show this part of the PDF in the source" }), { ms: 600 });
+  await sleep(1500);
+  if (await page.locator(".tab.active", { hasText: "main.tex" }).count() === 0) {
+    await click(page.locator(".tab", { hasText: "main.tex" }).first(), { ms: 600 });
+    await sleep(500);
+  }
   await click(page.getByRole("button", { name: "Fit width" }), { ms: 700 });
   await sleep(700);
 
@@ -455,6 +492,23 @@ const overlay = (ZOOM) => {
   if ((await page.locator("button.summary").getAttribute("aria-expanded")) === "true") await click(page.locator("button.summary"), { ms: 600 });
   await sleep(700);
 
+  // Layouts and swap
+  await caption("Pick a layout, then swap the sides", "PDF on the left, or on top");
+  await click(page.getByRole("button", { name: /^Layout:/ }), { ms: 800 });
+  await sleep(800);
+  await click(page.getByRole("menuitemradio", { name: /above/ }), { ms: 600 });
+  await sleep(1300);
+  await click(page.getByRole("button", { name: /^Layout:/ }), { ms: 700 });
+  await sleep(600);
+  await click(page.getByRole("menuitemcheckbox", { name: /Swap/ }), { ms: 600 });
+  await sleep(300);
+  if (await page.getByRole("menuitemcheckbox").count()) await page.keyboard.press("Escape");
+  await sleep(1200);
+  await press("Control+Alt+2", "Ctrl Alt 2");
+  await sleep(1400);
+  await press("Control+Alt+0", "Ctrl Alt 0");
+  await sleep(1300);
+
   // Palette and themes
   await caption("Ctrl+K: every command, every file", "And 17 editor themes, light or dark");
   await press("Control+k", "Ctrl K");
@@ -468,7 +522,32 @@ const overlay = (ZOOM) => {
   await type("dark theme", 80);
   await sleep(500);
   await press("Enter");
-  await sleep(1500);
+  await sleep(1300);
+  await caption("Dark pages or white pages", "Your choice in the dark theme");
+  await click(page.locator(".btn.pdfmode"), { ms: 800 });
+  await sleep(1400);
+  await click(page.locator(".btn.pdfmode"), { ms: 300 });
+  await sleep(1000);
+  await caption("Four themes, and updates in one click", "White, Paper, Dark or follow your computer");
+  await click(page.getByRole("button", { name: "Settings" }), { ms: 800 });
+  await sleep(700);
+  await click(page.locator(".sheet button, [role=dialog] button", { hasText: /^White$/ }).first(), { ms: 700 });
+  await sleep(1000);
+  await click(page.locator(".sheet button, [role=dialog] button", { hasText: "TypeToTeX" }).first(), { ms: 700 });
+  await sleep(1100);
+  await page.evaluate(() => {
+    // Ease the sheet down to its Updates section.
+    const el = [...document.querySelectorAll("h3")].find((h) => h.textContent === "Updates");
+    let sc = el?.parentElement;
+    while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+    if (!sc) return;
+    const from = sc.scrollTop, to = from + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 40, t0 = performance.now();
+    const step = (now) => { const t = Math.min(1, (now - t0) / 900); sc.scrollTop = from + (to - from) * (1 - Math.pow(1 - t, 3)); if (t < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+  await sleep(2600);
+  await press("Escape");
+  await sleep(600);
 
   // Outline
   await caption("An outline of your headings", "Jump around long documents");
@@ -484,7 +563,9 @@ const overlay = (ZOOM) => {
   // Compile modes
   await caption("Compile modes for big documents", "Full, fast, draft without images, or just this file");
   await click(page.getByRole("button", { name: "Compile options" }));
-  await sleep(1200);
+  await sleep(900);
+  await moveTo(...(await center(page.locator(".menu select").first())), 600);
+  await sleep(900);
   await click(page.getByRole("menuitemradio", { name: /Draft/ }), { ms: 700 });
   await waitCompile();
   await page.evaluate(() => { const s = document.querySelector(".scroller"); s.scrollTo({ top: s.scrollHeight * 0.22, behavior: "smooth" }); });
@@ -494,6 +575,13 @@ const overlay = (ZOOM) => {
   await click(page.getByRole("menuitemradio", { name: /Full/ }), { ms: 500 });
   await waitCompile();
   await sleep(600);
+
+  // Project menu
+  await caption("The project menu", "Show in Finder, recent projects, open another folder");
+  await click(page.locator("header .crumb"), { ms: 800 });
+  await sleep(1800);
+  await press("Escape");
+  await sleep(400);
 
   // GitHub
   await caption("Sync with GitHub", "No git needed. Co-authors' changes come back too.");
@@ -518,6 +606,11 @@ const overlay = (ZOOM) => {
   mark("success");
   await sleep(1600);
   await hideCaption();
+
+  // Chrome extension
+  await card(`<div><h1>Also in Chrome</h1><p>Add the TypeToTeX extension to use the same editor in a browser tab</p>
+    <div class="chips"><span>Chrome · Brave · Edge</span><span>Uses your local TeX</span><span>Your files stay on your computer</span></div></div>`);
+  await sleep(3800);
 
   // Outro
   await card(`<div><div class="logo">T<sub>T</sub></div><h1>Download TypeToTeX</h1><p>github.com/hridoy100/TypeToTeX</p>
