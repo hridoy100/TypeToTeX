@@ -136,6 +136,11 @@ jobs:
             echo 'NO_UPDATER=1' >> "$GITHUB_ENV"
             exit 0
           fi
+          # Secrets pasted from a file often end with a newline, which the key
+          # decoder rejects. Base64 and the password have no spaces, so drop them.
+          TAURI_SIGNING_PRIVATE_KEY="$(printf '%s' "$TAURI_SIGNING_PRIVATE_KEY" | tr -d '[:space:]')"
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$(printf '%s' "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" | tr -d '[:space:]')"
+          export TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
           # Try the key on a small file first, so a wrong secret is reported clearly
           # and the release still builds (just without update files).
           echo probe > "$RUNNER_TEMP/probe.txt"
