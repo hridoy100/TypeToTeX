@@ -267,11 +267,15 @@
       <button class="btn" title="Zoom in" onclick={() => zoom(0.1)}>+</button>
       <button class="btn icon" class:on={fit === "width"} title="Fit width" aria-label="Fit width" aria-pressed={fit === "width"} onclick={() => setFit("width")}><Icon name="fit-width" /></button>
       <button class="btn icon" class:on={fit === "page"} title="Whole page" aria-label="Whole page" aria-pressed={fit === "page"} onclick={() => setFit("page")}><Icon name="fit-page" /></button>
+      <!-- Only shown in the dark theme: dark pages, or white pages as they'll print. -->
+      <button class="btn icon pdfmode" title={app.settings.pdfDark ? "Show white pages" : "Show dark pages"}
+        aria-label={app.settings.pdfDark ? "Show white PDF pages" : "Show dark PDF pages"}
+        onclick={() => app.updateSettings({ pdfDark: !app.settings.pdfDark })}><Icon name={app.settings.pdfDark ? "sun" : "moon"} /></button>
     </div>
   </div>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="scroller" bind:this={scroller} onscroll={onScroll} onwheel={onWheel} ondblclick={onDblClick} title="Double-click to jump to the source">
-    <div class="pages-wrap" bind:this={pagesEl}></div>
+    <div class="pages-wrap" class:dark-pages={app.settings.pdfDark} bind:this={pagesEl}></div>
     {#if flash}
       {#key target?.key}
         <div class="flash" style:left="{flash.left}px" style:top="{flash.top}px" style:width="{flash.width}px" style:height="{flash.height}px"></div>
@@ -320,7 +324,9 @@
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 12px 28px rgb(0 0 0 / 0.08);
   }
   .pages-wrap :global(canvas) { width: 100%; height: 100%; display: block; }
-  :global([data-theme="dark"]) .pages-wrap :global(.page) { filter: invert(0.88) hue-rotate(180deg); }
+  :global([data-theme="dark"]) .pages-wrap.dark-pages :global(.page) { filter: invert(0.88) hue-rotate(180deg); }
+  .zoom .btn.icon.pdfmode { display: none; }
+  :global([data-theme="dark"]) .zoom .btn.icon.pdfmode { display: grid; }
   .empty { position: absolute; inset: 0; display: grid; place-items: center; }
   .sheet {
     width: 62%; aspect-ratio: 1 / 1.414;

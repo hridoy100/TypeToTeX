@@ -53,6 +53,8 @@ export interface Settings {
   layout: "side" | "stacked" | "editor" | "pdf";
   /** Share of the work area given to the editor when split (0.15 to 0.85). */
   split: number;
+  /** In the dark theme: dark PDF pages (true) or white ones (false). */
+  pdfDark: boolean;
 }
 
 export type Engine = "pdflatex" | "xelatex" | "lualatex";

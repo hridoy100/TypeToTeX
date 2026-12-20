@@ -11,6 +11,7 @@
 - Ctrl+S and Ctrl+Enter in the editor no longer compile twice.
 
 - Layouts: editor and PDF side by side, stacked (editor above PDF), editor only or PDF only. Pick one from the Layout menu in the top bar, the command palette, or Ctrl/⌘+Alt+1 to 4. The divider drags in both directions, double-clicks back to an even split, works with the arrow keys, and remembers its position.
+- In the dark theme, choose dark or white PDF pages: the sun/moon button in the PDF toolbar, or Settings › PDF in the dark theme. Applies to the preview and to PDFs opened from the file tree.
 - A plain White theme, beside Paper (the warm off-white one, formerly Light) and Dark. The moon/sun button returns to whichever light theme you used last.
 - Images in the viewer sit on a plain background instead of a checkerboard.
 - Arrow buttons in the middle of the divider between the editor and the PDF: → shows the cursor's line in the PDF (double-click a word, then click it), ← opens the source of what the PDF is showing.

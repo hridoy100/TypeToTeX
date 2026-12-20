@@ -132,7 +132,7 @@
         onerror={() => (error = "this image format can't be shown")}
       />
     {:else if kind === "pdf"}
-      <div class="pages" bind:this={pagesEl}></div>
+      <div class="pages" class:dark-pages={app.settings.pdfDark} bind:this={pagesEl}></div>
     {/if}
   </div>
 </div>
@@ -149,5 +149,6 @@
   img.fit { max-width: 100%; max-height: 100%; object-fit: contain; }
   .pages { margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 16px; }
   .pages :global(canvas) { background: white; box-shadow: 0 1px 4px rgb(0 0 0 / 0.2); }
+  :global([data-theme="dark"]) .pages.dark-pages :global(canvas) { filter: invert(0.88) hue-rotate(180deg); }
   .msg { margin: auto; color: var(--ink-soft); }
 </style>

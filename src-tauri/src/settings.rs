@@ -25,6 +25,8 @@ pub struct Settings {
     pub layout: String,
     /// Share of the work area given to the editor in the split layouts.
     pub split: f64,
+    /// In the dark theme, show the PDF with dark pages (true) or as printed (false).
+    pub pdf_dark: bool,
 }
 
 impl Default for Settings {
@@ -40,6 +42,7 @@ impl Default for Settings {
             editor_theme: "typetotex".into(),
             layout: "side".into(),
             split: 0.5,
+            pdf_dark: true,
         }
     }
 }

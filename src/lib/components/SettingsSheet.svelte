@@ -47,6 +47,13 @@
       {/each}
     </div>
   </div>
+  <div class="row">
+    <span>PDF in the dark theme<small>Dark pages are easier on the eyes; white shows the document as it will print.</small></span>
+    <div class="seg">
+      <button class:on={app.settings.pdfDark} onclick={() => app.updateSettings({ pdfDark: true })}>Dark</button>
+      <button class:on={!app.settings.pdfDark} onclick={() => app.updateSettings({ pdfDark: false })}>White</button>
+    </div>
+  </div>
   <div class="themes">
     <span class="label">Editor colours</span>
     <div class="grid">
