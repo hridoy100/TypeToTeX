@@ -37,11 +37,11 @@
   {#if app.building}
     <button class="btn stop" onclick={() => app.cancelCompile()}><span class="spin"></span> Stop</button>
   {:else}
-    <button class="btn primary main" title={app.mainFile ? `Compile ${app.mainFile} (${mode.name})` : "Compile"} onclick={() => app.compile()}>
-      <Icon name="play" /> Compile{#if mode.short}<span class="mode">{mode.short}</span>{/if} <kbd>Ctrl ↵</kbd>
+    <button class="btn go main" aria-label="Compile" title={app.mainFile ? `Compile ${app.mainFile} (${mode.name}) · Ctrl+Enter` : "Compile · Ctrl+Enter"} onclick={() => app.compile()}>
+      <Icon name="play-fill" />{#if mode.short}<span class="mode">{mode.short}</span>{/if}
     </button>
   {/if}
-  <button class="btn primary more" class:open aria-haspopup="menu" aria-expanded={open} aria-label="Compile options" title="Compile options" onclick={toggle}>
+  <button class="btn go more" class:open aria-haspopup="menu" aria-expanded={open} aria-label="Compile options" title="Compile options" onclick={toggle}>
     <span class="chev"><Icon name="chevron" size={11} /></span>
   </button>
   {#if open}
@@ -76,13 +76,15 @@
 
 <style>
   .split { position: relative; display: flex; }
-  .main { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .go { background: #16a34a; color: white; border: 0; }
+  .go:hover { background: #15803d; color: white; }
+  .main { border-top-right-radius: 0; border-bottom-right-radius: 0; padding: 0 12px; min-width: 40px; justify-content: center; }
   .stop { border: 1px solid var(--rule); color: var(--ink); border-top-right-radius: 0; border-bottom-right-radius: 0; }
   .more { border-top-left-radius: 0; border-bottom-left-radius: 0; padding: 0 7px; margin-left: 1px; }
+  .stop { min-width: 40px; }
   .more.open { filter: brightness(0.92); }
   .chev { display: inline-flex; transform: rotate(90deg); }
   .mode { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 999px; background: rgb(255 255 255 / 0.22); margin-left: 2px; }
-  .main kbd { color: rgb(255 255 255 / 0.75); border-color: rgb(255 255 255 / 0.3); }
   .spin { width: 12px; height: 12px; border: 2px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .menu {

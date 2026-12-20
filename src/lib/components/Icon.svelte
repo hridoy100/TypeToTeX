@@ -41,9 +41,13 @@
     "panel-left": "M2.5 3h11v10h-11z M6 3v10",
     sparkle: "M8 2l1.5 4.5L14 8l-4.5 1.5L8 14l-1.5-4.5L2 8l4.5-1.5z",
   };
+  // Filled shapes, drawn with fill instead of a stroke.
+  const filled: Record<string, string> = {
+    "play-fill": "M5 3.2v9.6a.6.6 0 0 0 .9.5l7.4-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5z",
+  };
   let { name, size = 16 }: { name: string; size?: number } = $props();
 </script>
 
 <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <path d={paths[name] ?? paths.file} />
+  {#if filled[name]}<path d={filled[name]} fill="currentColor" stroke="none" />{:else}<path d={paths[name] ?? paths.file} />{/if}
 </svg>
