@@ -4374,6 +4374,8 @@ version = "2.2.0"
 dependencies = [
  "base64 0.23.1",
  "notify-debouncer-mini",
+ "objc2",
+ "objc2-app-kit",
  "reqwest 0.12.28",
  "rfd",
  "serde",

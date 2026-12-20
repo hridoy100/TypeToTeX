@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- TypeToTeX as a Chrome extension (Chrome, Brave, Edge): the same editor in a browser tab. The TypeToTeX app works as its helper, started by Chrome in the background, so it compiles with your local TeX and opens your folders, settings and GitHub sign-in as usual. The app registers itself with your browsers when it starts (no admin rights). Releases include TypeToTeX-Chrome.zip.
+- TypeToTeX as a Chrome extension (Chrome, Brave, Edge): the same editor in a browser tab. The TypeToTeX app works as its helper, started by Chrome in the background, so it compiles with your local TeX and opens your folders, settings and GitHub sign-in as usual. The app registers itself with your browsers when it starts (no admin rights). Releases include TypeToTeX-Chrome.zip. On macOS the helper runs as a background process, without a Dock icon or a spinning cursor.
 - The Compile button is now a green play button (no label); hover for the shortcut and main file. The mode badge still shows when the mode isn't Full.
 - The Open button moved into the project menu (click the project name, then Open another folder, or press Ctrl+O).
 - The search box in the top bar is gone; search from the activity bar or Ctrl+K.

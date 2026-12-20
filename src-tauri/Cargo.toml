@@ -30,6 +30,12 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 
+# Helper mode on macOS: keep the background helper out of the Dock and stop the
+# "app is launching" spinning cursor (see host.rs).
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSRunningApplication"] }
+
 [dev-dependencies]
 tempfile = "3"
 

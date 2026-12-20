@@ -92,8 +92,42 @@ fn read_message(input: &mut impl Read) -> Option<Value> {
 /// Work that must run on the main thread (native file dialogs on macOS).
 type MainJob = Box<dyn FnOnce() + Send>;
 
+/// macOS treats a program inside an .app bundle as an app that is starting up,
+/// and shows the spinning "launching" cursor until it checks in. The helper has
+/// no windows, so tell macOS it is a background process right away.
+#[cfg(target_os = "macos")]
+mod mac {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
+
+    fn set(policy: NSApplicationActivationPolicy, activate: bool) {
+        if let Some(mtm) = MainThreadMarker::new() {
+            let app = NSApplication::sharedApplication(mtm);
+            app.setActivationPolicy(policy);
+            if activate {
+                #[allow(deprecated)]
+                app.activateIgnoringOtherApps(true);
+            }
+        }
+    }
+
+    pub fn background() {
+        set(NSApplicationActivationPolicy::Prohibited, false);
+        if let Some(mtm) = MainThreadMarker::new() {
+            NSApplication::sharedApplication(mtm).finishLaunching();
+        }
+    }
+
+    /// While a file dialog is open the helper needs to be a (Dock-less) app in front.
+    pub fn for_dialog() {
+        set(NSApplicationActivationPolicy::Accessory, true);
+    }
+}
+
 /// Serve the extension until Chrome closes the connection.
 pub fn run() {
+    #[cfg(target_os = "macos")]
+    mac::background();
     let state = Arc::new(AppState::load(config_dir()));
     let out: Out = Arc::new(Mutex::new(io::stdout()));
     let (main_tx, main_rx) = mpsc::channel::<Option<MainJob>>();
@@ -132,6 +166,15 @@ pub fn run() {
 }
 
 fn dialog(cmd: &str, args: &Value) -> Result<Value> {
+    #[cfg(target_os = "macos")]
+    mac::for_dialog();
+    let result = show_dialog(cmd, args);
+    #[cfg(target_os = "macos")]
+    mac::background();
+    result
+}
+
+fn show_dialog(cmd: &str, args: &Value) -> Result<Value> {
     let title = args.get("title").and_then(Value::as_str).unwrap_or("TypeToTeX");
     let dialog = rfd::FileDialog::new().set_title(title);
     let paths: Vec<PathBuf> = match cmd {
