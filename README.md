@@ -6,11 +6,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.dmg"><img src="docs/download/macos.svg" alt="Download TypeToTeX for macOS (Apple Silicon and Intel)" width="420"></a><br>
-  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.exe"><img src="docs/download/windows.svg" alt="Download TypeToTeX for Windows" width="420"></a><br>
-  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.AppImage"><img src="docs/download/linux-appimage.svg" alt="Download TypeToTeX for Linux (AppImage)" width="420"></a><br>
-  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.deb"><img src="docs/download/linux-deb.svg" alt="Download TypeToTeX for Linux (.deb)" width="420"></a><br>
-  <a href="#chrome-extension"><img src="docs/download/chrome.svg" alt="Get TypeToTeX for Chrome (extension)" width="420"></a>
+  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.dmg"><img src="docs/download/macos.svg" alt="Download TypeToTeX for macOS (Apple Silicon and Intel)" width="154"></a>
+  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.exe"><img src="docs/download/windows.svg" alt="Download TypeToTeX for Windows" width="154"></a>
+  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.AppImage"><img src="docs/download/linux-appimage.svg" alt="Download TypeToTeX for Linux (AppImage)" width="154"></a>
+  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.deb"><img src="docs/download/linux-deb.svg" alt="Download TypeToTeX for Linux (.deb)" width="154"></a>
+  <a href="#chrome-extension"><img src="docs/download/chrome.svg" alt="Get TypeToTeX for Chrome (extension)" width="154"></a>
 </p>
 
 <p align="center"><sub>Free for non-commercial use · No account · Works offline · <a href="#download">All downloads</a> · <a href="https://github.com/hridoy100/TypeToTeX/releases/latest">Release notes</a></sub></p>

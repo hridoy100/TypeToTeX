@@ -13,27 +13,30 @@ const chrome = `<path d="M12 0C8.21 0 4.831 1.757 2.632 4.501l3.953 6.848A5.454 
 const windows = '<path d="M1.5 1.5h9.75v9.75H1.5zM12.75 1.5h9.75v9.75h-9.75zM1.5 12.75h9.75v9.75H1.5zM12.75 12.75h9.75v9.75h-9.75z"/>';
 
 const buttons = [
-  { file: "macos", from: "#8B5CF6", to: "#5B21B6", icon: apple, os: "macOS", note: "Universal" },
-  { file: "windows", from: "#0EA5E9", to: "#075985", icon: windows, os: "Windows", note: "" },
+  { file: "macos", from: "#8B5CF6", to: "#5B21B6", icon: apple, os: "macOS", note: ".dmg" },
+  { file: "windows", from: "#0EA5E9", to: "#075985", icon: windows, os: "Windows", note: "Installer" },
   { file: "linux-appimage", from: "#10B981", to: "#065F46", icon: linux, os: "Linux", note: "AppImage" },
   { file: "linux-deb", from: "#F97316", to: "#9A3412", icon: linux, os: "Linux", note: ".deb" },
   { file: "chrome", from: "#EF4444", to: "#991B1B", icon: chrome, os: "Chrome", note: "Extension" },
 ];
 
-const W = 660, H = 72, PAD = 7; // PAD: transparent space so stacked buttons do not touch
+// Compact buttons, shown side by side in the README (drawn at 2x, displayed at width 150).
+const W = 300, H = 92, PAD = 4; // PAD: transparent space around each button
 const font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif";
+const names = { macos: "macOS", windows: "Windows", "linux-appimage": "Linux", "linux-deb": "Linux", chrome: "Chrome" };
 
 for (const b of buttons) {
-  const right = [b.note, version].filter(Boolean).join(" · ");
+  const name = names[b.file];
+  const sub = [b.note, version].filter(Boolean).join(" · ");
   const label = `Download TypeToTeX for ${b.os}`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H + 2 * PAD}" viewBox="0 -${PAD} ${W} ${H + 2 * PAD}" role="img" aria-label="${label} (${right})">
-  <title>${label} (${right})</title>
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W + 2 * PAD}" height="${H + 2 * PAD}" viewBox="-${PAD} -${PAD} ${W + 2 * PAD} ${H + 2 * PAD}" role="img" aria-label="${label} (${sub})">
+  <title>${label} (${sub})</title>
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${b.from}"/><stop offset="1" stop-color="${b.to}"/></linearGradient></defs>
-  <rect width="${W}" height="${H}" rx="16" fill="url(#g)"/>
-  <rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="15.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.18"/>
-  <g transform="translate(28 ${(H - 26) / 2}) scale(1.0833)" fill="#FFFFFF">${b.icon}</g>
-  <text x="76" y="${H / 2}" dominant-baseline="central" font-family="${font}" font-size="22" font-weight="600" fill="#FFFFFF">${label}</text>
-  <text x="${W - 28}" y="${H / 2}" dominant-baseline="central" text-anchor="end" font-family="${font}" font-size="19" font-weight="500" fill="#FFFFFF" fill-opacity="0.72">${right}</text>
+  <rect width="${W}" height="${H}" rx="18" fill="url(#g)"/>
+  <rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="17.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.18"/>
+  <g transform="translate(26 ${(H - 36) / 2}) scale(1.5)" fill="#FFFFFF">${b.icon}</g>
+  <text x="80" y="${H / 2 - 12}" dominant-baseline="central" font-family="${font}" font-size="27" font-weight="700" fill="#FFFFFF">${name}</text>
+  <text x="80" y="${H / 2 + 17}" dominant-baseline="central" font-family="${font}" font-size="18" font-weight="500" fill="#FFFFFF" fill-opacity="0.78">${sub}</text>
 </svg>
 `;
   writeFileSync(new URL(`${b.file}.svg`, out), svg);
