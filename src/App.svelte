@@ -265,6 +265,10 @@
         <button class="act" class:on={railOpen && railTab === "outline"} aria-label="Outline" title="Outline" aria-pressed={railOpen && railTab === "outline"} onclick={() => showPanel("outline")}><Icon name="outline" size={18} /></button>
         <button class="act" aria-label="Search" title="Search commands and files (Ctrl+K)" onclick={() => (paletteOpen = true)}><Icon name="search" size={18} /></button>
         <span class="grow"></span>
+        <button class="act" class:has-update={updater.phase === "available"}
+          aria-label={updater.phase === "available" ? `Update to ${updater.version}` : "Check for updates"}
+          title={updater.phase === "available" ? `TypeToTeX ${updater.version} is available. Click to update.` : updater.phase === "checking" ? "Checking for updates…" : updater.phase === "current" ? "You have the latest version" : "Check for updates"}
+          onclick={() => (updater.phase === "available" ? updater.offer() : updater.check())}><Icon name="update" size={18} /></button>
         <button class="act" aria-label="Settings" title="Settings (Ctrl+,)" onclick={() => (settingsOpen = true)}><Icon name="gear" size={18} /></button>
       </nav>
       {#if railOpen}
@@ -329,6 +333,8 @@
   .act { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; color: var(--ink-faint); position: relative; }
   .act:hover { color: var(--ink); background: var(--paper-sunk); }
   .act.on { color: var(--accent); background: var(--accent-soft); }
+  .act.has-update { color: var(--accent); }
+  .act.has-update::after { content: ""; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 0 2px var(--paper); }
   .act.on::before { content: ""; position: absolute; left: -5px; top: 7px; bottom: 7px; width: 3px; border-radius: 2px; background: var(--accent); }
   .rail { flex: none; background: var(--paper); border-right: 1px solid var(--rule); min-width: 0; }
   .work { flex: 1; display: flex; min-width: 0; }

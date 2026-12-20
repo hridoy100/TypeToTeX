@@ -5,6 +5,7 @@
 
   // Check quietly a few seconds after launch, then every six hours.
   onMount(() => {
+    updater.onMessage = (t) => app.notify(t);
     const first = setTimeout(() => updater.check(true), 4000);
     const again = setInterval(() => updater.check(true), 6 * 60 * 60 * 1000);
     return () => { clearTimeout(first); clearInterval(again); };

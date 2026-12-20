@@ -12,6 +12,8 @@ class Updater {
   error = $state<string | null>(null);
   dismissed = $state(false);
   private update: Update | null = null;
+  /** Shows a short message to the user (set by the app). */
+  onMessage: ((text: string) => void) | null = null;
 
   /** Look for a newer release. `quiet` hides "up to date" and errors (the startup check). */
   async check(quiet = false) {
@@ -29,11 +31,18 @@ class Updater {
         this.phase = "available";
       } else {
         this.phase = quiet ? "idle" : "current";
+        if (!quiet) this.onMessage?.("You have the latest version of TypeToTeX.");
       }
     } catch (e) {
       this.error = String(e);
       this.phase = quiet ? "idle" : "error";
+      if (!quiet) this.onMessage?.("Couldn't check for updates. Try again later.");
     }
+  }
+
+  /** Show the update card again after "Later". */
+  offer() {
+    this.dismissed = false;
   }
 
   /** Download and install the update, then restart into it. */
