@@ -249,8 +249,8 @@
       <button class="btn" title="Zoom out" onclick={() => zoom(-0.1)}>−</button>
       <span class="pct">{Math.round(scale * 100)}%</span>
       <button class="btn" title="Zoom in" onclick={() => zoom(0.1)}>+</button>
-      <button class="btn" class:on={fit === "width"} onclick={() => setFit("width")}>Fit width</button>
-      <button class="btn" class:on={fit === "page"} onclick={() => setFit("page")}>Whole page</button>
+      <button class="btn icon" class:on={fit === "width"} title="Fit width" aria-label="Fit width" aria-pressed={fit === "width"} onclick={() => setFit("width")}><Icon name="fit-width" /></button>
+      <button class="btn icon" class:on={fit === "page"} title="Whole page" aria-label="Whole page" aria-pressed={fit === "page"} onclick={() => setFit("page")}><Icon name="fit-page" /></button>
     </div>
   </div>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -287,7 +287,8 @@
   .pages { color: var(--ink-faint); font-variant-numeric: tabular-nums; }
   .zoom { display: flex; align-items: center; gap: 2px; }
   .zoom .btn { height: 24px; padding: 0 8px; }
-  .zoom .btn.on { color: var(--accent); }
+  .zoom .btn.on { color: var(--accent); background: var(--accent-soft); }
+  .zoom .btn.icon { width: 28px; padding: 0; display: grid; place-items: center; }
   .pct { width: 44px; text-align: center; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
   .scroller { flex: 1; overflow: auto; position: relative; }
   .flash {

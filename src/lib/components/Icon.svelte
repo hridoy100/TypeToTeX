@@ -25,6 +25,8 @@
     "layout-side": "M2.5 3h11v10h-11z M8 3v10",
     "layout-stacked": "M2.5 3h11v10h-11z M2.5 8h11",
     "layout-pdf": "M4 2h5.5l2.5 2.5V14H4z M9.5 2v2.5H12 M6 8h4 M6 10.5h4",
+    "fit-width": "M2 3v10 M14 3v10 M4.5 8h7 M6.5 6l-2 2 2 2 M9.5 6l2 2-2 2",
+    "fit-page": "M5.5 4.5h5v7h-5z M2 5V2h3 M14 5V2h-3 M2 11v3h3 M14 11v3h-3",
     sparkle: "M8 2l1.5 4.5L14 8l-4.5 1.5L8 14l-1.5-4.5L2 8l4.5-1.5z",
   };
   let { name, size = 16 }: { name: string; size?: number } = $props();

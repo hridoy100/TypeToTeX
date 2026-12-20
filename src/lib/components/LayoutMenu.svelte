@@ -38,8 +38,8 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="layout" bind:this={root} onkeydown={onKey}>
-  <button class="btn" class:active={open} aria-haspopup="menu" aria-expanded={open} title="Change the layout" onclick={toggle}>
-    <Icon name={current.icon} /> Layout <span class="chev"><Icon name="chevron" size={11} /></span>
+  <button class="btn" class:active={open} aria-haspopup="menu" aria-expanded={open} aria-label="Layout: {current.name}" title="Layout: {current.name}" onclick={toggle}>
+    <Icon name={current.icon} /><span class="chev"><Icon name="chevron" size={10} /></span>
   </button>
   {#if open}
     <div class="menu" role="menu" aria-label="Layout">
@@ -60,7 +60,7 @@
 <style>
   .layout { position: relative; }
   .btn.active { background: var(--paper-sunk); }
-  .chev { display: inline-flex; transform: rotate(90deg); color: var(--ink-faint); margin-left: -2px; }
+  .chev { display: inline-flex; transform: rotate(90deg); color: var(--ink-faint); margin-left: -4px; }
   .menu {
     position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; width: 270px; padding: 6px;
     background: var(--paper-raised); border: 1px solid var(--rule); border-radius: 10px;
