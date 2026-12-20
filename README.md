@@ -6,19 +6,19 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeToTeX.dmg"><img src="docs/download/macos.svg" alt="Download TypeToTeX for macOS (Apple Silicon and Intel)" width="420"></a><br>
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeToTeX.exe"><img src="docs/download/windows.svg" alt="Download TypeToTeX for Windows" width="420"></a><br>
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeToTeX.AppImage"><img src="docs/download/linux-appimage.svg" alt="Download TypeToTeX for Linux (AppImage)" width="420"></a><br>
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeToTeX.deb"><img src="docs/download/linux-deb.svg" alt="Download TypeToTeX for Linux (.deb)" width="420"></a>
+  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.dmg"><img src="docs/download/macos.svg" alt="Download TypeToTeX for macOS (Apple Silicon and Intel)" width="420"></a><br>
+  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.exe"><img src="docs/download/windows.svg" alt="Download TypeToTeX for Windows" width="420"></a><br>
+  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.AppImage"><img src="docs/download/linux-appimage.svg" alt="Download TypeToTeX for Linux (AppImage)" width="420"></a><br>
+  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.deb"><img src="docs/download/linux-deb.svg" alt="Download TypeToTeX for Linux (.deb)" width="420"></a>
 </p>
 
-<p align="center"><sub>Free for non-commercial use · No account · Works offline · <a href="#download">All downloads</a> · <a href="https://github.com/hridoy100/TypeTeX/releases/latest">Release notes</a> · <a href="#frequently-asked-questions">FAQ</a></sub></p>
+<p align="center"><sub>Free for non-commercial use · No account · Works offline · <a href="#download">All downloads</a> · <a href="https://github.com/hridoy100/TypeToTeX/releases/latest">Release notes</a> · <a href="#frequently-asked-questions">FAQ</a></sub></p>
 
 <p align="center">
-  <a href="https://github.com/hridoy100/TypeTeX/releases/latest"><img src="https://img.shields.io/github/v/release/hridoy100/TypeTeX?style=for-the-badge&color=6D28D9&label=Release" alt="Latest release"></a>
-  <a href="https://github.com/hridoy100/TypeTeX/releases"><img src="https://img.shields.io/github/downloads/hridoy100/TypeTeX/total?style=for-the-badge&color=047857&label=Downloads" alt="Total downloads"></a>
+  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest"><img src="https://img.shields.io/github/v/release/hridoy100/TypeToTeX?style=for-the-badge&color=6D28D9&label=Release" alt="Latest release"></a>
+  <a href="https://github.com/hridoy100/TypeToTeX/releases"><img src="https://img.shields.io/github/downloads/hridoy100/TypeToTeX/total?style=for-the-badge&color=047857&label=Downloads" alt="Total downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial-0369A1?style=for-the-badge" alt="PolyForm Noncommercial license"></a>
-  <a href="https://github.com/hridoy100/TypeTeX/stargazers"><img src="https://img.shields.io/github/stars/hridoy100/TypeTeX?style=for-the-badge&color=3A3A48&label=Stars" alt="GitHub stars"></a>
+  <a href="https://github.com/hridoy100/TypeToTeX/stargazers"><img src="https://img.shields.io/github/stars/hridoy100/TypeToTeX?style=for-the-badge&color=3A3A48&label=Stars" alt="GitHub stars"></a>
 </p>
 
 # TypeToTeX: a fast, offline LaTeX editor
@@ -64,12 +64,12 @@
 
 | Your computer | Download | Notes |
 |---|---|---|
-| **Windows** 10 / 11 | [TypeToTeX.exe](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeToTeX.exe) | If SmartScreen appears: More info, then Run anyway |
-| **Mac** (Apple Silicon or Intel) | [TypeToTeX.dmg](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeToTeX.dmg) | One download for every Mac running macOS 11 or later |
-| **Linux** x64 | [TypeToTeX.AppImage](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeToTeX.AppImage) | Any distribution: make it executable, then run |
-| **Debian / Ubuntu** x64 | [TypeToTeX.deb](https://github.com/hridoy100/TypeTeX/releases/latest/download/TypeToTeX.deb) | `sudo apt install ./TypeToTeX.deb` |
+| **Windows** 10 / 11 | [TypeToTeX.exe](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.exe) | If SmartScreen appears: More info, then Run anyway |
+| **Mac** (Apple Silicon or Intel) | [TypeToTeX.dmg](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.dmg) | One download for every Mac running macOS 11 or later |
+| **Linux** x64 | [TypeToTeX.AppImage](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.AppImage) | Any distribution: make it executable, then run |
+| **Debian / Ubuntu** x64 | [TypeToTeX.deb](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.deb) | `sudo apt install ./TypeToTeX.deb` |
 
-The installers aren't code-signed yet, so Windows and macOS show a warning the first time; the steps below get past it. Every version is listed under [Releases](https://github.com/hridoy100/TypeTeX/releases).
+The installers aren't code-signed yet, so Windows and macOS show a warning the first time; the steps below get past it. Every version is listed under [Releases](https://github.com/hridoy100/TypeToTeX/releases).
 
 ### Install
 
@@ -178,6 +178,6 @@ src-tauri/src/          backend
 
 TypeToTeX is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). Copyright © 2026 Raihanul Alam Hridoy ([@hridoy100](https://github.com/hridoy100)).
 
-**Not for commercial use.** You're free to use, study, change and share TypeToTeX for personal projects, study, research, teaching, hobby work, and at charities, schools and government bodies. Using it to make money, inside a company, or as part of a paid product or service is not allowed without a separate commercial licence. To ask about one, [open an issue](https://github.com/hridoy100/TypeTeX/issues).
+**Not for commercial use.** You're free to use, study, change and share TypeToTeX for personal projects, study, research, teaching, hobby work, and at charities, schools and government bodies. Using it to make money, inside a company, or as part of a paid product or service is not allowed without a separate commercial licence. To ask about one, [open an issue](https://github.com/hridoy100/TypeToTeX/issues).
 
 Versions released before 2.0.1 were published under the MIT License, and those copies stay MIT.
