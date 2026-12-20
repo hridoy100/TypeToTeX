@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { EditorState, EditorSelection, Compartment, StateEffect, StateField, type Extension } from "@codemirror/state";
-  import { EditorView, Decoration, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, rectangularSelection } from "@codemirror/view";
+  import { EditorView, Decoration, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection } from "@codemirror/view";
   import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
   import { bracketMatching, indentOnInput } from "@codemirror/language";
   import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
   import { latexCompletions, openOnBrace } from "./completion";
+  import { multipleCursors } from "./multicursor";
   import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
   import { latex } from "./latex";
   import { paperTheme, paperHighlight } from "./theme";
@@ -28,16 +29,6 @@
     provide: (f) => EditorView.decorations.from(f),
   });
 
-  // Multiple cursors, as in Overleaf: Alt+click (or Ctrl/Cmd+click) adds a cursor
-  // and clicking one again removes it; Alt+Shift+drag selects a column.
-  // Escape goes back to a single cursor.
-  const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
-  const multiCursor: Extension = [
-    EditorState.allowMultipleSelections.of(true),
-    EditorView.clickAddsSelectionRange.of((e) => e.altKey || (isMac ? e.metaKey : e.ctrlKey)),
-    rectangularSelection({ eventFilter: (e) => e.altKey && e.shiftKey }),
-  ];
-
   let host: HTMLDivElement;
   let view: EditorView | undefined;
   // One EditorState per file keeps undo history and cursor when switching tabs.
@@ -55,7 +46,7 @@
       highlightActiveLineGutter(),
       highlightActiveLine(),
       drawSelection(),
-      multiCursor,
+      multipleCursors,
       history(),
       indentOnInput(),
       bracketMatching(),
