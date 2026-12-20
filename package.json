@@ -12,7 +12,8 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "tauri": "tauri",
-    "buttons": "node scripts/download-buttons.mjs"
+    "buttons": "node scripts/download-buttons.mjs",
+    "build:extension": "vite build --outDir dist-extension --emptyOutDir && node scripts/extension.mjs"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",

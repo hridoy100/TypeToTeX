@@ -3,7 +3,7 @@
   import Icon from "./Icon.svelte";
   import TreeNode from "./TreeNode.svelte";
   import type { Entry } from "../api";
-  import { confirmAction, inDesktopApp, pickUploads } from "../api";
+  import { confirmAction, hasBackend, inDesktopApp, pickUploads } from "../api";
   import { onMount } from "svelte";
   import { app } from "../store.svelte";
   import { dirname, isWithin, joinPath, validName } from "../paths";
@@ -142,7 +142,7 @@
   async function upload(folders: boolean, entry: Entry | null = null) {
     menu = null;
     const dir = entry ? (entry.isDir ? entry.path : dirname(entry.path)) : "";
-    if (!inDesktopApp) return app.notify("Uploading works in the desktop app");
+    if (!hasBackend) return app.notify("Uploading works in the desktop app");
     const picked = await pickUploads(folders);
     if (!picked.length) return;
     if (dir) expanded.add(dir);

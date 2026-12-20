@@ -1,9 +1,11 @@
 //! TypeToTeX desktop app. The frontend talks to these commands through Tauri's IPC.
 
+mod chrome;
 mod compile;
 mod diagnostics;
 mod error;
 mod github;
+pub mod host;
 mod index;
 mod project_config;
 mod settings;
@@ -35,6 +37,44 @@ struct AppState {
 }
 
 impl AppState {
+    /// Fresh state using the settings and sign-in stored in `config_dir`.
+    fn load(config_dir: PathBuf) -> AppState {
+        let settings_path = settings::settings_file(config_dir.clone());
+        let settings = settings::load_with_fallback(&settings_path, &config_dir);
+        AppState {
+            workspace: Mutex::new(None),
+            settings: Mutex::new(settings),
+            settings_path,
+            account_path: github::account_file(&config_dir),
+            build: BuildHandle::default(),
+            watcher: Mutex::new(None),
+        }
+    }
+
+    /// Open a project folder and start watching it; `on_change` gets changed paths.
+    fn open(&self, path: &str, on_change: impl Fn(Vec<String>) + Send + 'static) -> Result<OpenedProject> {
+        let ws = Workspace::open(path)?;
+        let opened = OpenedProject {
+            root: ws.root().display().to_string(),
+            name: ws
+                .root()
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "Project".into()),
+            tree: ws.tree()?,
+            config: project_config::load(&ws),
+        };
+        {
+            let mut settings = self.settings.lock().unwrap();
+            settings.remember_project(ws.root());
+            settings.save(&self.settings_path)?;
+        }
+        // Watching is a convenience: if the OS refuses, the refresh button still works.
+        *self.watcher.lock().unwrap() = watcher::watch(ws.root().to_path_buf(), on_change).ok();
+        *self.workspace.lock().unwrap() = Some(ws);
+        Ok(opened)
+    }
+
     fn with_workspace<T>(&self, f: impl FnOnce(&Workspace) -> Result<T>) -> Result<T> {
         let guard = self.workspace.lock().unwrap();
         let ws = guard.as_ref().ok_or(Error::NoProject)?;
@@ -53,26 +93,10 @@ struct OpenedProject {
 
 #[tauri::command]
 fn open_project(path: String, app: tauri::AppHandle, state: State<AppState>) -> Result<OpenedProject> {
-    let ws = Workspace::open(&path)?;
-    let opened = OpenedProject {
-        root: ws.root().display().to_string(),
-        name: ws
-            .root()
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "Project".into()),
-        tree: ws.tree()?,
-        config: project_config::load(&ws),
-    };
-    {
-        let mut settings = state.settings.lock().unwrap();
-        settings.remember_project(ws.root());
-        settings.save(&state.settings_path)?;
-    }
-    // Watching is a convenience: if the OS refuses, the refresh button still works.
-    *state.watcher.lock().unwrap() = watcher::watch(app, ws.root().to_path_buf()).ok();
-    *state.workspace.lock().unwrap() = Some(ws);
-    Ok(opened)
+    use tauri::Emitter;
+    state.open(&path, move |changed| {
+        let _ = app.emit("project-changed", changed);
+    })
 }
 
 #[tauri::command]
@@ -205,13 +229,13 @@ fn save_settings(settings: Settings, state: State<AppState>) -> Result<()> {
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
-struct GitHubStatus {
+pub(crate) struct GitHubStatus {
     /// Signed-in user, if any.
-    login: Option<String>,
+    pub(crate) login: Option<String>,
     /// Whether "Sign in with GitHub" (device flow) is available in this build.
-    device_flow: bool,
+    pub(crate) device_flow: bool,
     /// The open project's repository link, if it has one.
-    link: Option<sync::Link>,
+    pub(crate) link: Option<sync::Link>,
 }
 
 fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> impl std::future::Future<Output = Result<T>> {
@@ -309,6 +333,11 @@ async fn github_sync(state: State<'_, AppState>) -> Result<sync::SyncReport> {
     .await
 }
 
+#[tauri::command]
+fn chrome_status() -> chrome::Status {
+    chrome::status()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -318,16 +347,12 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
             let config_dir = app.path().app_config_dir()?;
-            let settings_path = settings::settings_file(config_dir.clone());
-            let settings = settings::load_with_fallback(&settings_path, &config_dir);
-            app.manage(AppState {
-                workspace: Mutex::new(None),
-                settings: Mutex::new(settings),
-                settings_path,
-                account_path: github::account_file(&config_dir),
-                build: BuildHandle::default(),
-                watcher: Mutex::new(None),
-            });
+            app.manage(AppState::load(config_dir));
+            // Let the Chrome extension start this app as its helper. Only writes small
+            // files in the user's own browser folders, so it needs no admin rights.
+            if let Ok(exe) = std::env::current_exe() {
+                let _ = chrome::install(&exe);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -362,6 +387,7 @@ pub fn run() {
             github_link,
             github_unlink,
             github_sync,
+            chrome_status,
         ])
         .run(tauri::generate_context!())
         .expect("TypeToTeX failed to start");

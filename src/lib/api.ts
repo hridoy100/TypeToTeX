@@ -3,6 +3,9 @@
 // interface can be developed and screenshotted without the desktop shell.
 import { invoke } from "@tauri-apps/api/core";
 import { demoBackend } from "./demo";
+import { inExtension, nativeCall, onNativeEvent } from "./native";
+
+export { inExtension };
 
 export interface Entry {
   name: string;
@@ -110,8 +113,25 @@ export interface SyncReport {
 
 export const inDesktopApp = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
+/** True when a real backend is there: the desktop app, or the Chrome extension's helper. */
+export const hasBackend = inDesktopApp || inExtension;
+
 function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  return inDesktopApp ? invoke<T>(cmd, args) : demoBackend<T>(cmd, args ?? {});
+  if (inDesktopApp) return invoke<T>(cmd, args);
+  if (inExtension) return nativeCall<T>(cmd, args ?? {});
+  return demoBackend<T>(cmd, args ?? {});
+}
+
+/** Files changed on disk outside TypeToTeX. Returns a function that stops listening. */
+export function onProjectChanged(fn: (paths: string[]) => void): () => void {
+  if (inExtension) return onNativeEvent("project-changed", fn);
+  if (!inDesktopApp) return () => {};
+  let stop: (() => void) | undefined;
+  let stopped = false;
+  import("@tauri-apps/api/event").then(({ listen }) =>
+    listen<string[]>("project-changed", (e) => fn(e.payload)).then((u) => (stopped ? u() : (stop = u))),
+  );
+  return () => { stopped = true; stop?.(); };
 }
 
 export const api = {
@@ -146,10 +166,12 @@ export const api = {
   githubLink: (owner: string, repo: string, branch: string) => call<GitHubLink>("github_link", { owner, repo, branch }),
   githubUnlink: () => call<void>("github_unlink"),
   githubSync: () => call<SyncReport>("github_sync"),
+  chromeStatus: () => call<{ browsers: string[]; extensionId: string }>("chrome_status"),
 };
 
 /** Ask the user for a folder. Returns null if they cancel. */
 export async function pickFolder(title = "Open a LaTeX project folder"): Promise<string | null> {
+  if (inExtension) return nativeCall<string | null>("pick_folder", { title });
   if (!inDesktopApp) return "/demo/thesis";
   const { open } = await import("@tauri-apps/plugin-dialog");
   const picked = await open({ directory: true, title });
@@ -158,6 +180,7 @@ export async function pickFolder(title = "Open a LaTeX project folder"): Promise
 
 /** Ask the user for files, or folders when `folders` is true, to copy into the project. */
 export async function pickUploads(folders: boolean): Promise<string[]> {
+  if (inExtension) return nativeCall<string[]>("pick_files", { folders, title: folders ? "Upload folders" : "Upload files" });
   if (!inDesktopApp) return [];
   const { open } = await import("@tauri-apps/plugin-dialog");
   const picked = await open({ multiple: true, directory: folders, title: folders ? "Upload folders" : "Upload files" });
@@ -166,6 +189,7 @@ export async function pickUploads(folders: boolean): Promise<string[]> {
 
 /** Show a folder or file in Finder, Explorer or the file manager. */
 export async function revealInFolder(path: string) {
+  if (inExtension) return void (await nativeCall("reveal", { path }));
   if (!inDesktopApp) return;
   const { revealItemInDir } = await import("@tauri-apps/plugin-opener");
   await revealItemInDir(path);

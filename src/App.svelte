@@ -19,7 +19,12 @@
   import FileViewer from "./lib/components/FileViewer.svelte";
   import { viewKind } from "./lib/paths";
   import { app } from "./lib/store.svelte";
-  import { inDesktopApp, pickFolder } from "./lib/api";
+  import { inDesktopApp, inExtension, onProjectChanged, pickFolder } from "./lib/api";
+  import { helper, helperMessage } from "./lib/native";
+
+  // In the Chrome extension: whether the helper (the TypeToTeX app) answered.
+  let helperError = $state<string | null>(null);
+  helper.onChange = () => (helperError = helper.error && helperMessage(helper.error));
   import { editorThemes, TYPETOTEX_THEME } from "./lib/editor/themes";
   import { LAYOUTS, nudge, splitAt, type Layout } from "./lib/layout";
   import { COMPILE_MODES } from "./lib/compileModes";
@@ -151,15 +156,10 @@
     app.loadSettings();
     app.refreshGitHub();
     // The backend watches the project folder and reports outside changes.
-    let unlisten: (() => void) | undefined;
-    if (inDesktopApp) {
-      import("@tauri-apps/api/event").then(({ listen }) =>
-        listen<string[]>("project-changed", (e) => app.onDiskChange(e.payload)).then((u) => (unlisten = u)),
-      );
-    }
+    const unlisten = onProjectChanged((paths) => app.onDiskChange(paths));
     return () => {
       mq.removeEventListener("change", onChange);
-      unlisten?.();
+      unlisten();
     };
   });
 
@@ -255,6 +255,13 @@
 <svelte:window onkeydown={onKey} onbeforeunload={beforeUnload} />
 
 <div class="shell">
+  {#if inExtension && helperError}
+    <div class="helper-banner" role="alert">
+      <span><strong>TypeToTeX needs its app to compile and open files.</strong> {helperError}</span>
+      <button class="btn" onclick={() => location.reload()}>Reload</button>
+      <button class="btn" onclick={() => window.open("https://github.com/hridoy100/TypeToTeX#chrome-extension", "_blank", "noopener")}>How to set up</button>
+    </div>
+  {/if}
   <CommandBar {dark} {layout} onLayout={setLayout} onToggleTheme={toggleTheme} onPalette={() => (paletteOpen = true)} onSettings={() => (settingsOpen = true)} onGitHub={() => (githubOpen = true)} />
 
   {#if app.project}
@@ -265,10 +272,12 @@
         <button class="act" class:on={railOpen && railTab === "outline"} aria-label="Outline" title="Outline" aria-pressed={railOpen && railTab === "outline"} onclick={() => showPanel("outline")}><Icon name="outline" size={18} /></button>
         <button class="act" aria-label="Search" title="Search commands and files (Ctrl+K)" onclick={() => (paletteOpen = true)}><Icon name="search" size={18} /></button>
         <span class="grow"></span>
+        {#if inDesktopApp}
         <button class="act" class:has-update={updater.phase === "available"}
           aria-label={updater.phase === "available" ? `Update to ${updater.version}` : "Check for updates"}
           title={updater.phase === "available" ? `TypeToTeX ${updater.version} is available. Click to update.` : updater.phase === "checking" ? "Checking for updates…" : updater.phase === "current" ? "You have the latest version" : "Check for updates"}
           onclick={() => (updater.phase === "available" ? updater.offer() : updater.check())}><Icon name="update" size={18} /></button>
+        {/if}
         <button class="act" aria-label="Settings" title="Settings (Ctrl+,)" onclick={() => (settingsOpen = true)}><Icon name="gear" size={18} /></button>
       </nav>
       {#if railOpen}
@@ -325,6 +334,8 @@
 <SettingsSheet bind:open={settingsOpen} onTexSetup={() => (texSetupOpen = true)} />
 
 <style>
+  .helper-banner { display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: color-mix(in srgb, var(--danger) 12%, var(--paper)); border-bottom: 1px solid var(--rule); }
+  .helper-banner span { flex: 1; }
   .shell { height: 100%; display: flex; flex-direction: column; }
   .body { flex: 1; display: flex; min-height: 0; }
   .body > :global(.welcome) { flex: 1; }

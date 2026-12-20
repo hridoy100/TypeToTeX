@@ -6,7 +6,12 @@
   import ThemeSwatch from "./ThemeSwatch.svelte";
   import { COMPILE_MODES, type CompileMode } from "../compileModes";
   import { updater } from "../updater.svelte";
-  import { inDesktopApp } from "../api";
+  import { api, inDesktopApp, inExtension, openExternal } from "../api";
+
+  let chrome = $state<{ browsers: string[]; extensionId: string } | null>(null);
+  $effect(() => {
+    if (open && inDesktopApp) api.chromeStatus().then((s) => (chrome = s)).catch(() => (chrome = null));
+  });
 
   const updateStatus = $derived(
     updater.phase === "checking" ? "Checking…"
@@ -100,13 +105,23 @@
 
   <h3>Updates</h3>
   <div class="row">
-    <span>TypeToTeX {__APP_VERSION__}<small>{inDesktopApp ? updateStatus || "Checks for new versions automatically." : "Updates work in the desktop app."}</small></span>
+    <span>TypeToTeX {__APP_VERSION__}<small>{inDesktopApp ? updateStatus || "Checks for new versions automatically." : inExtension ? "Updated together with the TypeToTeX app." : "Updates work in the desktop app."}</small></span>
     {#if updater.phase === "available"}
       <button class="btn primary" onclick={() => updater.install()}>Update now</button>
     {:else}
       <button class="btn" disabled={!inDesktopApp || updater.phase === "checking" || updater.phase === "downloading"} onclick={() => updater.check()}>Check for updates</button>
     {/if}
   </div>
+
+  {#if inDesktopApp}
+    <h3>Chrome extension</h3>
+    <div class="row">
+      <span>Use TypeToTeX in a Chrome tab
+        <small>{chrome?.browsers.length ? `Ready for ${chrome.browsers.join(", ")}. Add the extension, and it compiles with this app.` : "No Chrome, Brave or Edge found on this computer."}</small>
+      </span>
+      <button class="btn" onclick={() => openExternal("https://github.com/hridoy100/TypeToTeX#chrome-extension")}>How to add it</button>
+    </div>
+  {/if}
 </Sheet>
 
 <style>

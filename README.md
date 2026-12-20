@@ -99,6 +99,17 @@ brew install --cask mactex-no-gui
 sudo apt install texlive-latex-extra texlive-fonts-recommended latexmk
 ```
 
+### Chrome extension
+
+Prefer working in a browser tab? TypeToTeX also runs as a Chrome extension (Chrome, Brave and Edge). It is the same editor; compiling and your files go through the TypeToTeX app, which Chrome starts in the background, so your local TeX does the work and nothing is uploaded.
+
+1. Install the TypeToTeX app above and open it once. It registers itself with your browsers; no admin rights needed.
+2. Download [TypeToTeX-Chrome.zip](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX-Chrome.zip) and unzip it.
+3. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the unzipped folder.
+4. Click the TypeToTeX button in the toolbar. It opens in a tab.
+
+If the tab says TypeToTeX isn't connected, open the app once more (for example after moving it to another folder) and reload the tab.
+
 ## Shortcuts
 
 | Keys | Action |

@@ -167,6 +167,15 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       TAG: ${{ needs.prepare.outputs.tag }}
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # The Chrome extension: the same interface, packaged for Chrome. It uses the
+      # installed app as its helper, so it needs no build per platform.
+      - name: Build the Chrome extension
+        run: npm ci && npm run build:extension
       - uses: actions/download-artifact@v4
         with:
           path: built
@@ -184,6 +193,7 @@ jobs:
           pick '*.dmg'        TypeToTeX.dmg
           pick '*.AppImage'   TypeToTeX.AppImage
           pick '*.deb'        TypeToTeX.deb
+          cp TypeToTeX-Chrome.zip out/TypeToTeX-Chrome.zip
           # Update files for the in-app updater, when the build was signed for it.
           if find built -name '*.app.tar.gz.sig' | grep -q .; then
             pick '*.app.tar.gz'      TypeToTeX.app.tar.gz
