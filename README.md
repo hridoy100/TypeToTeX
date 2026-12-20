@@ -72,8 +72,8 @@ https://github.com/user-attachments/assets/63062ced-d328-40c8-ba5c-0b421fd2e91a
 |---|---|---|
 | **Windows** 10 / 11 | [TypeToTeX.exe](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.exe) | If SmartScreen appears: [More info, then Run anyway](#opening-typetotex-on-windows) |
 | **Mac** (Apple Silicon or Intel) | [TypeToTeX.dmg](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.dmg) | macOS 11 or later. **First launch needs one extra step:** see [Opening TypeToTeX on a Mac](#opening-typetotex-on-a-mac) |
-| **Linux** x64 | [TypeToTeX.AppImage](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.AppImage) | Any distribution: [make it executable, then run](#linux) |
-| **Debian / Ubuntu** x64 | [TypeToTeX.deb](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.deb) | `sudo apt install ./TypeToTeX.deb` |
+| **Linux** x64 | [TypeToTeX.AppImage](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.AppImage) | Any distribution: [make it executable, then run](#opening-typetotex-on-linux) |
+| **Debian / Ubuntu** x64 | [TypeToTeX.deb](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.deb) | [`sudo apt install ./TypeToTeX.deb`](#opening-typetotex-on-linux) |
 | **Chrome**, Brave, Edge | [TypeToTeX-Chrome.zip](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX-Chrome.zip) | Needs the app above; see [Chrome extension](#chrome-extension) |
 
 Setting up takes two steps: **install the app** for your system, then **install TeX** once. Every version is listed under [Releases](https://github.com/hridoy100/TypeToTeX/releases).
@@ -108,15 +108,36 @@ If macOS says **TypeToTeX is damaged and can't be opened**, the download was qua
 xattr -cr /Applications/TypeToTeX.app
 ```
 
-### Linux
+### Opening TypeToTeX on Linux
 
-Make the AppImage executable and run it:
+> [!NOTE]
+> Pick **one** of the two downloads: the **AppImage** runs on any distribution without installing, and the **.deb** installs TypeToTeX into your app menu on Debian and Ubuntu.
+
+<p align="center"><img src="docs/linux-install.png" alt="Make the AppImage executable with chmod +x and run it, or install the .deb with apt; if the AppImage complains about libfuse.so.2, install libfuse2" width="900"></p>
+
+**AppImage (any distribution).** Make it executable, then run it:
 
 ```bash
-chmod +x TypeToTeX.AppImage && ./TypeToTeX.AppImage
+chmod +x TypeToTeX.AppImage
+./TypeToTeX.AppImage
 ```
 
-Or, on Debian and Ubuntu, install the .deb: `sudo apt install ./TypeToTeX.deb`.
+You can also right-click the file, open **Properties**, turn on **Allow executing file as program**, and double-click it.
+
+**.deb (Debian and Ubuntu).** Install it, then open TypeToTeX from your applications:
+
+```bash
+sudo apt install ./TypeToTeX.deb
+```
+
+If the AppImage doesn't start and mentions **libfuse.so.2** or **FUSE**, install the FUSE 2 library:
+
+```bash
+# Ubuntu 24.04 and newer
+sudo apt install libfuse2t64
+# Ubuntu 22.04, Debian
+sudo apt install libfuse2
+```
 
 ### Install TeX
 
