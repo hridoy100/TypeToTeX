@@ -71,12 +71,31 @@ https://github.com/user-attachments/assets/63062ced-d328-40c8-ba5c-0b421fd2e91a
 | Your computer | Download | Notes |
 |---|---|---|
 | **Windows** 10 / 11 | [TypeToTeX.exe](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.exe) | If SmartScreen appears: More info, then Run anyway |
-| **Mac** (Apple Silicon or Intel) | [TypeToTeX.dmg](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.dmg) | One download for every Mac running macOS 11 or later |
+| **Mac** (Apple Silicon or Intel) | [TypeToTeX.dmg](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.dmg) | macOS 11 or later. **First launch needs one extra step:** see [Opening TypeToTeX on a Mac](#opening-typetotex-on-a-mac) |
 | **Linux** x64 | [TypeToTeX.AppImage](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.AppImage) | Any distribution: make it executable, then run |
 | **Debian / Ubuntu** x64 | [TypeToTeX.deb](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.deb) | `sudo apt install ./TypeToTeX.deb` |
 | **Chrome**, Brave, Edge | [TypeToTeX-Chrome.zip](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX-Chrome.zip) | Needs the app above; see [Chrome extension](#chrome-extension) |
 
 The installers aren't code-signed yet, so Windows and macOS show a warning the first time; the steps below get past it. Every version is listed under [Releases](https://github.com/hridoy100/TypeToTeX/releases).
+
+### Opening TypeToTeX on a Mac
+
+> [!IMPORTANT]
+> TypeToTeX isn't signed with an Apple developer certificate yet, so **macOS blocks it the first time you open it**. This is expected, and you only do it once.
+
+<p align="center"><img src="docs/mac-install.png" alt="Three steps: drag TypeToTeX to Applications; open it and click Done on the 'Not Opened' message; then in System Settings, Privacy and Security, click Open Anyway" width="900"></p>
+
+1. Open `TypeToTeX.dmg` and drag **TypeToTeX** onto **Applications**.
+2. Open TypeToTeX from Applications. When macOS says it **could not verify** TypeToTeX, click **Done**.
+3. Open **System Settings › Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to "TypeToTeX was blocked". Confirm with your password. From now on it opens normally.
+
+On macOS 14 or older, you can instead right-click the app in Applications, choose **Open**, then **Open** again.
+
+If macOS says **TypeToTeX is damaged and can't be opened**, the download was quarantined. Run this in Terminal, then open the app again:
+
+```bash
+xattr -cr /Applications/TypeToTeX.app
+```
 
 ### Install
 
@@ -91,7 +110,7 @@ winget install --id StrawberryPerl.StrawberryPerl --exact
 
 In MiKTeX Console, set **Install missing packages** to **Always**.
 
-**macOS 11+.** Open `TypeToTeX.dmg` and drag TypeToTeX to Applications. If macOS says it "could not verify" TypeToTeX, open System Settings › Privacy & Security, scroll down and click **Open Anyway** (on older macOS, right-click the app and choose Open). If it says the app is damaged, run `xattr -cr /Applications/TypeToTeX.app`. Then install TeX:
+**macOS 11+.** Install the app as shown in [Opening TypeToTeX on a Mac](#opening-typetotex-on-a-mac). Then install TeX:
 
 ```bash
 brew install --cask mactex-no-gui
