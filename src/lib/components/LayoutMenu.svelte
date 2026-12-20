@@ -1,14 +1,17 @@
 <script lang="ts">
   // "Layout" button in the top bar with a menu of the four arrangements, as in Overleaf.
   import Icon from "./Icon.svelte";
-  import { LAYOUTS, type Layout } from "../layout";
+  import { LAYOUTS, layoutName, type Layout } from "../layout";
+  import { app } from "../store.svelte";
 
   let { layout, onLayout }: { layout: Layout; onLayout: (l: Layout) => void } = $props();
+  const swapped = $derived(app.settings.swapPanes);
 
   let open = $state(false);
   let root: HTMLDivElement;
   let items: HTMLButtonElement[] = $state([]);
   const current = $derived(LAYOUTS.find((l) => l.id === layout) ?? LAYOUTS[1]);
+  const currentName = $derived(layoutName(current.id, swapped));
   const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
   function toggle() {
@@ -38,7 +41,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="layout" bind:this={root} onkeydown={onKey}>
-  <button class="btn" class:active={open} aria-haspopup="menu" aria-expanded={open} aria-label="Layout: {current.name}" title="Layout: {current.name}" onclick={toggle}>
+  <button class="btn" class:active={open} aria-haspopup="menu" aria-expanded={open} aria-label="Layout: {currentName}" title="Layout: {currentName}" onclick={toggle}>
     <Icon name={current.icon} /><span class="chev"><Icon name="chevron" size={10} /></span>
   </button>
   {#if open}
@@ -47,11 +50,18 @@
       {#each LAYOUTS as l, i (l.id)}
         <button bind:this={items[i]} role="menuitemradio" aria-checked={layout === l.id} class:on={layout === l.id} onclick={() => pick(l.id)}>
           <Icon name={l.icon} />
-          <span class="name">{l.name}</span>
+          <span class="name">{layoutName(l.id, swapped)}</span>
           <kbd>{mac ? "⌘⌥" : "Ctrl Alt "}{l.key}</kbd>
           <span class="check">{layout === l.id ? "✓" : ""}</span>
         </button>
       {/each}
+      <hr />
+      <button bind:this={items[LAYOUTS.length]} role="menuitemcheckbox" aria-checked={swapped} onclick={() => app.updateSettings({ swapPanes: !swapped })}>
+        <Icon name="swap" />
+        <span class="name">Swap editor and PDF<small>{swapped ? "PDF on the left, or on top" : "Editor on the left, or on top"}</small></span>
+        <kbd>{mac ? "⌘⌥" : "Ctrl Alt "}0</kbd>
+        <span class="check">{swapped ? "✓" : ""}</span>
+      </button>
       <p class="tip">Drag the divider to resize. Double-click it to split evenly.</p>
     </div>
   {/if}
@@ -73,7 +83,9 @@
   }
   .menu button:hover, .menu button:focus-visible { background: var(--paper-sunk); color: var(--ink); outline: none; }
   .menu button.on { color: var(--accent); }
-  .name { flex: 1; }
+  .name { flex: 1; display: flex; flex-direction: column; }
+  .name small { font-size: 11px; color: var(--ink-faint); }
+  hr { border: 0; border-top: 1px solid var(--rule); margin: 6px 4px; }
   .check { width: 12px; color: var(--accent); font-weight: 600; }
   .tip { margin: 6px 8px 4px; padding-top: 8px; border-top: 1px solid var(--rule); font-size: 11.5px; color: var(--ink-faint); line-height: 1.4; }
 </style>

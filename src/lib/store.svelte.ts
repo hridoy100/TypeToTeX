@@ -17,7 +17,7 @@ class AppStore {
   active = $state<string | null>(null);
   openPaths = $state<string[]>([]);
   buffers = $state<Record<string, Buffer>>({});
-  settings = $state<Settings>({ recentProjects: [], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, compileMode: "full", editorTheme: "typetotex", layout: "side", split: 0.5, pdfDark: true });
+  settings = $state<Settings>({ recentProjects: [], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, compileMode: "full", editorTheme: "typetotex", layout: "side", split: 0.5, pdfDark: true, swapPanes: false });
   /** The document that gets compiled (the one with \documentclass). */
   mainFile = $state<string | null>(null);
   /** Engine chosen for this project; null follows % !TeX program, else pdfLaTeX. */
@@ -75,7 +75,7 @@ class AppStore {
     if (s) {
       const old = s as Settings & { quickCompile?: boolean };
       const compileMode = isCompileMode(s.compileMode) ? s.compileMode : old.quickCompile ? "draft" : "full";
-      this.settings = { ...s, compileMode, layout: isLayout(s.layout) ? s.layout : "side", split: clampSplit(s.split ?? 0.5), pdfDark: s.pdfDark ?? true };
+      this.settings = { ...s, compileMode, layout: isLayout(s.layout) ? s.layout : "side", split: clampSplit(s.split ?? 0.5), pdfDark: s.pdfDark ?? true, swapPanes: !!s.swapPanes };
     }
   }
 

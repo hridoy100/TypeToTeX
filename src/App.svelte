@@ -26,7 +26,7 @@
   let helperError = $state<string | null>(null);
   helper.onChange = () => (helperError = helper.error && helperMessage(helper.error));
   import { editorThemes, TYPETOTEX_THEME } from "./lib/editor/themes";
-  import { LAYOUTS, nudge, splitAt, type Layout } from "./lib/layout";
+  import { LAYOUTS, layoutName, nudge, splitAt, type Layout } from "./lib/layout";
   import { COMPILE_MODES } from "./lib/compileModes";
 
   // The side panel's open state and width are remembered between launches.
@@ -91,10 +91,11 @@
         { id: "outline", title: "Show outline", run: () => { railOpen = true; railTab = "outline"; } },
         ...LAYOUTS.map((l) => ({
           id: "layout:" + l.id,
-          title: `Layout: ${l.name}`,
+          title: `Layout: ${layoutName(l.id, swapped)}`,
           hint: layout === l.id ? "current" : `Ctrl Alt ${l.key}`,
           run: () => setLayout(l.id),
         })),
+        { id: "swap", title: swapped ? "Put the editor first (left or top)" : "Swap editor and PDF (PDF left or top)", hint: "Ctrl Alt 0", run: () => app.updateSettings({ swapPanes: !swapped }) },
         { id: "rail", title: railOpen ? "Hide side panel" : "Show side panel", hint: "Ctrl \\", run: () => (railOpen = !railOpen) },
         { id: "update", title: "Check for updates", run: () => updater.check() },
         {
@@ -125,6 +126,7 @@
   // While dragging, the divider moves locally; the setting is saved on release.
   let dragShare = $state<number | null>(null);
   const layout = $derived(app.settings.layout);
+  const swapped = $derived(app.settings.swapPanes);
   const editorShare = $derived(dragShare ?? app.settings.split);
 
   function setLayout(l: Layout) {
@@ -184,7 +186,7 @@
     dragShare = app.settings.split;
     track(
       e,
-      (ev) => (dragShare = splitAt(layout, box, ev.clientX, ev.clientY)),
+      (ev) => (dragShare = splitAt(layout, box, ev.clientX, ev.clientY, swapped)),
       layout === "stacked" ? "row-resize" : "col-resize",
       () => {
         if (dragShare !== null) app.updateSettings({ split: dragShare });
@@ -194,7 +196,7 @@
   }
 
   function splitKey(e: KeyboardEvent) {
-    const next = nudge(layout, app.settings.split, e.key, e.shiftKey);
+    const next = nudge(layout, app.settings.split, e.key, e.shiftKey, swapped);
     if (next === null) return;
     e.preventDefault();
     app.updateSettings({ split: next });
@@ -220,6 +222,11 @@
     const mod = e.ctrlKey || e.metaKey;
     if (!mod) return;
     // Ctrl+Alt+1..4 (Cmd+Option on a Mac) switch layouts. e.code, since Option changes e.key.
+    if (e.altKey && e.code === "Digit0" && app.project) {
+      e.preventDefault();
+      app.updateSettings({ swapPanes: !app.settings.swapPanes });
+      return;
+    }
     const digit = e.altKey && /^Digit[1-4]$/.test(e.code) ? e.code.slice(5) : null;
     if (digit && app.project) {
       e.preventDefault();
@@ -284,7 +291,7 @@
         <nav class="rail" style:width="{railWidth}px"><Rail bind:tab={railTab} /></nav>
         <div class="handle" role="separator" aria-orientation="vertical" onpointerdown={dragRail}></div>
       {/if}
-      <div class="work {layout}" bind:this={workArea}>
+      <div class="work {layout}" class:swapped bind:this={workArea}>
         <section class="editor-col" style:flex-basis={layout === "editor" ? "100%" : `${editorShare * 100}%`} hidden={layout === "pdf"}>
           <Tabs />
           <div class="editor-host">
@@ -357,6 +364,13 @@
   .work.stacked .editor-col { min-height: 0; }
   .work.stacked .preview-col { border-left: 0; border-top: 1px solid var(--rule); }
   .work.pdf .preview-col { border-left: 0; }
+  /* Swapped: the PDF comes first (left, or on top when stacked). */
+  .work.swapped { flex-direction: row-reverse; }
+  .work.stacked.swapped { flex-direction: column-reverse; }
+  .work.side.swapped .preview-col { border-left: 0; border-right: 1px solid var(--rule); }
+  .work.stacked.swapped .preview-col { border-top: 0; border-bottom: 1px solid var(--rule); }
+  .work.side.swapped .syncbtn :global(svg) { transform: scaleX(-1); }
+  .work.stacked.swapped .syncbtn :global(svg) { transform: rotate(-90deg); }
   [hidden] { display: none !important; }
   .handle { width: 5px; margin: 0 -2px; z-index: 5; cursor: col-resize; flex: none; position: relative; }
   .work.stacked .handle.split { width: auto; height: 5px; margin: -2px 0; cursor: row-resize; }

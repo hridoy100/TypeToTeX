@@ -27,6 +27,8 @@ pub struct Settings {
     pub split: f64,
     /// In the dark theme, show the PDF with dark pages (true) or as printed (false).
     pub pdf_dark: bool,
+    /// Put the PDF first: on the left, or on top when stacked.
+    pub swap_panes: bool,
 }
 
 impl Default for Settings {
@@ -43,6 +45,7 @@ impl Default for Settings {
             layout: "side".into(),
             split: 0.5,
             pdf_dark: true,
+            swap_panes: false,
         }
     }
 }

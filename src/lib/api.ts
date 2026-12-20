@@ -55,6 +55,8 @@ export interface Settings {
   split: number;
   /** In the dark theme: dark PDF pages (true) or white ones (false). */
   pdfDark: boolean;
+  /** PDF first: on the left, or on top when stacked. */
+  swapPanes: boolean;
 }
 
 export type Engine = "pdflatex" | "xelatex" | "lualatex";
