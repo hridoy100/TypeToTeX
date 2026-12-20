@@ -37,9 +37,10 @@
 - **Source and PDF side by side.** Compile with Ctrl+Enter or on every save; the preview keeps your place.
 - **Jump between them.** Double-click the PDF to land on the source line. Press Ctrl+Alt+J to see the current line in the PDF.
 - **Readable errors.** Problems are listed under the editor in plain words. Click one to go to the line.
-- **Helpful editor.** LaTeX highlighting, autocomplete for commands, environments, `\ref` labels and `\cite` keys, Ctrl+B / I / M for bold, italic and math, find and replace, an outline of your headings.
+- **Helpful editor.** LaTeX highlighting, autocomplete for about 250 commands (type `\textb` for `\textbf{}`), environments, packages, your own `\newcommand` macros, `\ref` labels, `\cite` keys and file names for `\input` and `\includegraphics`, Ctrl+B / I / M for bold, italic and math, find and replace, an outline of your headings.
 - **Command palette.** Ctrl+K finds any action or file.
-- **Your folders, your files.** Open any folder as a project. Nothing is copied or uploaded. Build output goes in a hidden `.typetotex` folder.
+- **Your folders, your files.** Open any folder as a project. Nothing is copied or uploaded unless you link it to GitHub. Build output goes in a hidden `.typetotex` folder.
+- **Sync with GitHub.** Connect your GitHub account, link a project to a new or existing repository, and press Sync to send your changes and bring back your co-authors'. No git install needed. If a file changed on both sides, both versions are kept.
 - **Drag and drop.** Drop files or folders from Finder or Explorer onto the file tree to add them, and drag inside the tree to move things. Changes made outside TypeToTeX (another editor, git) show up by themselves.
 - **Quick compile.** One pass with images as placeholders for fast previews of big documents. Turn it on with the Quick button, or press Ctrl+Shift+Enter for a single quick run.
 - **Starts you off.** New projects from Blank, Article, Thesis or Slides templates.
@@ -121,7 +122,10 @@ Yes, for non-commercial use: personal projects, study, research, teaching, and w
 Yes. TypeToTeX uses the TeX distribution on your computer to make the PDF. If it can't find one, the TeX setup screen shows exactly what to install for your system.
 
 ### Does it work offline?
-Yes. Writing and compiling never need internet. Your projects are ordinary folders on your own disk, and nothing is uploaded.
+Yes. Writing and compiling never need internet. Your projects are ordinary folders on your own disk, and nothing is uploaded unless you turn on GitHub sync for a project.
+
+### How does GitHub sync work?
+Click GitHub in the top bar, sign in, and pick a repository (or create a private one). After that the button says Sync: it uploads what you changed, downloads what changed on GitHub, and makes one commit. Build output and LaTeX auxiliary files stay local. If the same file changed in both places, your version is uploaded and GitHub's is saved beside it as `name (GitHub).tex`. GitHub is optional: everything else works without an account.
 
 ### Is there a compile time limit?
 No. Compiles run on your own computer for as long as they need. For big documents, Quick compile does one pass with image placeholders so previews come back fast.
@@ -168,7 +172,9 @@ src-tauri/src/          backend
   diagnostics.rs        turns the TeX log into errors and warnings with file:line
   synctex.rs            source to PDF and PDF to source
   toolchain.rs          finds TeX programs and reports what is installed
-  index.rs              labels and bibliography keys for autocomplete
+  index.rs              labels, bibliography keys and macros for autocomplete
+  sync.rs               two-way GitHub sync plan (no git needed)
+  github.rs             GitHub sign-in and REST client
   templates.rs          starter projects
   project_config.rs     per-project main file and engine
   settings.rs           preferences and recent projects

@@ -3,7 +3,7 @@
   import { app } from "../store.svelte";
   import { pickFolder } from "../api";
 
-  let { dark, onToggleTheme, onToggleRail, onPalette, onSettings }: { dark: boolean; onToggleTheme: () => void; onToggleRail: () => void; onPalette: () => void; onSettings: () => void } = $props();
+  let { dark, onToggleTheme, onToggleRail, onPalette, onSettings, onGitHub }: { dark: boolean; onToggleTheme: () => void; onToggleRail: () => void; onPalette: () => void; onSettings: () => void; onGitHub: () => void } = $props();
 
   async function openFolder() {
     const path = await pickFolder();
@@ -31,6 +31,17 @@
   <div class="right">
     {#if app.project}
       <button class="btn" onclick={openFolder}><Icon name="folder" /> Open</button>
+      {#if app.github.link && app.github.login}
+        <button
+          class="btn"
+          title="Sync with {app.github.link.owner}/{app.github.link.repo} ({app.github.link.branch}). Right-click for GitHub options."
+          disabled={app.syncing}
+          onclick={() => app.syncGitHub()}
+          oncontextmenu={(e) => { e.preventDefault(); onGitHub(); }}
+        >{#if app.syncing}<span class="spin"></span>{:else}<Icon name="sync" />{/if} Sync</button>
+      {:else}
+        <button class="btn" title="Connect this project to GitHub" onclick={onGitHub}><Icon name="sync" /> GitHub</button>
+      {/if}
       <button
         class="btn quick"
         class:on={app.settings.quickCompile}

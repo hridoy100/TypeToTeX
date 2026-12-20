@@ -53,6 +53,16 @@ let settings = { recentProjects: ["/demo/thesis", "/demo/paper-draft"], theme: "
 
 type Hook = (cmd: string, args: Record<string, any>, files: Map<string, string>) => Promise<unknown>;
 
+const gh: { login: string | null; link: { owner: string; repo: string; branch: string; commit: string | null; syncedAt: number | null } | null; repos: Array<Record<string, unknown>> } = {
+  login: null,
+  link: null,
+  repos: [
+    { owner: "octocat", name: "thesis", fullName: "octocat/thesis", private: true, defaultBranch: "main", htmlUrl: "https://github.com/octocat/thesis" },
+    { owner: "octocat", name: "paper-2026", fullName: "octocat/paper-2026", private: false, defaultBranch: "main", htmlUrl: "https://github.com/octocat/paper-2026" },
+    { owner: "lab", name: "group-notes", fullName: "lab/group-notes", private: true, defaultBranch: "master", htmlUrl: "https://github.com/lab/group-notes" },
+  ],
+};
+
 export async function demoBackend<T>(cmd: string, a: Record<string, any>): Promise<T> {
   const r = (v: unknown) => v as T;
   // Recording scripts can plug in a real compiler here; returning undefined falls through.
@@ -136,6 +146,26 @@ export async function demoBackend<T>(cmd: string, a: Record<string, any>): Promi
     }
     case "get_settings": return r(settings);
     case "save_settings": settings = a.settings; return r(undefined);
+    // A pretend GitHub account, so the sync sheet can be tried in the browser.
+    case "github_status": return r({ login: gh.login, deviceFlow: true, link: gh.link });
+    case "github_start_login": return r({ deviceCode: "demo", userCode: "WDJB-MJHT", verificationUri: "https://github.com/login/device", interval: 5, expiresIn: 900 });
+    case "github_finish_login": await new Promise((done) => setTimeout(done, 2500)); gh.login = "octocat"; return r(gh.login);
+    case "github_use_token": gh.login = "octocat"; return r(gh.login);
+    case "github_sign_out": gh.login = null; return r(undefined);
+    case "github_repos": return r(gh.repos);
+    case "github_create_repo": {
+      const repo = { owner: "octocat", name: a.name, fullName: `octocat/${a.name}`, private: a.private, defaultBranch: "main", htmlUrl: `https://github.com/octocat/${a.name}` };
+      gh.repos.unshift(repo);
+      return r(repo);
+    }
+    case "github_link": gh.link = { owner: a.owner, repo: a.repo, branch: a.branch, commit: null, syncedAt: null }; return r(gh.link);
+    case "github_unlink": gh.link = null; return r(undefined);
+    case "github_sync": {
+      await new Promise((done) => setTimeout(done, 900));
+      const first = !gh.link!.commit;
+      gh.link = { ...gh.link!, commit: "4f2c9e1", syncedAt: Math.floor(Date.now() / 1000) };
+      return r({ uploaded: first ? [...files.keys()] : ["main.tex"], downloaded: first ? [] : ["refs.bib"], deletedRemote: [], deletedLocal: [], conflicts: [], commit: "4f2c9e1" });
+    }
   }
   throw `unknown command ${cmd}`;
 }

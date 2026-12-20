@@ -11,6 +11,7 @@
   import TexSetup from "./lib/components/TexSetup.svelte";
   import NewProject from "./lib/components/NewProject.svelte";
   import SettingsSheet from "./lib/components/SettingsSheet.svelte";
+  import GitHubSheet from "./lib/components/GitHubSheet.svelte";
   import Editor from "./lib/editor/Editor.svelte";
   import { app } from "./lib/store.svelte";
   import { inDesktopApp, pickFolder } from "./lib/api";
@@ -22,6 +23,7 @@
   let texSetupOpen = $state(false);
   let newProjectOpen = $state(false);
   let settingsOpen = $state(false);
+  let githubOpen = $state(false);
 
   // Offer the setup guide as soon as a compile reports that TeX is missing.
   $effect(() => {
@@ -39,6 +41,7 @@
       { id: "new", title: "New project from a template", run: () => (newProjectOpen = true) },
       { id: "settings", title: "Settings", hint: "Ctrl ,", run: () => (settingsOpen = true) },
       { id: "tex", title: "Check TeX setup", run: () => (texSetupOpen = true) },
+      { id: "github", title: app.github.login ? "GitHub: account and repository link" : "Connect GitHub", run: () => (githubOpen = true) },
       ...[{ id: TYPETOTEX_THEME, name: "TypeToTeX" }, ...editorThemes].map((t) => ({
         id: "editor-theme:" + t.id,
         title: `Editor colours: ${t.name}`,
@@ -58,6 +61,9 @@
           run: () => app.updateSettings({ quickCompile: !app.settings.quickCompile }),
         },
         { id: "refresh", title: "Refresh files", run: () => app.refreshTree() },
+        app.github.link && app.github.login
+          ? { id: "gh-sync", title: `Sync with GitHub (${app.github.link.owner}/${app.github.link.repo})`, run: () => app.syncGitHub() }
+          : { id: "gh-link", title: "Sync this project with a GitHub repository", run: () => (githubOpen = true) },
         { id: "save", title: "Save", hint: "Ctrl S", run: () => app.saveAndMaybeCompile() },
         { id: "save-all", title: "Save all files", hint: "Ctrl ⇧ S", run: () => app.saveAll() },
         { id: "sync", title: "Show this line in the PDF", hint: "Ctrl Alt J", run: () => app.syncToPdf() },
@@ -100,6 +106,7 @@
     const onChange = (e: MediaQueryListEvent) => (systemDark = e.matches);
     mq.addEventListener("change", onChange);
     app.loadSettings();
+    app.refreshGitHub();
     // The backend watches the project folder and reports outside changes.
     let unlisten: (() => void) | undefined;
     if (inDesktopApp) {
@@ -172,7 +179,7 @@
 <svelte:window onkeydown={onKey} onbeforeunload={beforeUnload} />
 
 <div class="shell">
-  <CommandBar {dark} onToggleTheme={toggleTheme} onToggleRail={() => (railOpen = !railOpen)} onPalette={() => (paletteOpen = true)} onSettings={() => (settingsOpen = true)} />
+  <CommandBar {dark} onToggleTheme={toggleTheme} onToggleRail={() => (railOpen = !railOpen)} onPalette={() => (paletteOpen = true)} onSettings={() => (settingsOpen = true)} onGitHub={() => (githubOpen = true)} />
 
   {#if app.project}
     <div class="body">
@@ -202,6 +209,7 @@
 <CommandPalette bind:open={paletteOpen} {actions} />
 <TexSetup bind:open={texSetupOpen} />
 <NewProject bind:open={newProjectOpen} />
+<GitHubSheet bind:open={githubOpen} />
 <SettingsSheet bind:open={settingsOpen} onTexSetup={() => (texSetupOpen = true)} />
 
 <style>

@@ -1,5 +1,5 @@
 // App state shared by every component, using Svelte 5 runes.
-import { api, type BuildOutcome, type Engine, type Entry, type OpenedProject, type PdfSpot, type ProjectIndex, type Settings } from "./api";
+import { api, type GitHubStatus, type SyncReport, type BuildOutcome, type Engine, type Entry, type OpenedProject, type PdfSpot, type ProjectIndex, type Settings } from "./api";
 import { isEditable, isWithin, movedPath } from "./paths";
 
 interface Buffer {
@@ -40,6 +40,9 @@ class AppStore {
   diskReload = $state<{ path: string; seq: number } | null>(null);
   notices = $state<Notice[]>([]);
   private noticeId = 0;
+  /** GitHub account and the open project's repository link. */
+  github = $state<GitHubStatus>({ login: null, deviceFlow: false, link: null });
+  syncing = $state(false);
 
   isDirty = (path: string) => {
     const b = this.buffers[path];
@@ -90,14 +93,39 @@ class AppStore {
     this.engine = opened.config.engine;
     this.settings.recentProjects = [opened.root, ...this.settings.recentProjects.filter((p) => p !== opened.root)].slice(0, 12);
     this.refreshIndex();
+    this.refreshGitHub();
     if (this.mainFile) {
       await this.openFile(this.mainFile);
       this.compile();
     }
   }
 
+  async refreshGitHub() {
+    const status = await this.attempt(() => api.githubStatus());
+    if (status) this.github = status;
+  }
+
+  /** Two-way sync with the linked repository, then pick up any files that came down. */
+  async syncGitHub() {
+    if (this.syncing) return;
+    if (this.anyDirty) await this.saveAll();
+    this.syncing = true;
+    try {
+      const report = await this.attempt(() => api.githubSync());
+      if (!report) return;
+      this.notify(describeSync(report), report.conflicts.length ? "error" : "info");
+      const touched = [...report.downloaded, ...report.deletedLocal, ...report.conflicts];
+      if (touched.length) await this.onDiskChange(touched);
+      else await this.refreshTree();
+      await this.refreshGitHub();
+    } finally {
+      this.syncing = false;
+    }
+  }
+
   closeProject() {
     this.project = null;
+    this.github = { ...this.github, link: null };
     this.mainFile = null;
     this.outcome = null;
     this.pdf = null;
@@ -318,6 +346,20 @@ function treeHas(tree: Entry[], path: string): boolean {
 }
 
 /** Pick the file to open first: main.tex if present, else the first top-level .tex file. */
+export function describeSync(r: SyncReport): string {
+  const sent = r.uploaded.length + r.deletedRemote.length;
+  const got = r.downloaded.length + r.deletedLocal.length;
+  const files = (n: number) => `${n} file${n === 1 ? "" : "s"}`;
+  const parts: string[] = [];
+  if (sent) parts.push(`sent ${files(sent)}`);
+  if (got) parts.push(`received ${files(got)}`);
+  let text = parts.length ? `Synced with GitHub: ${parts.join(", ")}.` : "Already up to date with GitHub.";
+  if (r.conflicts.length) {
+    text += ` ${files(r.conflicts.length)} changed on both sides; GitHub's version was saved next to yours as "(GitHub)".`;
+  }
+  return text;
+}
+
 export function findMainFile(tree: Entry[]): string | null {
   const top = tree.filter((e) => !e.isDir);
   const preferred = ["main.tex", "thesis.tex", "paper.tex", "report.tex"];

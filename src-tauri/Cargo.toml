@@ -23,6 +23,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 notify-debouncer-mini = "0.5"
+sha1 = "0.10.7"
+base64 = "0.23.1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "rustls-tls-native-roots", "blocking"] }
 
 [dev-dependencies]
 tempfile = "3"

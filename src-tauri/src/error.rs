@@ -18,6 +18,8 @@ pub enum Error {
     InvalidName(String),
     #[error("no project is open")]
     NoProject,
+    #[error("{0}")]
+    GitHub(String),
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error(transparent)]

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Sync with GitHub: connect your account, link a project to a new or existing repository, and sync both ways with one click. No git install needed; files changed on both sides are kept as two copies.
+- Much richer autocomplete: about 250 commands with argument placeholders, `\usepackage` and `\documentclass` names, your own `\newcommand` macros and `\newenvironment` / `\newtheorem` environments, and file names after `\input`, `\include`, `\includegraphics` and `\bibliography`. Suggestions open by themselves after `\ref{`, `\cite{` and similar.
+
 ## 2.1.0
 
 - TypeTeX is now TypeToTeX. Your settings, recent projects and per-project choices carry over.

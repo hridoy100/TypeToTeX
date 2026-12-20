@@ -76,6 +76,31 @@ export interface ProjectIndex {
   environments: string[];
 }
 
+export interface GitHubLink {
+  owner: string;
+  repo: string;
+  branch: string;
+  commit?: string | null;
+  syncedAt?: number | null;
+}
+export interface GitHubStatus {
+  login: string | null;
+  /** True when this build can sign in through the browser (OAuth device flow). */
+  deviceFlow: boolean;
+  link: GitHubLink | null;
+}
+export interface DeviceCode { deviceCode: string; userCode: string; verificationUri: string; interval: number; expiresIn: number }
+export interface RepoInfo { owner: string; name: string; fullName: string; private: boolean; defaultBranch: string; htmlUrl: string }
+export interface SyncReport {
+  uploaded: string[];
+  downloaded: string[];
+  deletedRemote: string[];
+  deletedLocal: string[];
+  /** Files changed on both sides; GitHub's copy was saved beside yours. */
+  conflicts: string[];
+  commit: string | null;
+}
+
 export const inDesktopApp = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
@@ -103,6 +128,16 @@ export const api = {
   createProject: (parent: string, name: string, template: string) => call<string>("create_project", { parent, name, template }),
   getSettings: () => call<Settings>("get_settings"),
   saveSettings: (settings: Settings) => call<void>("save_settings", { settings }),
+  githubStatus: () => call<GitHubStatus>("github_status"),
+  githubStartLogin: () => call<DeviceCode>("github_start_login"),
+  githubFinishLogin: (c: DeviceCode) => call<string>("github_finish_login", { deviceCode: c.deviceCode, interval: c.interval, expiresIn: c.expiresIn }),
+  githubUseToken: (token: string) => call<string>("github_use_token", { token }),
+  githubSignOut: () => call<void>("github_sign_out"),
+  githubRepos: () => call<RepoInfo[]>("github_repos"),
+  githubCreateRepo: (name: string, isPrivate: boolean) => call<RepoInfo>("github_create_repo", { name, private: isPrivate }),
+  githubLink: (owner: string, repo: string, branch: string) => call<GitHubLink>("github_link", { owner, repo, branch }),
+  githubUnlink: () => call<void>("github_unlink"),
+  githubSync: () => call<SyncReport>("github_sync"),
 };
 
 /** Ask the user for a folder. Returns null if they cancel. */

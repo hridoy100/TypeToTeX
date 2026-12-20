@@ -3,9 +3,11 @@
 mod compile;
 mod diagnostics;
 mod error;
+mod github;
 mod index;
 mod project_config;
 mod settings;
+mod sync;
 mod synctex;
 mod templates;
 mod toolchain;
@@ -25,6 +27,8 @@ struct AppState {
     workspace: Mutex<Option<Workspace>>,
     settings: Mutex<Settings>,
     settings_path: PathBuf,
+    /// Where the GitHub sign-in is kept.
+    account_path: PathBuf,
     build: BuildHandle,
     /// Dropped (and so stopped) when another project opens.
     watcher: Mutex<Option<watcher::ProjectWatcher>>,
@@ -191,6 +195,114 @@ fn save_settings(settings: Settings, state: State<AppState>) -> Result<()> {
     Ok(())
 }
 
+// ---------- GitHub ----------
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct GitHubStatus {
+    /// Signed-in user, if any.
+    login: Option<String>,
+    /// Whether "Sign in with GitHub" (device flow) is available in this build.
+    device_flow: bool,
+    /// The open project's repository link, if it has one.
+    link: Option<sync::Link>,
+}
+
+fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> impl std::future::Future<Output = Result<T>> {
+    async move { tauri::async_runtime::spawn_blocking(f).await.map_err(|e| Error::GitHub(e.to_string()))? }
+}
+
+fn signed_in(state: &AppState) -> Result<github::Account> {
+    github::load_account(&state.account_path).ok_or_else(|| Error::GitHub("Sign in to GitHub first.".into()))
+}
+
+fn current_workspace(state: &AppState) -> Result<Workspace> {
+    state.with_workspace(|ws| Ok(ws.clone()))
+}
+
+#[tauri::command]
+fn github_status(state: State<AppState>) -> GitHubStatus {
+    let link = state.workspace.lock().unwrap().as_ref().and_then(sync::load_link);
+    GitHubStatus {
+        login: github::load_account(&state.account_path).map(|a| a.login),
+        device_flow: github::client_id().is_some(),
+        link,
+    }
+}
+
+#[tauri::command]
+async fn github_start_login() -> Result<github::DeviceCode> {
+    blocking(github::start_device_flow).await
+}
+
+#[tauri::command]
+async fn github_finish_login(device_code: String, interval: u64, expires_in: u64, state: State<'_, AppState>) -> Result<String> {
+    let path = state.account_path.clone();
+    blocking(move || {
+        let token = github::finish_device_flow(&device_code, interval, expires_in)?;
+        let login = github::Api::new(token.clone()).login()?;
+        github::save_account(&path, &github::Account { token, login: login.clone() })?;
+        Ok(login)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn github_use_token(token: String, state: State<'_, AppState>) -> Result<String> {
+    let path = state.account_path.clone();
+    blocking(move || {
+        let token = token.trim().to_string();
+        let login = github::Api::new(token.clone()).login()?;
+        github::save_account(&path, &github::Account { token, login: login.clone() })?;
+        Ok(login)
+    })
+    .await
+}
+
+#[tauri::command]
+fn github_sign_out(state: State<AppState>) -> Result<()> {
+    github::forget_account(&state.account_path)
+}
+
+#[tauri::command]
+async fn github_repos(state: State<'_, AppState>) -> Result<Vec<github::RepoInfo>> {
+    let account = signed_in(&state)?;
+    blocking(move || github::Api::new(account.token).repos()).await
+}
+
+#[tauri::command]
+async fn github_create_repo(name: String, private: bool, state: State<'_, AppState>) -> Result<github::RepoInfo> {
+    let account = signed_in(&state)?;
+    blocking(move || github::Api::new(account.token).create_repo(&name, private)).await
+}
+
+#[tauri::command]
+fn github_link(owner: String, repo: String, branch: String, state: State<AppState>) -> Result<sync::Link> {
+    state.with_workspace(|ws| {
+        let link = sync::Link { owner, repo, branch, ..Default::default() };
+        sync::save_link(ws, &link)?;
+        Ok(link)
+    })
+}
+
+#[tauri::command]
+fn github_unlink(state: State<AppState>) -> Result<()> {
+    state.with_workspace(sync::remove_link)
+}
+
+#[tauri::command]
+async fn github_sync(state: State<'_, AppState>) -> Result<sync::SyncReport> {
+    let account = signed_in(&state)?;
+    let ws = current_workspace(&state)?;
+    blocking(move || {
+        let mut link = sync::load_link(&ws).ok_or_else(|| Error::GitHub("Link this project to a GitHub repository first.".into()))?;
+        let api = github::Api::new(account.token);
+        let remote = api.branch(&link.owner, &link.repo, &link.branch);
+        sync::run(&ws, &mut link, &remote)
+    })
+    .await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -204,6 +316,7 @@ pub fn run() {
                 workspace: Mutex::new(None),
                 settings: Mutex::new(settings),
                 settings_path,
+                account_path: github::account_file(&config_dir),
                 build: BuildHandle::default(),
                 watcher: Mutex::new(None),
             });
@@ -230,6 +343,16 @@ pub fn run() {
             create_project,
             get_settings,
             save_settings,
+            github_status,
+            github_start_login,
+            github_finish_login,
+            github_use_token,
+            github_sign_out,
+            github_repos,
+            github_create_repo,
+            github_link,
+            github_unlink,
+            github_sync,
         ])
         .run(tauri::generate_context!())
         .expect("TypeToTeX failed to start");
