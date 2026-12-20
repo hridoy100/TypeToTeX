@@ -1,0 +1,60 @@
+// In-app updates from GitHub Releases, through Tauri's updater plugin.
+import { inDesktopApp } from "./api";
+import type { Update } from "@tauri-apps/plugin-updater";
+
+type Phase = "idle" | "checking" | "available" | "downloading" | "ready" | "current" | "error";
+
+class Updater {
+  phase = $state<Phase>("idle");
+  version = $state<string | null>(null);
+  notes = $state<string | null>(null);
+  progress = $state(0); // 0..1 while downloading
+  error = $state<string | null>(null);
+  dismissed = $state(false);
+  private update: Update | null = null;
+
+  /** Look for a newer release. `quiet` hides "up to date" and errors (the startup check). */
+  async check(quiet = false) {
+    if (!inDesktopApp || this.phase === "checking" || this.phase === "downloading") return;
+    this.phase = "checking";
+    this.error = null;
+    try {
+      const { check } = await import("@tauri-apps/plugin-updater");
+      const found = await check();
+      if (found) {
+        this.update = found;
+        this.version = found.version;
+        this.notes = found.body ?? null;
+        this.dismissed = false;
+        this.phase = "available";
+      } else {
+        this.phase = quiet ? "idle" : "current";
+      }
+    } catch (e) {
+      this.error = String(e);
+      this.phase = quiet ? "idle" : "error";
+    }
+  }
+
+  /** Download and install the update, then restart into it. */
+  async install() {
+    if (!this.update) return;
+    this.phase = "downloading";
+    this.progress = 0;
+    let total = 0, got = 0;
+    try {
+      await this.update.downloadAndInstall((ev) => {
+        if (ev.event === "Started") total = ev.data.contentLength ?? 0;
+        else if (ev.event === "Progress") { got += ev.data.chunkLength; this.progress = total ? got / total : 0; }
+      });
+      this.phase = "ready";
+      const { relaunch } = await import("@tauri-apps/plugin-process");
+      await relaunch();
+    } catch (e) {
+      this.error = String(e);
+      this.phase = "error";
+    }
+  }
+}
+
+export const updater = new Updater();

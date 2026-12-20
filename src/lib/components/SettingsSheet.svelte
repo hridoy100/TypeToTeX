@@ -5,6 +5,17 @@
   import { editorThemes, TYPETOTEX_THEME } from "../editor/themes";
   import ThemeSwatch from "./ThemeSwatch.svelte";
   import { COMPILE_MODES, type CompileMode } from "../compileModes";
+  import { updater } from "../updater.svelte";
+  import { inDesktopApp } from "../api";
+
+  const updateStatus = $derived(
+    updater.phase === "checking" ? "Checking…"
+    : updater.phase === "current" ? "You have the latest version."
+    : updater.phase === "available" ? `Version ${updater.version} is available.`
+    : updater.phase === "downloading" ? `Downloading ${updater.version}…`
+    : updater.phase === "error" ? "Couldn't check for updates. Try again later."
+    : "",
+  );
 
   let { open = $bindable(false), onTexSetup }: { open?: boolean; onTexSetup: () => void } = $props();
 
@@ -85,6 +96,16 @@
   <div class="row">
     <span>TeX distribution</span>
     <button class="btn" onclick={() => { open = false; onTexSetup(); }}>Check TeX setup…</button>
+  </div>
+
+  <h3>Updates</h3>
+  <div class="row">
+    <span>TypeToTeX {__APP_VERSION__}<small>{inDesktopApp ? updateStatus || "Checks for new versions automatically." : "Updates work in the desktop app."}</small></span>
+    {#if updater.phase === "available"}
+      <button class="btn primary" onclick={() => updater.install()}>Update now</button>
+    {:else}
+      <button class="btn" disabled={!inDesktopApp || updater.phase === "checking" || updater.phase === "downloading"} onclick={() => updater.check()}>Check for updates</button>
+    {/if}
   </div>
 </Sheet>
 

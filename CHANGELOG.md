@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- In-app updates: TypeToTeX checks GitHub Releases at launch and every few hours, and offers Update now, which downloads the new version, installs it in place and restarts. No admin rights needed when the app lives in your user folder. Settings shows the version and has Check for updates. Works for the Windows installer, the Mac app and the AppImage (not the .deb). This version has to be installed by hand once; later ones arrive in the app.
 - Compile modes, in a menu beside the Compile button: Full, Fast (one pass with images), Draft (images as boxes) and Current file only (just the chapter you're editing, into its own PDF, with references from the last full build). The menu also has Compile when saving and Recompile from scratch. This replaces the Quick button; a saved Quick setting becomes Draft.
 - Ctrl+S and Ctrl+Enter in the editor no longer compile twice.
 

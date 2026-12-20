@@ -3,6 +3,8 @@
   import CommandBar from "./lib/components/CommandBar.svelte";
   import Rail from "./lib/components/Rail.svelte";
   import Icon from "./lib/components/Icon.svelte";
+  import UpdateBanner from "./lib/components/UpdateBanner.svelte";
+  import { updater } from "./lib/updater.svelte";
   import CommandPalette, { type Action } from "./lib/components/CommandPalette.svelte";
   import Tabs from "./lib/components/Tabs.svelte";
   import Welcome from "./lib/components/Welcome.svelte";
@@ -89,6 +91,7 @@
           run: () => setLayout(l.id),
         })),
         { id: "rail", title: railOpen ? "Hide side panel" : "Show side panel", hint: "Ctrl \\", run: () => (railOpen = !railOpen) },
+        { id: "update", title: "Check for updates", run: () => updater.check() },
         {
           id: "auto",
           title: app.settings.compileOnSave ? "Stop compiling on save" : "Compile on save",
@@ -298,6 +301,7 @@
 </div>
 
 <Notices />
+<UpdateBanner />
 <CommandPalette bind:open={paletteOpen} {actions} />
 <TexSetup bind:open={texSetupOpen} />
 <NewProject bind:open={newProjectOpen} />

@@ -128,6 +128,10 @@ Yes, for non-commercial use: personal projects, study, research, teaching, and w
 ### Do I need to install TeX Live or MiKTeX?
 Yes. TypeToTeX uses the TeX distribution on your computer to make the PDF. If it can't find one, the TeX setup screen shows exactly what to install for your system.
 
+### How do I update?
+
+TypeToTeX checks for new versions by itself and shows **Update now** when one is out. It installs in place and restarts, with no admin password needed. You can also use Settings › Check for updates. The .deb package updates through your package manager instead.
+
 ### Does it work offline?
 Yes. Writing and compiling never need internet. Your projects are ordinary folders on your own disk, and nothing is uploaded unless you turn on GitHub sync for a project.
 
