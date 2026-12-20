@@ -13,7 +13,7 @@
   <a href="#chrome-extension"><img src="docs/download/chrome.svg" alt="Get TypeToTeX for Chrome (extension)" width="420"></a>
 </p>
 
-<p align="center"><sub>Free for non-commercial use · No account · Works offline · <a href="#download">All downloads</a> · <a href="https://github.com/hridoy100/TypeToTeX/releases/latest">Release notes</a> · <a href="#frequently-asked-questions">FAQ</a></sub></p>
+<p align="center"><sub>Free for non-commercial use · No account · Works offline · <a href="#download">All downloads</a> · <a href="https://github.com/hridoy100/TypeToTeX/releases/latest">Release notes</a></sub></p>
 
 <p align="center">
   <a href="https://github.com/hridoy100/TypeToTeX/releases/latest"><img src="https://img.shields.io/github/v/release/hridoy100/TypeToTeX?style=for-the-badge&color=6D28D9&label=Release" alt="Latest release"></a>
@@ -136,38 +136,6 @@ If the tab says TypeToTeX isn't connected, open the app once more (for example a
 | Ctrl/⌘ , | Settings |
 | Ctrl/⌘ \\ | Show or hide the side panel |
 
-## Frequently asked questions
-
-### Is TypeToTeX free?
-Yes, for non-commercial use: personal projects, study, research, teaching, and work at charities, schools and public bodies. There's no account, no trial and no paid tier. Commercial use needs a separate licence (see [License](#license)).
-
-### Do I need to install TeX Live or MiKTeX?
-Yes. TypeToTeX uses the TeX distribution on your computer to make the PDF. If it can't find one, the TeX setup screen shows exactly what to install for your system.
-
-### How do I update?
-
-TypeToTeX checks for new versions by itself and shows **Update now** when one is out. It installs in place and restarts, with no admin password needed. You can also use Settings › Check for updates. The .deb package updates through your package manager instead.
-
-### Does it work offline?
-Yes. Writing and compiling never need internet. Your projects are ordinary folders on your own disk, and nothing is uploaded unless you turn on GitHub sync for a project.
-
-### How does GitHub sync work?
-Click GitHub in the top bar, sign in, and pick a repository (or create a private one). After that the button says Sync: it uploads what you changed, downloads what changed on GitHub, and makes one commit. Build output and LaTeX auxiliary files stay local. If the same file changed in both places, your version is uploaded and GitHub's is saved beside it as `name (GitHub).tex`. GitHub is optional: everything else works without an account.
-
-### Is there a compile time limit?
-No. Compiles run on your own computer for as long as they need. For big documents, the Fast, Draft and Current file only compile modes bring previews back in a fraction of the time.
-
-### Can I compile just one page?
-Not a single page: where a page starts depends on everything before it, so LaTeX has to typeset from the beginning. The closest thing is **Current file only**, which typesets just the chapter you're editing with your document's preamble. References to other chapters still resolve from your last full compile.
-
-### Can I open a project I wrote somewhere else?
-Yes. Any folder with .tex files is a project: open it with Ctrl+O. Projects downloaded from online editors as a .zip work once unzipped.
-
-### Which engines are supported?
-pdfLaTeX, XeLaTeX and LuaLaTeX through latexmk, with BibTeX or biber. Pick one per project, or put `% !TeX program = xelatex` at the top of the main file.
-
-### Does it work on Windows, Mac and Linux?
-Yes: Windows 10 and 11, macOS 11 or later on Apple Silicon and Intel, and Linux (AppImage or .deb).
 
 ## Build from source
 
