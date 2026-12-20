@@ -4,6 +4,7 @@
   import type { Engine, Entry } from "../api";
   import { editorThemes, TYPETOTEX_THEME } from "../editor/themes";
   import ThemeSwatch from "./ThemeSwatch.svelte";
+  import { COMPILE_MODES, type CompileMode } from "../compileModes";
 
   let { open = $bindable(false), onTexSetup }: { open?: boolean; onTexSetup: () => void } = $props();
 
@@ -59,8 +60,10 @@
   </label>
 
   <label class="row">
-    <span>Quick compile <small>One pass with images as placeholders. Faster; run a full compile for final output.</small></span>
-    <input type="checkbox" checked={app.settings.quickCompile} onchange={(e) => app.updateSettings({ quickCompile: e.currentTarget.checked })} />
+    <span>Compile mode <small>{COMPILE_MODES.find((m) => m.id === app.settings.compileMode)?.detail}</small></span>
+    <select value={app.settings.compileMode} onchange={(e) => app.updateSettings({ compileMode: e.currentTarget.value as CompileMode })}>
+      {#each COMPILE_MODES as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
+    </select>
   </label>
 
   {#if app.project}

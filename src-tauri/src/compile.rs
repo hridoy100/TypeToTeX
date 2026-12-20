@@ -66,13 +66,66 @@ impl Engine {
 }
 
 /// How thoroughly to build.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Mode {
     /// latexmk: as many passes as needed, bibliography included.
     Full,
-    /// One engine pass, images drawn as placeholder boxes. Much faster on big
-    /// documents; references come from the previous full build's .aux file.
-    Quick,
+    /// One engine pass with images. References and citations come from the
+    /// previous build's .aux file, so they lag one compile behind.
+    Fast,
+    /// One engine pass, images drawn as placeholder boxes. The fastest preview
+    /// of a big, figure-heavy document.
+    Draft,
+    /// Only one file of the project (a chapter or section brought in with
+    /// \input or \include), typeset with the main document's preamble into its
+    /// own PDF. References to the rest come from the last full build.
+    Part(String),
+}
+
+impl Mode {
+    /// Parse the frontend's mode name; `file` is the open file for "part".
+    pub fn parse(name: Option<&str>, file: Option<String>) -> Mode {
+        match name.unwrap_or("full") {
+            "fast" => Mode::Fast,
+            "draft" | "quick" => Mode::Draft,
+            "part" => file.map(Mode::Part).unwrap_or(Mode::Fast),
+            _ => Mode::Full,
+        }
+    }
+
+    fn name(&self) -> &'static str {
+        match self {
+            Mode::Full => "full",
+            Mode::Fast => "fast",
+            Mode::Draft => "draft",
+            Mode::Part(_) => "part",
+        }
+    }
+}
+
+/// Folder for the generated wrapper document of a part build.
+const PART_DIR: &str = ".typetotex/part";
+
+/// A document that typesets `part` alone with the preamble of `main_source`.
+/// None if the main file has no \begin{document} to split at.
+pub fn part_document(main_source: &str, part: &str) -> Option<String> {
+    let at = main_source.find("\\begin{document}")?;
+    let preamble = &main_source[..at];
+    let input = part.strip_suffix(".tex").unwrap_or(part);
+    Some(format!("{preamble}\\begin{{document}}\n\\input{{{input}}}\n\\end{{document}}\n"))
+}
+
+/// Remove all build output, for when LaTeX is stuck on an old .aux file.
+pub fn clean(root: &Path) -> Result<()> {
+    let out = root.join(OUT_DIR);
+    if out.exists() {
+        std::fs::remove_dir_all(&out)?;
+    }
+    let part = root.join(PART_DIR);
+    if part.exists() {
+        std::fs::remove_dir_all(&part)?;
+    }
+    Ok(())
 }
 
 #[derive(Debug, Serialize)]
@@ -86,7 +139,10 @@ pub struct BuildOutcome {
     pub log: String,
     pub duration_ms: u64,
     pub cancelled: bool,
-    pub quick: bool,
+    /// "full", "fast", "draft" or "part".
+    pub mode: &'static str,
+    /// For a part build, the file that was typeset.
+    pub part: Option<String>,
 }
 
 /// Lets the frontend stop a running build.
@@ -124,7 +180,26 @@ pub fn build(root: &Path, main_file: &str, engine: Option<Engine>, mode: Mode, h
     let out_dir = root.join(OUT_DIR);
     std::fs::create_dir_all(&out_dir)?;
     mirror_folders(root, &out_dir)?;
-    let stem = Path::new(main_file).file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let main_stem = Path::new(main_file).file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    // A part build writes <main>-part.pdf so the full PDF is never replaced by a preview.
+    let mut mode = mode;
+    let mut entry = main_file.to_string();
+    if let Mode::Part(part) = &mode {
+        match (part != main_file).then(|| part_document(&source, part)).flatten() {
+            Some(doc) => {
+                std::fs::create_dir_all(root.join(PART_DIR))?;
+                entry = format!("{PART_DIR}/{main_stem}-part.tex");
+                std::fs::write(root.join(&entry), doc)?;
+                // Start from the full build's references, citations and page numbers.
+                let aux = out_dir.join(format!("{main_stem}.aux"));
+                if aux.exists() {
+                    std::fs::copy(&aux, out_dir.join(format!("{main_stem}-part.aux")))?;
+                }
+            }
+            None => mode = Mode::Fast,
+        }
+    }
+    let stem = if matches!(mode, Mode::Part(_)) { format!("{main_stem}-part") } else { main_stem.clone() };
     let out_arg = format!("-outdir={}", out_dir.display());
 
     let mut console = String::new();
@@ -151,14 +226,22 @@ pub fn build(root: &Path, main_file: &str, engine: Option<Engine>, mode: Mode, h
             "-synctex=1".into(),
             format!("-output-directory={}", out_dir.display()),
         ];
-        if mode == Mode::Quick {
-            // Same job name keeps the PDF, .aux and SyncTeX files where a full build puts them.
-            args.push(format!("-jobname={stem}"));
-            args.push(format!("\\PassOptionsToPackage{{draft}}{{graphicx}}\\input{{{main_file}}}"));
-            vec![(tex, args)]
-        } else {
-            args.push(main_file.into());
-            vec![(tex.clone(), args.clone()), (tex, args)]
+        match &mode {
+            Mode::Draft => {
+                // Same job name keeps the PDF, .aux and SyncTeX files where a full build puts them.
+                args.push(format!("-jobname={stem}"));
+                args.push(format!("\\PassOptionsToPackage{{draft}}{{graphicx}}\\input{{{main_file}}}"));
+                vec![(tex, args)]
+            }
+            Mode::Fast | Mode::Part(_) => {
+                args.push(format!("-jobname={stem}"));
+                args.push(entry.clone());
+                vec![(tex, args)]
+            }
+            Mode::Full => {
+                args.push(main_file.into());
+                vec![(tex.clone(), args.clone()), (tex, args)]
+            }
         }
     };
 
@@ -209,7 +292,8 @@ pub fn build(root: &Path, main_file: &str, engine: Option<Engine>, mode: Mode, h
         log,
         duration_ms: started.elapsed().as_millis() as u64,
         cancelled,
-        quick: mode == Mode::Quick,
+        mode: mode.name(),
+        part: if let Mode::Part(p) = &mode { Some(p.clone()) } else { None },
     })
 }
 
@@ -267,6 +351,23 @@ mod tests {
     }
 
     #[test]
+    fn parses_modes() {
+        assert_eq!(Mode::parse(None, None), Mode::Full);
+        assert_eq!(Mode::parse(Some("fast"), None), Mode::Fast);
+        assert_eq!(Mode::parse(Some("quick"), None), Mode::Draft);
+        assert_eq!(Mode::parse(Some("part"), Some("ch/a.tex".into())), Mode::Part("ch/a.tex".into()));
+        assert_eq!(Mode::parse(Some("part"), None), Mode::Fast);
+    }
+
+    #[test]
+    fn builds_a_part_document_from_the_preamble() {
+        let main = "\\documentclass{book}\n\\usepackage{amsmath}\n\\begin{document}\n\\include{ch/one}\n\\end{document}\n";
+        let doc = part_document(main, "ch/two.tex").unwrap();
+        assert_eq!(doc, "\\documentclass{book}\n\\usepackage{amsmath}\n\\begin{document}\n\\input{ch/two}\n\\end{document}\n");
+        assert!(part_document("no document here", "a.tex").is_none());
+    }
+
+    #[test]
     fn localizes_paths() {
         let d = |file: &str| Diagnostic { severity: Severity::Error, file: Some(file.into()), line: Some(3), message: "Oops".into() };
         let out = localize(vec![d("/proj/ch/a.tex"), d("/usr/share/tex/hyperref.sty"), d("main.tex")], Path::new("/proj"));
@@ -294,9 +395,9 @@ mod tests {
         let again = build(dir.path(), "main.tex", None, Mode::Full, &handle).unwrap();
         assert!(again.ok, "unchanged rebuild should succeed");
 
-        // Quick mode: one pass, same output files, still finds errors with lines.
-        let quick = build(dir.path(), "main.tex", None, Mode::Quick, &handle).unwrap();
-        assert!(quick.ok && quick.quick, "{}", quick.log);
+        // Draft mode: one pass, same output files, still finds errors with lines.
+        let quick = build(dir.path(), "main.tex", None, Mode::Draft, &handle).unwrap();
+        assert!(quick.ok && quick.mode == "draft", "{}", quick.log);
         assert!(dir.path().join(".typetotex/build/main.synctex.gz").exists());
 
         std::fs::write(dir.path().join("main.tex"), "\\documentclass{article}\\begin{document}\n\\nosuchmacro\n\\end{document}\n").unwrap();
@@ -305,8 +406,33 @@ mod tests {
         let err = bad.diagnostics.iter().find(|d| d.severity == Severity::Error).unwrap();
         assert_eq!(err.file.as_deref(), Some("main.tex"));
         assert_eq!(err.line, Some(2));
-        let quick_bad = build(dir.path(), "main.tex", None, Mode::Quick, &handle).unwrap();
+        let quick_bad = build(dir.path(), "main.tex", None, Mode::Draft, &handle).unwrap();
         let err = quick_bad.diagnostics.iter().find(|d| d.severity == Severity::Error).unwrap();
         assert_eq!((err.file.as_deref(), err.line), (Some("main.tex"), Some(2)));
+
+        // Fast and part builds: one chapter alone, into its own PDF, with references from the full build.
+        std::fs::create_dir_all(dir.path().join("ch")).unwrap();
+        std::fs::write(dir.path().join("ch/one.tex"), "\\section{One}\\label{one}See \\ref{two}.\n").unwrap();
+        std::fs::write(dir.path().join("ch/two.tex"), "\\section{Two}\\label{two}Back to \\ref{one}.\n").unwrap();
+        std::fs::write(
+            dir.path().join("main.tex"),
+            "\\documentclass{article}\n\\begin{document}\n\\include{ch/one}\n\\include{ch/two}\n\\end{document}\n",
+        )
+        .unwrap();
+        assert!(build(dir.path(), "main.tex", None, Mode::Full, &handle).unwrap().ok);
+        let fast = build(dir.path(), "main.tex", None, Mode::Fast, &handle).unwrap();
+        assert!(fast.ok && fast.mode == "fast", "{}", fast.log);
+        let full_pdf = std::fs::read(dir.path().join(".typetotex/build/main.pdf")).unwrap();
+        let part = build(dir.path(), "main.tex", None, Mode::Part("ch/two.tex".into()), &handle).unwrap();
+        assert!(part.ok && part.mode == "part", "{}", part.log);
+        assert_eq!(part.pdf.as_deref(), Some(".typetotex/build/main-part.pdf"));
+        assert_eq!(part.part.as_deref(), Some("ch/two.tex"));
+        assert!(!part.log.contains("undefined references"), "references should come from the full build");
+        assert_eq!(std::fs::read(dir.path().join(".typetotex/build/main.pdf")).unwrap(), full_pdf, "the full PDF is kept");
+        // The main file itself as the "part" falls back to a fast build.
+        assert_eq!(build(dir.path(), "main.tex", None, Mode::Part("main.tex".into()), &handle).unwrap().mode, "fast");
+
+        clean(dir.path()).unwrap();
+        assert!(!dir.path().join(".typetotex/build").exists());
     }
 }

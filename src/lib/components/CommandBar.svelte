@@ -4,6 +4,7 @@
   import { pickFolder } from "../api";
   import type { Layout } from "../layout";
   import LayoutMenu from "./LayoutMenu.svelte";
+  import CompileButton from "./CompileButton.svelte";
 
   let { dark, onToggleTheme, onToggleRail, onPalette, onSettings, onGitHub, layout, onLayout }: { layout: Layout; onLayout: (l: Layout) => void; dark: boolean; onToggleTheme: () => void; onToggleRail: () => void; onPalette: () => void; onSettings: () => void; onGitHub: () => void } = $props();
 
@@ -45,22 +46,7 @@
       {:else}
         <button class="btn" title="Connect this project to GitHub" onclick={onGitHub}><Icon name="sync" /> GitHub</button>
       {/if}
-      <button
-        class="btn quick"
-        class:on={app.settings.quickCompile}
-        title={app.settings.quickCompile
-          ? "Quick compile is on: one pass, images as placeholders. Click for full compiles."
-          : "Quick compile: one pass, images as placeholders. Faster on big documents. (Ctrl+Shift+Enter runs it once)"}
-        aria-pressed={app.settings.quickCompile}
-        onclick={() => app.updateSettings({ quickCompile: !app.settings.quickCompile })}
-      ><Icon name="bolt" /> Quick</button>
-      {#if app.building}
-        <button class="btn stop" onclick={() => app.cancelCompile()}><span class="spin"></span> Stop</button>
-      {:else}
-        <button class="btn primary" title={app.mainFile ? `Compile ${app.mainFile}` : "Compile"} onclick={() => app.compile()}>
-          <Icon name="play" /> Compile <kbd>Ctrl ↵</kbd>
-        </button>
-      {/if}
+      <CompileButton />
     {/if}
     <button class="btn" title="Switch theme" onclick={onToggleTheme}><Icon name={dark ? "sun" : "moon"} /></button>
     <button class="btn" title="Settings (Ctrl+,)" onclick={onSettings}><Icon name="gear" /></button>
@@ -103,9 +89,6 @@
   .sep { color: var(--ink-faint); }
   .file { color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .unsaved { font-size: 11px; color: var(--accent); }
-  .btn.primary kbd { color: rgb(255 255 255 / 0.75); border-color: rgb(255 255 255 / 0.3); }
-  .btn.quick.on { color: var(--accent); background: var(--accent-soft); }
-  .btn.stop { border: 1px solid var(--rule); color: var(--ink); }
   .spin { width: 12px; height: 12px; border: 2px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 </style>

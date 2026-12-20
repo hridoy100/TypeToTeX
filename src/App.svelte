@@ -17,6 +17,7 @@
   import { inDesktopApp, pickFolder } from "./lib/api";
   import { editorThemes, TYPETOTEX_THEME } from "./lib/editor/themes";
   import { LAYOUTS, nudge, splitAt, type Layout } from "./lib/layout";
+  import { COMPILE_MODES } from "./lib/compileModes";
 
   let railOpen = $state(true);
   let railTab = $state<"files" | "outline">("files");
@@ -54,13 +55,17 @@
     if (app.project) {
       list.unshift(
         { id: "compile", title: "Compile", hint: "Ctrl ↵", run: () => app.compile() },
-        { id: "quick-once", title: "Quick compile once (one pass, image placeholders)", hint: "Ctrl ⇧ ↵", run: () => app.compile(true) },
-        { id: "full-once", title: "Full compile once (all passes and bibliography)", run: () => app.compile(false) },
-        {
-          id: "quick-mode",
-          title: app.settings.quickCompile ? "Turn off quick compile mode" : "Turn on quick compile mode",
-          run: () => app.updateSettings({ quickCompile: !app.settings.quickCompile }),
-        },
+        { id: "draft-once", title: "Draft compile once (one pass, images as boxes)", hint: "Ctrl ⇧ ↵", run: () => app.compile("draft") },
+        { id: "fast-once", title: "Fast compile once (one pass, with images)", run: () => app.compile("fast") },
+        { id: "part-once", title: "Compile the current file only", run: () => app.compile("part") },
+        { id: "scratch", title: "Recompile from scratch (clear build files)", run: () => app.recompileFromScratch() },
+        { id: "full-once", title: "Full compile once (all passes and bibliography)", run: () => app.compile("full") },
+        ...COMPILE_MODES.map((m) => ({
+          id: "mode:" + m.id,
+          title: `Compile mode: ${m.name}`,
+          hint: app.settings.compileMode === m.id ? "current" : undefined,
+          run: () => app.updateSettings({ compileMode: m.id }),
+        })),
         { id: "refresh", title: "Refresh files", run: () => app.refreshTree() },
         app.github.link && app.github.login
           ? { id: "gh-sync", title: `Sync with GitHub (${app.github.link.owner}/${app.github.link.repo})`, run: () => app.syncGitHub() }
@@ -190,6 +195,7 @@
   }
 
   async function onKey(e: KeyboardEvent) {
+    if (e.defaultPrevented) return; // the editor already handled it (Ctrl+S, Ctrl+Enter)
     const mod = e.ctrlKey || e.metaKey;
     if (!mod) return;
     // Ctrl+Alt+1..4 (Cmd+Option on a Mac) switch layouts. e.code, since Option changes e.key.
@@ -216,7 +222,7 @@
       e.shiftKey ? app.saveAll() : app.saveAndMaybeCompile();
     } else if (e.key === "Enter") {
       e.preventDefault();
-      app.compile(e.shiftKey ? true : undefined);
+      app.compile(e.shiftKey ? "draft" : undefined);
     }
   }
 

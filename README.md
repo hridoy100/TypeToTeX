@@ -43,7 +43,7 @@
 - **Your folders, your files.** Open any folder as a project. Nothing is copied or uploaded unless you link it to GitHub. Build output goes in a hidden `.typetotex` folder.
 - **Sync with GitHub.** Connect your GitHub account, link a project to a new or existing repository, and press Sync to send your changes and bring back your co-authors'. No git install needed. If a file changed on both sides, both versions are kept.
 - **Drag and drop.** Drop files or folders from Finder or Explorer onto the file tree to add them, and drag inside the tree to move things. Changes made outside TypeToTeX (another editor, git) show up by themselves.
-- **Quick compile.** One pass with images as placeholders for fast previews of big documents. Turn it on with the Quick button, or press Ctrl+Shift+Enter for a single quick run.
+- **Compile modes.** The arrow beside Compile picks what it runs: **Full** (every pass and the bibliography), **Fast** (one pass with images), **Draft** (one pass with images as boxes, the fastest for big documents) or **Current file only** (just the chapter you're editing, into its own PDF so the full one stays). The same menu has Compile when saving and Recompile from scratch.
 - **Starts you off.** New projects from Blank, Article, Thesis or Slides templates.
 - **Checks your TeX setup** and tells you exactly what to install if something is missing.
 - **pdfLaTeX, XeLaTeX or LuaLaTeX**, chosen per project or with a `% !TeX program = xelatex` line.
@@ -103,7 +103,7 @@ sudo apt install texlive-latex-extra texlive-fonts-recommended latexmk
 | Keys | Action |
 |---|---|
 | Ctrl/⌘ Enter | Compile |
-| Ctrl/⌘ Shift Enter | Quick compile once |
+| Ctrl/⌘ Shift Enter | Draft compile once (images as boxes) |
 | Ctrl/⌘ S | Save, and compile if that's on (Shift saves all) |
 | Ctrl/⌘ K | Command palette |
 | Ctrl/⌘ B / I / M | Bold, italic, inline math (press again to undo) |
@@ -134,7 +134,10 @@ Yes. Writing and compiling never need internet. Your projects are ordinary folde
 Click GitHub in the top bar, sign in, and pick a repository (or create a private one). After that the button says Sync: it uploads what you changed, downloads what changed on GitHub, and makes one commit. Build output and LaTeX auxiliary files stay local. If the same file changed in both places, your version is uploaded and GitHub's is saved beside it as `name (GitHub).tex`. GitHub is optional: everything else works without an account.
 
 ### Is there a compile time limit?
-No. Compiles run on your own computer for as long as they need. For big documents, Quick compile does one pass with image placeholders so previews come back fast.
+No. Compiles run on your own computer for as long as they need. For big documents, the Fast, Draft and Current file only compile modes bring previews back in a fraction of the time.
+
+### Can I compile just one page?
+Not a single page: where a page starts depends on everything before it, so LaTeX has to typeset from the beginning. The closest thing is **Current file only**, which typesets just the chapter you're editing with your document's preamble. References to other chapters still resolve from your last full compile.
 
 ### Can I open a project I wrote somewhere else?
 Yes. Any folder with .tex files is a project: open it with Ctrl+O. Projects downloaded from online editors as a .zip work once unzipped.

@@ -74,7 +74,7 @@
       keymap.of([
         { key: "Mod-s", run: () => (app.saveAndMaybeCompile(path), true), preventDefault: true },
         { key: "Mod-Enter", run: () => (app.compile(), true), preventDefault: true },
-        { key: "Mod-Shift-Enter", run: () => (app.compile(true), true), preventDefault: true },
+        { key: "Mod-Shift-Enter", run: () => (app.compile("draft"), true), preventDefault: true },
         { key: "Mod-Alt-j", run: () => (app.syncToPdf(path), true), preventDefault: true },
         ...completionKeymap,
         { key: "Mod-b", run: wrapSelection("\\textbf{", "}") },

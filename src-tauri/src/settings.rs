@@ -16,7 +16,10 @@ pub struct Settings {
     pub editor_font_size: u32,
     pub word_wrap: bool,
     pub compile_on_save: bool,
+    /// Kept only to carry the old quick-compile switch over to `compile_mode`.
     pub quick_compile: bool,
+    /// "full", "fast", "draft" or "part": what the Compile button runs.
+    pub compile_mode: String,
     pub editor_theme: String,
     /// "side", "stacked", "editor" or "pdf".
     pub layout: String,
@@ -33,6 +36,7 @@ impl Default for Settings {
             word_wrap: true,
             compile_on_save: true,
             quick_compile: false,
+            compile_mode: "full".into(),
             editor_theme: "typetotex".into(),
             layout: "side".into(),
             split: 0.5,
@@ -44,8 +48,11 @@ impl Settings {
     pub fn load(file: &Path) -> Self {
         fs::read_to_string(file)
             .ok()
-            .and_then(|s| serde_json::from_str::<Settings>(&s).ok())
-            .map(|mut s| {
+            .and_then(|text| Some((serde_json::from_str::<Settings>(&text).ok()?, !text.contains("\"compileMode\""))))
+            .map(|(mut s, no_mode)| {
+                if no_mode && s.quick_compile {
+                    s.compile_mode = "draft".into(); // the old Quick button
+                }
                 if s.editor_theme == "typetex" {
                     s.editor_theme = "typetotex".into(); // id from before the rename
                 }

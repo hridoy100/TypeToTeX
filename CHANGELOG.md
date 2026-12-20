@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Compile modes, in a menu beside the Compile button: Full, Fast (one pass with images), Draft (images as boxes) and Current file only (just the chapter you're editing, into its own PDF, with references from the last full build). The menu also has Compile when saving and Recompile from scratch. This replaces the Quick button; a saved Quick setting becomes Draft.
+- Ctrl+S and Ctrl+Enter in the editor no longer compile twice.
+
 - Layouts: editor and PDF side by side, stacked (editor above PDF), editor only or PDF only. Pick one from the Layout menu in the top bar, the command palette, or Ctrl/⌘+Alt+1 to 4. The divider drags in both directions, double-clicks back to an even split, works with the arrow keys, and remembers its position.
 
 ## 2.2.0

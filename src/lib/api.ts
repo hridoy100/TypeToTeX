@@ -42,7 +42,8 @@ export interface Settings {
   editorFontSize: number;
   wordWrap: boolean;
   compileOnSave: boolean;
-  quickCompile: boolean;
+  /** What the Compile button runs: full, fast, draft or part (current file only). */
+  compileMode: "full" | "fast" | "draft" | "part";
   /** Editor colour theme id; "typetotex" follows the app's light or dark look. */
   editorTheme: string;
   /** How the editor and PDF are arranged. */
@@ -68,7 +69,9 @@ export interface BuildOutcome {
   log: string;
   durationMs: number;
   cancelled: boolean;
-  quick: boolean;
+  mode: "full" | "fast" | "draft" | "part";
+  /** For a "part" build, the file that was typeset. */
+  part?: string | null;
 }
 
 export interface PdfSpot { page: number; x: number; y: number; width: number; height: number }
@@ -120,11 +123,12 @@ export const api = {
   renameEntry: (from: string, to: string) => call<void>("rename_entry", { from, to }),
   deleteEntry: (path: string) => call<void>("delete_entry", { path }),
   readBinary: async (path: string) => new Uint8Array(await call<ArrayBuffer>("read_binary", { path })),
-  compile: (mainFile: string, engine: Engine | null = null, quick = false) => call<BuildOutcome>("compile", { mainFile, engine, quick }),
+  compile: (mainFile: string, engine: Engine | null = null, mode = "full", file: string | null = null) => call<BuildOutcome>("compile", { mainFile, engine, mode, file }),
+  cleanBuild: () => call<void>("clean_build"),
   importFiles: (sources: string[], destDir: string) => call<string[]>("import_files", { sources, destDir }),
   cancelCompile: () => call<void>("cancel_compile"),
-  syncToPdf: (mainFile: string, file: string, line: number) => call<PdfSpot | null>("sync_to_pdf", { mainFile, file, line }),
-  syncToSource: (mainFile: string, page: number, x: number, y: number) => call<SourceSpot | null>("sync_to_source", { mainFile, page, x, y }),
+  syncToPdf: (mainFile: string, file: string, line: number, pdf: string | null = null) => call<PdfSpot | null>("sync_to_pdf", { mainFile, file, line, pdf }),
+  syncToSource: (mainFile: string, page: number, x: number, y: number, pdf: string | null = null) => call<SourceSpot | null>("sync_to_source", { mainFile, page, x, y, pdf }),
   projectIndex: () => call<ProjectIndex>("project_index"),
   saveProjectConfig: (config: ProjectConfig) => call<void>("save_project_config", { config }),
   toolchainStatus: () => call<ToolchainStatus>("toolchain_status"),

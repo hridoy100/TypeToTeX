@@ -49,7 +49,7 @@ function buildTree(prefix = ""): Entry[] {
   return out.sort((a, b) => Number(b.isDir) - Number(a.isDir) || a.name.localeCompare(b.name));
 }
 
-let settings = { recentProjects: ["/demo/thesis", "/demo/paper-draft"], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, quickCompile: false, editorTheme: "typetotex", layout: "side", split: 0.5 };
+let settings = { recentProjects: ["/demo/thesis", "/demo/paper-draft"], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, compileMode: "full", editorTheme: "typetotex", layout: "side", split: 0.5 };
 
 type Hook = (cmd: string, args: Record<string, any>, files: Map<string, string>) => Promise<unknown>;
 
@@ -120,9 +120,10 @@ export async function demoBackend<T>(cmd: string, a: Record<string, any>): Promi
         ok: !broken,
         engine: "pdflatex",
         pdf: ".typetotex/build/main.pdf",
-        durationMs: a.quick ? 180 : 612,
+        durationMs: { full: 612, fast: 240, draft: 180, part: 95 }[a.mode as string] ?? 612,
         cancelled: false,
-        quick: !!a.quick,
+        mode: a.mode ?? "full",
+        part: a.mode === "part" ? a.file : null,
         log: "This is pdfTeX (demo log)",
         diagnostics: [
           ...(broken ? [{ severity: "error", file: a.mainFile, line: brokenLine, message: "Undefined control sequence. (near \"\\nosuch\")" }] : []),
@@ -140,6 +141,7 @@ export async function demoBackend<T>(cmd: string, a: Record<string, any>): Promi
     }
     case "import_files": throw "Dropping files works in the desktop app";
     case "cancel_compile": return r(undefined);
+    case "clean_build": return r(undefined);
     case "read_binary": {
       const { default: url } = await import("./demo-assets/sample.pdf?url");
       return r(await (await fetch(url)).arrayBuffer());

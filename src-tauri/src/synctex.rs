@@ -32,14 +32,18 @@ fn run(root: &Path, args: &[String]) -> Result<String> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-fn pdf_for(root: &Path, main_file: &str) -> PathBuf {
+/// The PDF being shown: the one the frontend names (inside the build folder), else the main document's.
+fn pdf_for(root: &Path, main_file: &str, shown: Option<&str>) -> PathBuf {
+    if let Some(p) = shown.filter(|p| p.starts_with(OUT_DIR) && !p.contains("..")) {
+        return root.join(p);
+    }
     let stem = Path::new(main_file).file_stem().unwrap_or_default().to_string_lossy().into_owned();
     root.join(OUT_DIR).join(format!("{stem}.pdf"))
 }
 
 /// Source line to PDF position.
-pub fn forward(root: &Path, main_file: &str, file: &str, line: u32) -> Result<Option<PdfSpot>> {
-    let pdf = pdf_for(root, main_file);
+pub fn forward(root: &Path, main_file: &str, file: &str, line: u32, shown: Option<&str>) -> Result<Option<PdfSpot>> {
+    let pdf = pdf_for(root, main_file, shown);
     // TeX records input names as it saw them, usually "./chapters/x.tex" or "chapters/x.tex".
     for name in [format!("./{file}"), file.to_string(), root.join(file).display().to_string()] {
         let args = vec!["view".into(), "-i".into(), format!("{line}:0:{name}"), "-o".into(), pdf.display().to_string()];
@@ -51,8 +55,8 @@ pub fn forward(root: &Path, main_file: &str, file: &str, line: u32) -> Result<Op
 }
 
 /// PDF position (points from top-left) to source line.
-pub fn inverse(root: &Path, main_file: &str, page: u32, x: f64, y: f64) -> Result<Option<SourceSpot>> {
-    let pdf = pdf_for(root, main_file);
+pub fn inverse(root: &Path, main_file: &str, page: u32, x: f64, y: f64, shown: Option<&str>) -> Result<Option<SourceSpot>> {
+    let pdf = pdf_for(root, main_file, shown);
     let args = vec!["edit".into(), "-o".into(), format!("{page}:{x:.2}:{y:.2}:{}", pdf.display())];
     Ok(parse_edit(&run(root, &args)?, root))
 }
@@ -142,9 +146,9 @@ mod tests {
         .unwrap();
         assert!(build(dir.path(), "main.tex", None, crate::compile::Mode::Full, &BuildHandle::default()).unwrap().ok);
 
-        let spot = forward(dir.path(), "main.tex", "ch/one.tex", 1).unwrap().expect("forward result");
+        let spot = forward(dir.path(), "main.tex", "ch/one.tex", 1, None).unwrap().expect("forward result");
         assert_eq!(spot.page, 1);
-        let back = inverse(dir.path(), "main.tex", spot.page, spot.x + 2.0, spot.y + spot.height / 2.0).unwrap().expect("inverse result");
+        let back = inverse(dir.path(), "main.tex", spot.page, spot.x + 2.0, spot.y + spot.height / 2.0, None).unwrap().expect("inverse result");
         assert_eq!(back, SourceSpot { file: "ch/one.tex".into(), line: 1 });
     }
 }

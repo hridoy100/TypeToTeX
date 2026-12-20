@@ -199,11 +199,12 @@ const overlay = (ZOOM) => {
         files.set("figures/spectrum.png", "");
       }
       switch (cmd) {
-        case "get_settings": return { recentProjects: ["/Users/astudent/prism-notes", "/Users/astudent/thesis"], theme: "light", editorFontSize: 14, wordWrap: true, compileOnSave: true, quickCompile: false, editorTheme: "typetotex" };
+        case "get_settings": return { recentProjects: ["/Users/astudent/prism-notes", "/Users/astudent/thesis"], theme: "light", editorFontSize: 14, wordWrap: true, compileOnSave: true, compileMode: "full", editorTheme: "typetotex", layout: "side", split: 0.5 };
         case "save_settings": return null;
         case "compile": {
-          const r = await window.__demoCompile(Object.fromEntries(files), a.mainFile, !!a.quick);
-          return { ...r, engine: "pdflatex", pdf: ".typetotex/build/main.pdf", cancelled: false, quick: !!a.quick };
+          const quick = a.mode === "draft";
+          const r = await window.__demoCompile(Object.fromEntries(files), a.mainFile, quick);
+          return { ...r, engine: "pdflatex", pdf: ".typetotex/build/main.pdf", cancelled: false, mode: a.mode ?? "full", part: null };
         }
         case "read_binary": {
           const b64 = await window.__demoPdf();
@@ -480,16 +481,17 @@ const overlay = (ZOOM) => {
   await click(page.getByRole("tab", { name: "Files" }), { ms: 600 });
   await sleep(400);
 
-  // Quick compile
-  await caption("Quick compile for big documents", "One pass, images as placeholders");
-  await click(page.locator("button.quick"));
-  await sleep(500);
-  await press("Control+Enter", "Ctrl ↵");
+  // Compile modes
+  await caption("Compile modes for big documents", "Full, fast, draft without images, or just this file");
+  await click(page.getByRole("button", { name: "Compile options" }));
+  await sleep(1200);
+  await click(page.getByRole("menuitemradio", { name: /Draft/ }), { ms: 700 });
   await waitCompile();
   await page.evaluate(() => { const s = document.querySelector(".scroller"); s.scrollTo({ top: s.scrollHeight * 0.22, behavior: "smooth" }); });
   await sleep(1600);
-  await click(page.locator("button.quick"), { ms: 600 });
-  await press("Control+Enter", "Ctrl ↵");
+  await click(page.getByRole("button", { name: "Compile options" }), { ms: 600 });
+  await sleep(500);
+  await click(page.getByRole("menuitemradio", { name: /Full/ }), { ms: 500 });
   await waitCompile();
   await sleep(600);
 

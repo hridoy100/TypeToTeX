@@ -2,6 +2,7 @@
 import { api, type GitHubStatus, type SyncReport, type BuildOutcome, type Engine, type Entry, type OpenedProject, type PdfSpot, type ProjectIndex, type Settings } from "./api";
 import { isEditable, isWithin, movedPath } from "./paths";
 import { clampSplit, isLayout } from "./layout";
+import { effectiveMode, isCompileMode, type CompileMode } from "./compileModes";
 
 interface Buffer {
   text: string;
@@ -16,7 +17,7 @@ class AppStore {
   active = $state<string | null>(null);
   openPaths = $state<string[]>([]);
   buffers = $state<Record<string, Buffer>>({});
-  settings = $state<Settings>({ recentProjects: [], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, quickCompile: false, editorTheme: "typetotex", layout: "side", split: 0.5 });
+  settings = $state<Settings>({ recentProjects: [], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, compileMode: "full", editorTheme: "typetotex", layout: "side", split: 0.5 });
   /** The document that gets compiled (the one with \documentclass). */
   mainFile = $state<string | null>(null);
   /** Engine chosen for this project; null follows % !TeX program, else pdfLaTeX. */
@@ -36,7 +37,7 @@ class AppStore {
   /** The editor's cursor line, kept up to date for SyncTeX and the outline. */
   cursorLine = $state(1);
   private rebuildQueued = false;
-  private queuedQuick = false;
+  private queuedMode: CompileMode | undefined;
   /** Bumped when an open file is reloaded from disk, so the editor can show the new text. */
   diskReload = $state<{ path: string; seq: number } | null>(null);
   notices = $state<Notice[]>([]);
@@ -71,7 +72,11 @@ class AppStore {
 
   async loadSettings() {
     const s = await this.attempt(() => api.getSettings());
-    if (s) this.settings = { ...s, layout: isLayout(s.layout) ? s.layout : "side", split: clampSplit(s.split ?? 0.5) };
+    if (s) {
+      const old = s as Settings & { quickCompile?: boolean };
+      const compileMode = isCompileMode(s.compileMode) ? s.compileMode : old.quickCompile ? "draft" : "full";
+      this.settings = { ...s, compileMode, layout: isLayout(s.layout) ? s.layout : "side", split: clampSplit(s.split ?? 0.5) };
+    }
   }
 
   async updateSettings(patch: Partial<Settings>) {
@@ -184,23 +189,25 @@ class AppStore {
     if (this.settings.compileOnSave) this.compile();
   }
 
-  /** Compile the main document. `quick` overrides the quick-compile setting for this run. */
-  async compile(quick = this.settings.quickCompile) {
+  /** Compile the main document. `mode` overrides the compile-mode setting for this run. */
+  async compile(mode: CompileMode = this.settings.compileMode) {
     if (!this.project) return;
     if (this.building) {
       // A compile is running; run once more when it finishes so the newest text is used.
       this.rebuildQueued = true;
-      this.queuedQuick = quick;
+      this.queuedMode = mode;
       return;
     }
     const main = this.mainFile ?? (this.active?.endsWith(".tex") ? this.active : null);
     if (!main) return this.notify("Open a .tex file to compile", "error");
+    const run = effectiveMode(mode, this.active, main);
+    if (mode === "part" && run.mode !== "part") this.notify("Open a chapter file to compile just that file. Compiling the whole document fast instead.");
     await this.saveAll();
     this.building = true;
     try {
       let outcome: BuildOutcome | undefined;
       try {
-        outcome = await api.compile(main, this.engine, quick);
+        outcome = await api.compile(main, this.engine, run.mode, run.file);
         this.texMissing = false;
       } catch (e) {
         const text = String(e);
@@ -218,8 +225,15 @@ class AppStore {
     }
     if (this.rebuildQueued) {
       this.rebuildQueued = false;
-      this.compile(this.queuedQuick);
+      this.compile(this.queuedMode);
     }
+  }
+
+  /** Delete all build output and compile everything again. */
+  async recompileFromScratch() {
+    if (this.building) this.cancelCompile();
+    await this.attempt(() => api.cleanBuild());
+    await this.compile("full");
   }
 
   /** Files changed on disk outside TypeToTeX: refresh the tree and reload open files. */
@@ -279,7 +293,7 @@ class AppStore {
   /** Source to PDF: show where the given line ended up. */
   async syncToPdf(path = this.active, line = this.cursorLine) {
     if (!path || !this.mainFile || !this.pdf) return;
-    const spot = await this.attempt(() => api.syncToPdf(this.mainFile!, path, line));
+    const spot = await this.attempt(() => api.syncToPdf(this.mainFile!, path, line, this.outcome?.pdf ?? null));
     if (spot) this.pdfTarget = { ...spot, seq: ++this.revealSeq };
     else if (spot === null) this.notify("That line isn't in the PDF yet. Try compiling first.");
   }
@@ -287,7 +301,7 @@ class AppStore {
   /** PDF to source: open the file and line that produced this spot. */
   async syncToSource(page: number, x: number, y: number) {
     if (!this.mainFile) return;
-    const spot = await this.attempt(() => api.syncToSource(this.mainFile!, page, x, y));
+    const spot = await this.attempt(() => api.syncToSource(this.mainFile!, page, x, y, this.outcome?.pdf ?? null));
     if (spot) await this.revealLine(spot.file, spot.line);
   }
 

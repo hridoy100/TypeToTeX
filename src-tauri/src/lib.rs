@@ -119,10 +119,10 @@ fn read_binary(path: String, state: State<AppState>) -> Result<Response> {
 }
 
 #[tauri::command]
-async fn compile(main_file: String, engine: Option<Engine>, quick: Option<bool>, state: State<'_, AppState>) -> Result<BuildOutcome> {
+async fn compile(main_file: String, engine: Option<Engine>, mode: Option<String>, file: Option<String>, state: State<'_, AppState>) -> Result<BuildOutcome> {
     let root = project_root(&state)?;
     let handle = state.build.clone();
-    let mode = if quick.unwrap_or(false) { compile::Mode::Quick } else { compile::Mode::Full };
+    let mode = compile::Mode::parse(mode.as_deref(), file);
     tauri::async_runtime::spawn_blocking(move || compile::build(&root, &main_file, engine, mode, &handle))
         .await
         .map_err(|e| Error::Io(std::io::Error::other(e.to_string())))?
@@ -133,17 +133,23 @@ fn project_root(state: &State<AppState>) -> Result<PathBuf> {
 }
 
 #[tauri::command]
-async fn sync_to_pdf(main_file: String, file: String, line: u32, state: State<'_, AppState>) -> Result<Option<synctex::PdfSpot>> {
+async fn clean_build(state: State<'_, AppState>) -> Result<()> {
     let root = project_root(&state)?;
-    tauri::async_runtime::spawn_blocking(move || synctex::forward(&root, &main_file, &file, line))
+    compile::clean(&root)
+}
+
+#[tauri::command]
+async fn sync_to_pdf(main_file: String, file: String, line: u32, pdf: Option<String>, state: State<'_, AppState>) -> Result<Option<synctex::PdfSpot>> {
+    let root = project_root(&state)?;
+    tauri::async_runtime::spawn_blocking(move || synctex::forward(&root, &main_file, &file, line, pdf.as_deref()))
         .await
         .map_err(|e| Error::Io(std::io::Error::other(e.to_string())))?
 }
 
 #[tauri::command]
-async fn sync_to_source(main_file: String, page: u32, x: f64, y: f64, state: State<'_, AppState>) -> Result<Option<synctex::SourceSpot>> {
+async fn sync_to_source(main_file: String, page: u32, x: f64, y: f64, pdf: Option<String>, state: State<'_, AppState>) -> Result<Option<synctex::SourceSpot>> {
     let root = project_root(&state)?;
-    tauri::async_runtime::spawn_blocking(move || synctex::inverse(&root, &main_file, page, x, y))
+    tauri::async_runtime::spawn_blocking(move || synctex::inverse(&root, &main_file, page, x, y, pdf.as_deref()))
         .await
         .map_err(|e| Error::Io(std::io::Error::other(e.to_string())))?
 }
@@ -334,6 +340,7 @@ pub fn run() {
             read_binary,
             compile,
             cancel_compile,
+            clean_build,
             sync_to_pdf,
             sync_to_source,
             project_index,
