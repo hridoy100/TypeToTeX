@@ -70,13 +70,24 @@ https://github.com/user-attachments/assets/63062ced-d328-40c8-ba5c-0b421fd2e91a
 
 | Your computer | Download | Notes |
 |---|---|---|
-| **Windows** 10 / 11 | [TypeToTeX.exe](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.exe) | If SmartScreen appears: More info, then Run anyway |
+| **Windows** 10 / 11 | [TypeToTeX.exe](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.exe) | If SmartScreen appears: [More info, then Run anyway](#opening-typetotex-on-windows) |
 | **Mac** (Apple Silicon or Intel) | [TypeToTeX.dmg](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.dmg) | macOS 11 or later. **First launch needs one extra step:** see [Opening TypeToTeX on a Mac](#opening-typetotex-on-a-mac) |
-| **Linux** x64 | [TypeToTeX.AppImage](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.AppImage) | Any distribution: make it executable, then run |
+| **Linux** x64 | [TypeToTeX.AppImage](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.AppImage) | Any distribution: [make it executable, then run](#linux) |
 | **Debian / Ubuntu** x64 | [TypeToTeX.deb](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.deb) | `sudo apt install ./TypeToTeX.deb` |
 | **Chrome**, Brave, Edge | [TypeToTeX-Chrome.zip](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX-Chrome.zip) | Needs the app above; see [Chrome extension](#chrome-extension) |
 
-The installers aren't code-signed yet, so Windows and macOS show a warning the first time; the steps below get past it. Every version is listed under [Releases](https://github.com/hridoy100/TypeToTeX/releases).
+Setting up takes two steps: **install the app** for your system, then **install TeX** once. Every version is listed under [Releases](https://github.com/hridoy100/TypeToTeX/releases).
+
+### Opening TypeToTeX on Windows
+
+> [!NOTE]
+> The installer isn't code-signed yet, so **Windows SmartScreen may warn you the first time**. This is expected, and you only see it once.
+
+<p align="center"><img src="docs/windows-install.png" alt="Three steps: run TypeToTeX.exe; on 'Windows protected your PC' click More info; then click Run anyway" width="900"></p>
+
+1. Run `TypeToTeX.exe`.
+2. If you see **Windows protected your PC**, click **More info**.
+3. Click **Run anyway**. The installer then runs as usual.
 
 ### Opening TypeToTeX on a Mac
 
@@ -97,34 +108,67 @@ If macOS says **TypeToTeX is damaged and can't be opened**, the download was qua
 xattr -cr /Applications/TypeToTeX.app
 ```
 
-### Install
+### Linux
 
-TypeToTeX needs a **TeX distribution** (the free program that turns LaTeX into PDF). If it can't find one, the **TeX setup** screen shows the exact steps for your system.
+Make the AppImage executable and run it:
 
-**Windows 10/11.** Run `TypeToTeX.exe` (if SmartScreen appears: More info, then Run anyway). Then install MiKTeX and Perl:
+```bash
+chmod +x TypeToTeX.AppImage && ./TypeToTeX.AppImage
+```
+
+Or, on Debian and Ubuntu, install the .deb: `sudo apt install ./TypeToTeX.deb`.
+
+### Install TeX
+
+> [!IMPORTANT]
+> TypeToTeX needs a **TeX distribution**, the free program that turns LaTeX into PDF. Install it once. If TypeToTeX can't find one, its **TeX setup** screen checks your computer and shows the right command with a Copy button.
+
+<p align="center"><img src="docs/install-tex.png" alt="Commands to install TeX: MiKTeX and Perl on Windows, TinyTeX or MacTeX on macOS, TeX Live on Linux" width="900"></p>
+
+**Windows.** In PowerShell, install MiKTeX and Perl (Perl is needed by latexmk):
 
 ```powershell
 winget install --id MiKTeX.MiKTeX --exact
 winget install --id StrawberryPerl.StrawberryPerl --exact
 ```
 
-In MiKTeX Console, set **Install missing packages** to **Always**.
+Then open **MiKTeX Console** and set **Install missing packages** to **Always**, so packages your documents use are fetched for you.
 
-**macOS 11+.** Install the app as shown in [Opening TypeToTeX on a Mac](#opening-typetotex-on-a-mac). Then install TeX:
+**macOS, without Homebrew.** TinyTeX installs a small TeX Live into your home folder, with no password needed:
+
+```bash
+curl -sL "https://tinytex.yihui.org/install-bin-unix.sh" | sh -s -- "" --no-path
+```
+
+Add any package a document asks for later with `~/Library/TinyTeX/bin/*/tlmgr install <package>`.
+
+**macOS, with Homebrew.** The full MacTeX (about 5 GB):
 
 ```bash
 brew install --cask mactex-no-gui
 ```
 
-**Linux.** Make the AppImage executable and run it, or install the .deb. Then install TeX, for example on Ubuntu:
+**Linux.**
 
 ```bash
+# Debian / Ubuntu
 sudo apt install texlive-latex-extra texlive-fonts-recommended latexmk
+# Fedora
+sudo dnf install texlive-scheme-medium latexmk
+# Arch
+sudo pacman -S texlive-basic texlive-latexextra texlive-binextra
 ```
+
+Then restart TypeToTeX. It finds TeX on its own, including TinyTeX and TeX Live in your home folder.
 
 ### Chrome extension
 
 Prefer working in a browser tab? TypeToTeX also runs as a Chrome extension (Chrome, Brave and Edge). It is the same editor; compiling and your files go through the TypeToTeX app, which Chrome starts in the background, so your local TeX does the work and nothing is uploaded.
+
+> [!NOTE]
+> The extension needs the **TypeToTeX app** installed and opened once, and **TeX** installed (see above).
+
+<p align="center"><img src="docs/chrome-install.png" alt="Four steps: open the app once; unzip TypeToTeX-Chrome.zip; at chrome://extensions turn on Developer mode and click Load unpacked; click the TypeToTeX toolbar button" width="900"></p>
 
 1. Install the TypeToTeX app above and open it once. It registers itself with your browsers; no admin rights needed.
 2. Download [TypeToTeX-Chrome.zip](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX-Chrome.zip) and unzip it.
