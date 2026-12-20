@@ -39,6 +39,14 @@
         { text: "Restart TypeToTeX and press Check again." },
       ],
       link: { label: "tug.org/mactex", url: "https://tug.org/mactex/" },
+    }, {
+      title: "TinyTeX (no Homebrew or admin rights needed)",
+      steps: [
+        { text: "Install a small TeX Live into your home folder (no password asked):", command: "curl -sL \"https://tinytex.yihui.org/install-bin-unix.sh\" | sh -s -- \"\" --no-path" },
+        { text: "Later, add any package a document asks for:", command: "~/Library/TinyTeX/bin/*/tlmgr install <package>" },
+        { text: "Restart TypeToTeX and press Check again. It finds TinyTeX on its own." },
+      ],
+      link: { label: "yihui.org/tinytex", url: "https://yihui.org/tinytex/" },
     }],
     linux: [{
       title: "TeX Live from your package manager",

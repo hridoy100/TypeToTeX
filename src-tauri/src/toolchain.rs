@@ -2,13 +2,61 @@
 //! minimal PATH, so besides PATH we also look in the places TeX installers use.
 
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+/// Every `<root>/<year or arch>/...` style folder: the `bin/<arch>` folders
+/// under `root` (TinyTeX) and under each year folder in `root` (TeX Live),
+/// newest year first.
+fn bin_dirs_under(root: &Path, dirs: &mut Vec<PathBuf>) {
+    let arches = |base: &Path, dirs: &mut Vec<PathBuf>| {
+        if let Ok(rd) = std::fs::read_dir(base.join("bin")) {
+            let mut found: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
+            found.sort();
+            dirs.extend(found);
+        }
+    };
+    arches(root, dirs);
+    if let Ok(rd) = std::fs::read_dir(root) {
+        let mut years: Vec<PathBuf> = rd
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.len() == 4 && n.chars().all(|c| c.is_ascii_digit())))
+            .collect();
+        years.sort();
+        for y in years.into_iter().rev() {
+            arches(&y, dirs);
+        }
+    }
+}
+
+/// TeX installed without admin rights: TinyTeX, or TeX Live in the home folder.
+fn user_dirs(home: &Path) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if cfg!(target_os = "macos") {
+        bin_dirs_under(&home.join("Library/TinyTeX"), &mut dirs);
+    } else if !cfg!(windows) {
+        bin_dirs_under(&home.join(".TinyTeX"), &mut dirs);
+    }
+    bin_dirs_under(&home.join("texlive"), &mut dirs);
+    if !cfg!(windows) {
+        dirs.push(home.join("bin"));
+        dirs.push(home.join(".local/bin"));
+    }
+    dirs
+}
 
 fn extra_dirs() -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Some(home) = env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
+        dirs.extend(user_dirs(Path::new(&home)));
+    }
     if cfg!(target_os = "macos") {
         dirs.extend(["/Library/TeX/texbin", "/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
+        bin_dirs_under(Path::new("/usr/local/texlive"), &mut dirs);
     } else if cfg!(windows) {
+        if let Some(appdata) = env::var_os("APPDATA") {
+            bin_dirs_under(&PathBuf::from(&appdata).join("TinyTeX"), &mut dirs);
+        }
         if let Some(local) = env::var_os("LOCALAPPDATA") {
             dirs.push(PathBuf::from(&local).join(r"Programs\MiKTeX\miktex\bin\x64"));
         }
@@ -132,5 +180,24 @@ mod tests {
         assert_eq!(parse_distribution("pdfTeX 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian)\nkpathsea"), Some("TeX Live 2023".into()));
         assert_eq!(parse_distribution("MiKTeX-pdfTeX 4.16 (MiKTeX 24.1)\n"), Some("MiKTeX 24.1".into()));
         assert_eq!(parse_distribution("garbage"), None);
+    }
+
+    #[test]
+    fn finds_tex_installed_in_the_home_folder() {
+        let home = std::env::temp_dir().join(format!("tt-home-{}", std::process::id()));
+        let tiny = if cfg!(target_os = "macos") { "Library/TinyTeX" } else { ".TinyTeX" };
+        for d in [format!("{tiny}/bin/universal-darwin"), "texlive/2023/bin/x86_64-linux".into(), "texlive/2025/bin/x86_64-linux".into(), "texlive/texmf-local/bin/x".into()] {
+            std::fs::create_dir_all(home.join(d)).unwrap();
+        }
+        let dirs = user_dirs(&home);
+        let rel: Vec<String> = dirs.iter().map(|d| d.strip_prefix(&home).unwrap().display().to_string()).collect();
+        if !cfg!(windows) {
+            assert_eq!(rel[0], format!("{tiny}/bin/universal-darwin"));
+        }
+        let i25 = rel.iter().position(|r| r == "texlive/2025/bin/x86_64-linux").unwrap();
+        let i23 = rel.iter().position(|r| r == "texlive/2023/bin/x86_64-linux").unwrap();
+        assert!(i25 < i23, "newest year first: {rel:?}");
+        assert!(!rel.iter().any(|r| r.contains("texmf-local")));
+        std::fs::remove_dir_all(&home).ok();
     }
 }
