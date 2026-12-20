@@ -91,6 +91,37 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev patchelf
       - run: npm ci
+      # Sign and notarize the Mac app when the Apple secrets are set; without them
+      # the build is unsigned, as before. Tauri reads these variables, imports the
+      # certificate into a temporary keychain, signs, and sends the app to Apple
+      # for notarization. Secrets: APPLE_CERTIFICATE (base64 .p12),
+      # APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_ID,
+      # APPLE_PASSWORD (app-specific password) and APPLE_TEAM_ID.
+      - name: Use Apple signing if configured
+        if: runner.os == 'macOS'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -z "$APPLE_CERTIFICATE" ] || [ -z "$APPLE_SIGNING_IDENTITY" ]; then
+            echo "No Apple signing secrets: building an unsigned app."
+            exit 0
+          fi
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY; do
+            echo "$name=${!name}" >> "$GITHUB_ENV"
+          done
+          if [ -n "$APPLE_ID" ] && [ -n "$APPLE_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            for name in APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+              echo "$name=${!name}" >> "$GITHUB_ENV"
+            done
+            echo "Signing with \"$APPLE_SIGNING_IDENTITY\" and notarizing."
+          else
+            echo "Signing with \"$APPLE_SIGNING_IDENTITY\". Add APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID to notarize too."
+          fi
       - name: Build installers
         run: npx tauri build ${{ matrix.args }}
       - name: Keep installers as workflow artifacts

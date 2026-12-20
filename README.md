@@ -86,7 +86,7 @@ winget install --id StrawberryPerl.StrawberryPerl --exact
 
 In MiKTeX Console, set **Install missing packages** to **Always**.
 
-**macOS 11+.** Open `TypeToTeX.dmg` and drag TypeToTeX to Applications. The first time, right-click the app and choose Open. If macOS says it is damaged, run `xattr -cr /Applications/TypeToTeX.app`. Then install TeX:
+**macOS 11+.** Open `TypeToTeX.dmg` and drag TypeToTeX to Applications. If macOS says it "could not verify" TypeToTeX, open System Settings › Privacy & Security, scroll down and click **Open Anyway** (on older macOS, right-click the app and choose Open). If it says the app is damaged, run `xattr -cr /Applications/TypeToTeX.app`. Then install TeX:
 
 ```bash
 brew install --cask mactex-no-gui
