@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The Compile button is now a green play button (no label); hover for the shortcut and main file. The mode badge still shows when the mode isn't Full.
+- The Open button moved into the project menu (click the project name, then Open another folder, or press Ctrl+O).
 - The search box in the top bar is gone; search from the activity bar or Ctrl+K.
 - In-app updates: an update button sits above Settings in the activity bar. It shows a red dot when a new version is out (click to update), and otherwise checks on click. TypeToTeX also checks GitHub Releases at launch and every few hours, and offers Update now, which downloads the new version, installs it in place and restarts. No admin rights needed when the app lives in your user folder. Settings shows the version and has Check for updates. Works for the Windows installer, the Mac app and the AppImage (not the .deb). This version has to be installed by hand once; later ones arrive in the app.
 - Compile modes, in a menu beside the Compile button: Full, Fast (one pass with images), Draft (images as boxes) and Current file only (just the chapter you're editing, into its own PDF, with references from the last full build). The menu also has Compile when saving and Recompile from scratch. This replaces the Quick button; a saved Quick setting becomes Draft.

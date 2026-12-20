@@ -45,7 +45,7 @@
       {/each}
     {/if}
     <hr />
-    <button role="menuitem" onclick={() => run(openFolder)}><Icon name="folder" /> Open another folder…</button>
+    <button role="menuitem" onclick={() => run(openFolder)}><Icon name="folder" /> Open another folder…<kbd class="hint">Ctrl O</kbd></button>
     <button role="menuitem" onclick={() => run(() => app.closeProject())}><Icon name="back" /> Close project</button>
   </div>
 {/if}
@@ -66,7 +66,6 @@
 
   <div class="right">
     {#if app.project}
-      <button class="btn" onclick={openFolder}><Icon name="folder" /> Open</button>
       <LayoutMenu {layout} {onLayout} />
       {#if app.github.link && app.github.login}
         <button
@@ -124,6 +123,7 @@
   .pmenu button:hover { background: var(--paper-sunk); }
   .pmenu .path { padding: 4px 8px 6px; font-size: 12px; color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pmenu .label { padding: 4px 8px 2px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); }
+  .pmenu .hint { margin-left: auto; padding-left: 16px; font-size: 11px; }
   .pmenu hr { border: 0; border-top: 1px solid var(--rule); margin: 5px 2px; }
   .sep { color: var(--ink-faint); }
   .file { color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
