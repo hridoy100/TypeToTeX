@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased
+
 ## 2.3.0
 
 - TypeToTeX as a Chrome extension (Chrome, Brave, Edge): the same editor in a browser tab. The TypeToTeX app works as its helper, started by Chrome in the background, so it compiles with your local TeX and opens your folders, settings and GitHub sign-in as usual. The app registers itself with your browsers when it starts (no admin rights). Releases include TypeToTeX-Chrome.zip. On macOS the helper runs as a background process, without a Dock icon or a spinning cursor.
