@@ -12,10 +12,17 @@ name: Release
 #   download links (releases/latest/download/...) always work.
 #   To ship a new version, bump "version" in package.json, Cargo.toml and
 #   tauri.conf.json and merge.
+#
+# A push to main that only touches docs (Markdown, docs/, LICENSE) doesn't run it.
 on:
   push:
     branches: [main]
     tags: ["v*"]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "LICENSE"
+      - ".gitignore"
   pull_request:
     paths:
       - ".github/workflows/release.yml"
