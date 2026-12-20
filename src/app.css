@@ -18,6 +18,20 @@
   color-scheme: light;
 }
 
+:root[data-theme="white"] {
+  --paper: #ffffff;
+  --paper-raised: #ffffff;
+  --paper-sunk: #f3f4f6;
+  --ink: #111827;
+  --ink-soft: #4b5563;
+  --ink-faint: #9ca3af;
+  --rule: #e5e7eb;
+  --accent: #4f46e5;
+  --accent-soft: #eef2ff;
+  --danger: #c2410c;
+  color-scheme: light;
+}
+
 :root[data-theme="dark"] {
   --paper: #15141b;
   --paper-raised: #1c1b24;

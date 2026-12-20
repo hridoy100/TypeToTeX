@@ -119,7 +119,7 @@
       {/if}
     </span>
   </div>
-  <div class="stage" class:checker={kind === "image"} bind:this={scroller} bind:clientWidth={paneWidth}>
+  <div class="stage" bind:this={scroller} bind:clientWidth={paneWidth}>
     {#if error}
       <p class="msg">Couldn't open {basename(path)}: {error}</p>
     {:else if kind === "image" && url}
@@ -145,13 +145,6 @@
   .tools { display: flex; align-items: center; gap: 2px; }
   .zoomlabel { min-width: 52px; font-variant-numeric: tabular-nums; }
   .stage { flex: 1; overflow: auto; display: flex; padding: 24px; background: var(--paper-sunk); }
-  .stage.checker {
-    background-color: var(--paper-sunk);
-    background-image: linear-gradient(45deg, color-mix(in srgb, var(--rule) 60%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, var(--rule) 60%, transparent) 75%),
-      linear-gradient(45deg, color-mix(in srgb, var(--rule) 60%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, var(--rule) 60%, transparent) 75%);
-    background-size: 20px 20px;
-    background-position: 0 0, 10px 10px;
-  }
   img { margin: auto; display: block; box-shadow: 0 1px 4px rgb(0 0 0 / 0.15); image-rendering: auto; }
   img.fit { max-width: 100%; max-height: 100%; object-fit: contain; }
   .pages { margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 16px; }

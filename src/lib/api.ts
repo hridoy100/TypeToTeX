@@ -38,7 +38,7 @@ export interface TemplateInfo {
 
 export interface Settings {
   recentProjects: string[];
-  theme: "system" | "light" | "dark";
+  theme: "system" | "light" | "white" | "dark";
   editorFontSize: number;
   wordWrap: boolean;
   compileOnSave: boolean;

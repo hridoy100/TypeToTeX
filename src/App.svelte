@@ -140,7 +140,7 @@
   const dark = $derived(app.settings.theme === "dark" || (app.settings.theme === "system" && systemDark));
 
   $effect(() => {
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    document.documentElement.dataset.theme = dark ? "dark" : app.settings.theme === "white" ? "white" : "light";
   });
 
   onMount(() => {
@@ -163,8 +163,14 @@
     };
   });
 
+  // The moon/sun button goes back to whichever light theme (White or Paper) was used last.
+  $effect(() => {
+    const t = app.settings.theme;
+    if (t === "white" || t === "light") localStorage.setItem("typetotex.lightTheme", t);
+  });
   function toggleTheme() {
-    app.updateSettings({ theme: dark ? "light" : "dark" });
+    const light = localStorage.getItem("typetotex.lightTheme") === "white" ? "white" : "light";
+    app.updateSettings({ theme: dark ? light : "dark" });
   }
 
   function dragRail(e: PointerEvent) {
@@ -338,10 +344,8 @@
   .handle { width: 5px; margin: 0 -2px; z-index: 5; cursor: col-resize; flex: none; position: relative; }
   .work.stacked .handle.split { width: auto; height: 5px; margin: -2px 0; cursor: row-resize; }
   .handle:hover, .handle:focus-visible { background: var(--accent-soft); outline: none; }
-  .handle.split::after { content: ""; position: absolute; inset: 0; margin: auto; width: 3px; height: 28px; border-radius: 2px; background: var(--rule); }
-  .work.stacked .handle.split::after { width: 28px; height: 3px; }
-  .syncbtns { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; z-index: 6; cursor: default; }
-  .work.stacked .syncbtns { top: 50%; left: 14px; transform: translateY(-50%); flex-direction: row; }
+  .syncbtns { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: 4px; z-index: 6; cursor: default; }
+  .work.stacked .syncbtns { flex-direction: row; }
   .work.stacked .syncbtn :global(svg) { transform: rotate(90deg); }
   .syncbtn {
     width: 22px; height: 22px; display: grid; place-items: center; padding: 0;
@@ -350,6 +354,5 @@
   }
   .syncbtn:hover:not(:disabled) { color: white; background: var(--accent); border-color: var(--accent); }
   .syncbtn:disabled { opacity: 0.45; cursor: default; }
-  .handle.split:hover::after, .handle.split:focus-visible::after { background: var(--accent); }
   :global(body.dragging) :global(iframe), :global(body.dragging) :global(canvas) { pointer-events: none; }
 </style>

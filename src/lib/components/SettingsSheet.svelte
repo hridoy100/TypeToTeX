@@ -37,8 +37,8 @@
   <div class="row">
     <span>Theme</span>
     <div class="seg">
-      {#each [["system", "System"], ["light", "Light"], ["dark", "Dark"]] as [value, label] (value)}
-        <button class:on={app.settings.theme === value} onclick={() => app.updateSettings({ theme: value as "system" | "light" | "dark" })}>{label}</button>
+      {#each [["system", "System"], ["white", "White"], ["light", "Paper"], ["dark", "Dark"]] as [value, label] (value)}
+        <button class:on={app.settings.theme === value} title={value === "light" ? "Warm off-white" : value === "system" ? "Paper or Dark, following your computer" : ""} onclick={() => app.updateSettings({ theme: value as "system" | "light" | "white" | "dark" })}>{label}</button>
       {/each}
     </div>
   </div>
