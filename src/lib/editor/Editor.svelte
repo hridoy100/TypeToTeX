@@ -12,6 +12,7 @@
   import { paperTheme, paperHighlight } from "./theme";
   import { wrapSelection } from "./formatting";
   import { app } from "../store.svelte";
+  import { viewKind } from "../paths";
   import { themeVariables } from "./themes";
 
   // A brief highlight on the line a jump landed on (from the PDF or the problems list).
@@ -109,12 +110,13 @@
 
   onMount(() => {
     view = new EditorView({ parent: host });
-    show(app.active);
+    show(app.active && !viewKind(app.active) ? app.active : null);
     return () => view?.destroy();
   });
 
   $effect(() => {
-    const path = app.active;
+    // Images and PDFs have no text buffer; they show in the viewer over the editor.
+    const path = app.active && !viewKind(app.active) ? app.active : null;
     if (path !== shown) show(path);
   });
 

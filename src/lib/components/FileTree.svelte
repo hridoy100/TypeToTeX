@@ -3,7 +3,7 @@
   import Icon from "./Icon.svelte";
   import TreeNode from "./TreeNode.svelte";
   import type { Entry } from "../api";
-  import { confirmAction, inDesktopApp } from "../api";
+  import { confirmAction, inDesktopApp, pickUploads } from "../api";
   import { onMount } from "svelte";
   import { app } from "../store.svelte";
   import { dirname, isWithin, joinPath, validName } from "../paths";
@@ -138,6 +138,17 @@
     await app.rename(entry.path, joinPath(dirname(entry.path), name.trim()));
   }
 
+  /** Copy files or whole folders from the computer into the folder at `entry`. */
+  async function upload(folders: boolean, entry: Entry | null = null) {
+    menu = null;
+    const dir = entry ? (entry.isDir ? entry.path : dirname(entry.path)) : "";
+    if (!inDesktopApp) return app.notify("Uploading works in the desktop app");
+    const picked = await pickUploads(folders);
+    if (!picked.length) return;
+    if (dir) expanded.add(dir);
+    await app.importFiles(picked, dir);
+  }
+
   async function remove(entry: Entry) {
     menu = null;
     const what = entry.isDir ? `the folder "${entry.name}" and everything in it` : `"${entry.name}"`;
@@ -169,6 +180,7 @@
       <button class="btn icon" class:spin={refreshing} title="Refresh" onclick={refresh}><Icon name="refresh" /></button>
       <button class="btn icon" title="New file" onclick={() => startCreate(false)}><Icon name="plus" /></button>
       <button class="btn icon" title="New folder" onclick={() => startCreate(true)}><Icon name="folder-plus" /></button>
+      <button class="btn icon" title="Upload files" aria-label="Upload files" onclick={() => upload(false)}><Icon name="upload" /></button>
     </div>
   </header>
 
@@ -196,6 +208,9 @@
   <div class="menu" style:left="{menu.x}px" style:top="{menu.y}px" role="menu">
     <button onclick={() => startCreate(false, menu!.entry)}><Icon name="plus" /> New file</button>
     <button onclick={() => startCreate(true, menu!.entry)}><Icon name="folder-plus" /> New folder</button>
+    <hr />
+    <button onclick={() => upload(false, menu!.entry)}><Icon name="upload" /> Upload files…</button>
+    <button onclick={() => upload(true, menu!.entry)}><Icon name="upload-folder" /> Upload folder…</button>
     {#if menu.entry}
       {@const entry = menu.entry}
       <hr />

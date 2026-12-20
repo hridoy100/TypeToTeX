@@ -1,6 +1,6 @@
 // App state shared by every component, using Svelte 5 runes.
 import { api, type GitHubStatus, type SyncReport, type BuildOutcome, type Engine, type Entry, type OpenedProject, type PdfSpot, type ProjectIndex, type Settings } from "./api";
-import { isEditable, isWithin, movedPath } from "./paths";
+import { isEditable, isWithin, movedPath, viewKind } from "./paths";
 import { clampSplit, isLayout } from "./layout";
 import { effectiveMode, isCompileMode, type CompileMode } from "./compileModes";
 
@@ -147,6 +147,12 @@ class AppStore {
   }
 
   async openFile(path: string) {
+    if (viewKind(path)) {
+      // Images and PDFs open read-only in a viewer tab.
+      if (!this.openPaths.includes(path)) this.openPaths.push(path);
+      this.active = path;
+      return;
+    }
     if (!isEditable(path)) {
       this.notify(`${path} can't be edited as text`);
       return;
@@ -241,6 +247,10 @@ class AppStore {
     await this.refreshTree();
     for (const path of this.openPaths) {
       if (!changed.some((c) => isWithin(path, c))) continue;
+      if (viewKind(path)) {
+        this.diskReload = { path, seq: ++this.revealSeq };
+        continue;
+      }
       const b = this.buffers[path];
       const text = await api.readFile(path).catch(() => null);
       if (text === null) continue; // deleted or unreadable; keep what's open

@@ -42,7 +42,8 @@
 - **Command palette.** Ctrl+K finds any action or file.
 - **Your folders, your files.** Open any folder as a project. Nothing is copied or uploaded unless you link it to GitHub. Build output goes in a hidden `.typetotex` folder.
 - **Sync with GitHub.** Connect your GitHub account, link a project to a new or existing repository, and press Sync to send your changes and bring back your co-authors'. No git install needed. If a file changed on both sides, both versions are kept.
-- **Drag and drop.** Drop files or folders from Finder or Explorer onto the file tree to add them, and drag inside the tree to move things. Changes made outside TypeToTeX (another editor, git) show up by themselves.
+- **Drag and drop, or upload.** Drop files or folders from Finder or Explorer onto the file tree, or right-click a folder and pick Upload files or Upload folder. Drag inside the tree to move things. Changes made outside TypeToTeX (another editor, git) show up by themselves.
+- **See your figures.** Click an image or PDF in the file tree to view it read-only, with zoom.
 - **Compile modes.** The arrow beside Compile picks what it runs: **Full** (every pass and the bibliography), **Fast** (one pass with images), **Draft** (one pass with images as boxes, the fastest for big documents) or **Current file only** (just the chapter you're editing, into its own PDF so the full one stays). The same menu has Compile when saving and Recompile from scratch.
 - **Starts you off.** New projects from Blank, Article, Thesis or Slides templates.
 - **Checks your TeX setup** and tells you exactly what to install if something is missing.

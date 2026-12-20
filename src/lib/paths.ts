@@ -36,3 +36,18 @@ export function validName(name: string): string | null {
   if (/[\\/:*?"<>|]/.test(n)) return "Names can't contain \\ / : * ? \" < > |";
   return null;
 }
+
+const IMAGE_TYPES: Record<string, string> = {
+  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif",
+  svg: "image/svg+xml", webp: "image/webp", bmp: "image/bmp", ico: "image/x-icon",
+  tif: "image/tiff", tiff: "image/tiff", avif: "image/avif",
+};
+
+/** Files TypeToTeX can show read-only: images and PDFs. */
+export function viewKind(p: string): "image" | "pdf" | null {
+  const ext = extension(p);
+  if (ext === "pdf") return "pdf";
+  return ext in IMAGE_TYPES ? "image" : null;
+}
+
+export const imageMime = (p: string) => IMAGE_TYPES[extension(p)] ?? "application/octet-stream";

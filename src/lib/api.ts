@@ -156,6 +156,14 @@ export async function pickFolder(title = "Open a LaTeX project folder"): Promise
   return typeof picked === "string" ? picked : null;
 }
 
+/** Ask the user for files, or folders when `folders` is true, to copy into the project. */
+export async function pickUploads(folders: boolean): Promise<string[]> {
+  if (!inDesktopApp) return [];
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({ multiple: true, directory: folders, title: folders ? "Upload folders" : "Upload files" });
+  return picked === null ? [] : Array.isArray(picked) ? picked : [picked];
+}
+
 /** Open a web page in the user's browser. */
 export async function openExternal(url: string) {
   if (!inDesktopApp) return void window.open(url, "_blank", "noopener");

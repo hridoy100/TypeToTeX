@@ -29,6 +29,8 @@ Blue light has a larger $n$ than red light, so it bends more.
 We measured the angle for six colours, using the rule from
 Section~\ref{sec:refraction}.
 `],
+  ["figures/prism.svg", `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 480 300"><rect width="480" height="300" fill="#fff"/><path d="M240 40 360 250H120z" fill="#dbeafe" stroke="#1e3a8a" stroke-width="3"/><path d="M20 170 190 150" stroke="#111" stroke-width="4"/>${["#ef4444","#f97316","#eab308","#22c55e","#3b82f6","#8b5cf6"].map((c, i) => `<path d="M290 150 470 ${170 + i * 18}" stroke="${c}" stroke-width="4"/>`).join("")}</svg>`],
+  ["figures/spectrum.pdf", ""],
   ["refs.bib", "@book{knuth1984,\n  title={The TeXbook},\n  author={Knuth, Donald},\n  year={1984}\n}\n"],
 ]);
 const dirs = new Set<string>(["chapters", "figures"]);
@@ -143,6 +145,7 @@ export async function demoBackend<T>(cmd: string, a: Record<string, any>): Promi
     case "cancel_compile": return r(undefined);
     case "clean_build": return r(undefined);
     case "read_binary": {
+      if (String(a.path).endsWith(".svg")) return r(new TextEncoder().encode(files.get(a.path) ?? "").buffer);
       const { default: url } = await import("./demo-assets/sample.pdf?url");
       return r(await (await fetch(url)).arrayBuffer());
     }

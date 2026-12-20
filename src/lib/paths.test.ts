@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { basename, dirname, isEditable, joinPath, movedPath, validName } from "./paths";
+import { basename, dirname, imageMime, isEditable, viewKind, joinPath, movedPath, validName } from "./paths";
 
 describe("paths", () => {
   it("splits and joins", () => {
@@ -29,5 +29,13 @@ describe("paths", () => {
     expect(validName("  ")).not.toBeNull();
     expect(validName("a/b")).not.toBeNull();
     expect(validName("..")).not.toBeNull();
+  });
+  it("knows which files it can view", () => {
+    expect(viewKind("figs/plot.PNG")).toBe("image");
+    expect(viewKind("a.jpeg")).toBe("image");
+    expect(viewKind("out/figure.pdf")).toBe("pdf");
+    expect(viewKind("main.tex")).toBe(null);
+    expect(viewKind("logo.eps")).toBe(null);
+    expect(imageMime("x.svg")).toBe("image/svg+xml");
   });
 });

@@ -6,6 +6,8 @@
 - Ctrl+S and Ctrl+Enter in the editor no longer compile twice.
 
 - Layouts: editor and PDF side by side, stacked (editor above PDF), editor only or PDF only. Pick one from the Layout menu in the top bar, the command palette, or Ctrl/⌘+Alt+1 to 4. The divider drags in both directions, double-clicks back to an even split, works with the arrow keys, and remembers its position.
+- Upload files or whole folders from the file tree: right-click a folder or file and pick Upload files or Upload folder, or use the upload button above the tree. They're copied into that folder.
+- Images (PNG, JPG, SVG, GIF, WebP and more) and PDFs open in a read-only viewer tab from the file tree, with fit, zoom and actual size. They reload when the file changes on disk.
 - TeX installed without admin rights is found: TinyTeX in your home folder, or TeX Live under ~/texlive. TeX setup on macOS now shows a TinyTeX option that needs neither Homebrew nor a password.
 
 ## 2.2.0

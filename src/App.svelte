@@ -13,6 +13,8 @@
   import SettingsSheet from "./lib/components/SettingsSheet.svelte";
   import GitHubSheet from "./lib/components/GitHubSheet.svelte";
   import Editor from "./lib/editor/Editor.svelte";
+  import FileViewer from "./lib/components/FileViewer.svelte";
+  import { viewKind } from "./lib/paths";
   import { app } from "./lib/store.svelte";
   import { inDesktopApp, pickFolder } from "./lib/api";
   import { editorThemes, TYPETOTEX_THEME } from "./lib/editor/themes";
@@ -247,6 +249,7 @@
           <Tabs />
           <div class="editor-host">
             <Editor />
+            {#if app.active && viewKind(app.active)}<FileViewer path={app.active} />{/if}
             {#if !app.active}<p class="empty">Pick a file on the left to start writing.</p>{/if}
           </div>
           <ProblemsDrawer />
