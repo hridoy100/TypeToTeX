@@ -2,7 +2,7 @@
   // PDF preview built on pdf.js. Pages are laid out at once (so scrolling is
   // stable) but only drawn when they come near the viewport.
   import { onMount, untrack } from "svelte";
-  import { clickToPdf, pdfToScreen, scrollFor } from "../pdf/geometry";
+  import { clickToPdf, pdfToScreen, scrollFor, scrollKeeping, wheelZoomFactor } from "../pdf/geometry";
   import * as pdfjs from "pdfjs-dist";
   import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
   import type { PDFDocumentLoadingTask, PDFPageProxy, RenderTask } from "pdfjs-dist";
@@ -164,23 +164,53 @@
     });
   });
 
-  function zoom(step: number) {
-    const next = Math.min(4, Math.max(0.25, Math.round((scale + step) * 100) / 100));
+  /**
+   * Change the zoom or fit while keeping the spot under (clientX, clientY) where
+   * it is on screen: the pointer for ctrl+wheel and pinches, the middle of the
+   * view for the buttons. Without a page there, fall back to the old position.
+   */
+  function relayoutKeeping(clientX: number, clientY: number, apply: () => void) {
+    const view = scroller.getBoundingClientRect();
+    const at = { x: clientX - view.left, y: clientY - view.top };
+    const hit = [...pagesEl.children].findIndex((el) => {
+      const r = el.getBoundingClientRect();
+      return clientY >= r.top && clientY <= r.bottom;
+    });
+    const box = pagesEl.children[hit] as HTMLElement | undefined;
+    const point = box ? clickToPdf(scroller.scrollLeft + at.x, scroller.scrollTop + at.y, { left: box.offsetLeft, top: box.offsetTop }, scale) : null;
     const ratio = scroller.scrollTop / Math.max(1, scroller.scrollHeight);
-    fit = next;
+    apply();
     layout();
-    scroller.scrollTop = ratio * scroller.scrollHeight;
+    if (point && box) {
+      const to = scrollKeeping(point, { left: box.offsetLeft, top: box.offsetTop }, scale, at);
+      scroller.scrollLeft = to.left;
+      scroller.scrollTop = to.top;
+    } else {
+      scroller.scrollTop = ratio * scroller.scrollHeight;
+    }
   }
 
+  function viewCenter(): [number, number] {
+    const r = scroller.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  }
+
+  function zoomTo(next: number, at: [number, number] = viewCenter()) {
+    next = Math.min(4, Math.max(0.25, next));
+    if (next === scale && fit === next) return;
+    relayoutKeeping(at[0], at[1], () => (fit = next));
+  }
+
+  const zoom = (step: number) => zoomTo(Math.round((scale + step) * 100) / 100);
+
   function setFit(f: Fit) {
-    fit = f;
-    layout();
+    relayoutKeeping(...viewCenter(), () => (fit = f));
   }
 
   function onWheel(e: WheelEvent) {
     if (!(e.ctrlKey || e.metaKey)) return;
     e.preventDefault();
-    zoom(e.deltaY < 0 ? 0.1 : -0.1);
+    zoomTo(scale * wheelZoomFactor(e.deltaY, e.deltaMode), [e.clientX, e.clientY]);
   }
 
   onMount(() => {

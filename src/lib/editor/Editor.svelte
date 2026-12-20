@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { EditorState, EditorSelection, Compartment, type Extension } from "@codemirror/state";
-  import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection } from "@codemirror/view";
+  import { EditorState, EditorSelection, Compartment, StateEffect, StateField, type Extension } from "@codemirror/state";
+  import { EditorView, Decoration, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection } from "@codemirror/view";
   import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
   import { bracketMatching, indentOnInput } from "@codemirror/language";
   import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
@@ -12,6 +12,21 @@
   import { wrapSelection } from "./formatting";
   import { app } from "../store.svelte";
   import { themeVariables } from "./themes";
+
+  // A brief highlight on the line a jump landed on (from the PDF or the problems list).
+  const flashLine = StateEffect.define<number | null>();
+  const flashMark = Decoration.line({ class: "cm-flash-line" });
+  const flashField = StateField.define({
+    create: () => Decoration.none,
+    update(deco, tr) {
+      deco = deco.map(tr.changes);
+      for (const e of tr.effects) {
+        if (e.is(flashLine)) deco = e.value === null ? Decoration.none : Decoration.set([flashMark.range(e.value)]);
+      }
+      return deco;
+    },
+    provide: (f) => EditorView.decorations.from(f),
+  });
 
   let host: HTMLDivElement;
   let view: EditorView | undefined;
@@ -35,6 +50,7 @@
       bracketMatching(),
       closeBrackets(),
       highlightSelectionMatches(),
+      flashField,
       autocompletion({
         override: [
           latexCompletions({
@@ -112,9 +128,12 @@
     const line = view.state.doc.line(Math.min(Math.max(1, r.line), view.state.doc.lines));
     view.dispatch({
       selection: EditorSelection.cursor(line.from),
-      effects: EditorView.scrollIntoView(line.from, { y: "center" }),
+      effects: [EditorView.scrollIntoView(line.from, { y: "center" }), flashLine.of(line.from)],
     });
     view.focus();
+    const v = view;
+    const seq = r.seq;
+    setTimeout(() => { if (app.reveal?.seq === seq && v === view) v.dispatch({ effects: flashLine.of(null) }); }, 1600);
   });
 
   // An open file changed on disk: replace the text but keep undo history.
@@ -146,4 +165,12 @@
 <style>
   .editor { height: 100%; overflow: hidden; }
   .hidden { display: none; }
+  .editor :global(.cm-line.cm-flash-line) {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    animation: line-fade 1.6s ease-out forwards;
+  }
+  @keyframes line-fade {
+    0%, 60% { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+    100% { background: transparent; }
+  }
 </style>
