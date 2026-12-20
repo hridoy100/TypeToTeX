@@ -6,6 +6,7 @@
 - Much richer autocomplete: about 250 commands with argument placeholders, `\usepackage` and `\documentclass` names, your own `\newcommand` macros and `\newenvironment` / `\newtheorem` environments, and file names after `\input`, `\include`, `\includegraphics` and `\bibliography`. Suggestions open by themselves after `\ref{`, `\cite{` and similar.
 - Double-click in the PDF jumps to the right source line at every zoom level, and the line you land on is briefly highlighted. Jumping from the source to the PDF highlights the right words at any zoom too, and zooming afterwards no longer pulls you back to them.
 - Zooming with Ctrl+scroll or a trackpad pinch keeps the spot under the pointer in place; the zoom buttons and fit modes keep the middle of the view in place.
+- Multiple cursors, as in Overleaf: Alt+click (or Ctrl/⌘+click) adds a cursor, Alt+Shift+drag selects a column, Ctrl/⌘+D adds the next match, and Esc goes back to one cursor. Typing, deleting, autocomplete and Ctrl+B/I/M work at every cursor.
 
 ## 2.1.0
 

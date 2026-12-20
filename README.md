@@ -107,6 +107,10 @@ sudo apt install texlive-latex-extra texlive-fonts-recommended latexmk
 | Ctrl/⌘ B / I / M | Bold, italic, inline math (press again to undo) |
 | Ctrl/⌘ Alt J | Show the current line in the PDF |
 | Double-click PDF | Go to the source line |
+| Alt click (or Ctrl/⌘ click) | Add another cursor; click it again to remove it |
+| Alt Shift drag | Select a column, with a cursor on every line |
+| Ctrl/⌘ D | Add the next match of the selection as another cursor |
+| Esc | Back to a single cursor |
 | Ctrl/⌘ F | Find and replace |
 | Ctrl/⌘ O | Open a project folder |
 | Ctrl/⌘ , | Settings |
