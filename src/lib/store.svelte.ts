@@ -319,6 +319,14 @@ class AppStore {
     this.attempt(() => api.saveProjectConfig({ mainFile: this.mainFile, engine: this.engine }));
   }
 
+  /** Every .tex file in the project, for choosing the main document. */
+  get texFiles(): string[] {
+    const out: string[] = [];
+    const walk = (entries: Entry[]) => { for (const e of entries) e.children ? walk(e.children) : e.name.endsWith(".tex") && out.push(e.path); };
+    walk(this.tree);
+    return out;
+  }
+
   setMainFile(path: string) {
     this.mainFile = path;
     this.saveConfig();

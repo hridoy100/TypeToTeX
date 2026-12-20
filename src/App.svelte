@@ -101,7 +101,7 @@
       );
       if (app.active?.endsWith(".tex") && app.active !== app.mainFile) {
         const path = app.active;
-        list.push({ id: "main", title: `Compile ${path} as the main document`, run: () => app.setMainFile(path) });
+        list.push({ id: "main", title: `Set ${path} as the main document`, run: () => app.setMainFile(path) });
       }
     }
     return list;
