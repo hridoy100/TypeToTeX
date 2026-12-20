@@ -27,7 +27,8 @@
 
 ## See TypeToTeX in action
 
-https://github.com/user-attachments/assets/fa870c64-7f5a-4409-9c86-19701a10fd17
+[https://github.com/user-attachments/assets/fa870c64-7f5a-4409-9c86-19701a10fd17
+](https://github.com/user-attachments/assets/e3d0ba7e-a8b4-4756-9c32-89addd52d2a4)
 
 <p align="center"><sub>Compile with Ctrl+Enter, format with Ctrl+I and Ctrl+B, autocomplete a reference, double-click the PDF to jump to the source, Ctrl+Alt+J to jump back, and Ctrl+K for every command.</sub></p>
 
