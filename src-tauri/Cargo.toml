@@ -4,7 +4,7 @@ version = "2.1.0"
 description = "TypeToTeX: a fast, offline LaTeX editor"
 authors = ["Raihanul Alam Hridoy <raihanul.hridoy100@gmail.com>"]
 license = "PolyForm-Noncommercial-1.0.0"
-repository = "https://github.com/hridoy100/TypeTeX"
+repository = "https://github.com/hridoy100/TypeToTeX"
 edition = "2021"
 rust-version = "1.77"
 
