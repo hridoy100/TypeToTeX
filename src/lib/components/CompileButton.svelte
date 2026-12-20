@@ -54,16 +54,13 @@
         </button>
       {/each}
       <hr />
-      <p class="head">Main document</p>
-      <div class="mains">
-        {#each app.texFiles as f (f)}
-          <button role="menuitemradio" aria-checked={app.mainFile === f} class:on={app.mainFile === f} title={f} onclick={() => { app.setMainFile(f); open = false; }}>
-            <span class="dot"></span><span class="text"><strong class="file">{f}</strong></span>
-          </button>
-        {:else}
-          <p class="none">No .tex files in this project yet.</p>
-        {/each}
-      </div>
+      <label class="mainpick">
+        <span class="head">Main document</span>
+        <select value={app.mainFile ?? ""} onchange={(e) => app.setMainFile(e.currentTarget.value)} disabled={!app.texFiles.length}>
+          {#if !app.texFiles.length}<option value="">No .tex files yet</option>{/if}
+          {#each app.texFiles as f (f)}<option value={f}>{f}</option>{/each}
+        </select>
+      </label>
       <hr />
       <button role="menuitemcheckbox" aria-checked={app.settings.compileOnSave} onclick={() => app.updateSettings({ compileOnSave: !app.settings.compileOnSave })}>
         <span class="box">{app.settings.compileOnSave ? "✓" : ""}</span>
@@ -103,8 +100,8 @@
   .on .dot { border: 4px solid var(--accent); }
   .on strong { color: var(--accent); }
   .box { width: 14px; height: 14px; margin-top: 2px; flex: none; border-radius: 4px; border: 1.5px solid var(--rule); display: grid; place-items: center; font-size: 10px; color: var(--accent); }
-  .mains { max-height: 168px; overflow: auto; }
-  .file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 270px; }
-  .none { margin: 2px 8px 6px; font-size: 12px; color: var(--ink-faint); }
+  .mainpick { display: flex; flex-direction: column; gap: 6px; padding: 2px 8px 6px; }
+  .mainpick .head { margin: 2px 0 0; }
+  .mainpick select { width: 100%; height: 30px; padding: 0 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); color: var(--ink); font: inherit; }
   hr { border: 0; border-top: 1px solid var(--rule); margin: 6px 4px; }
 </style>
