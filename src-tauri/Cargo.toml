@@ -1,6 +1,6 @@
 [package]
 name = "typetotex"
-version = "2.1.0"
+version = "2.2.0"
 description = "TypeToTeX: a fast, offline LaTeX editor"
 authors = ["Raihanul Alam Hridoy <raihanul.hridoy100@gmail.com>"]
 license = "PolyForm-Noncommercial-1.0.0"
