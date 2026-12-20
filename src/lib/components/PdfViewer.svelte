@@ -1,7 +1,8 @@
 <script lang="ts">
   // PDF preview built on pdf.js. Pages are laid out at once (so scrolling is
   // stable) but only drawn when they come near the viewport.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
+  import { clickToPdf, pdfToScreen, scrollFor } from "../pdf/geometry";
   import * as pdfjs from "pdfjs-dist";
   import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
   import type { PDFDocumentLoadingTask, PDFPageProxy, RenderTask } from "pdfjs-dist";
@@ -21,6 +22,8 @@
   let fit = $state<Fit>("width");
   let scale = $state(1);
   let loadError = $state<string | null>(null);
+  /** Bumped on every layout, so anything placed over the pages is recomputed. */
+  let layoutSeq = $state(0);
   const tasks = new Map<number, RenderTask>();
   const drawnAt = new Map<number, number>(); // page index -> scale it was drawn at
   let observer: IntersectionObserver;
@@ -84,6 +87,7 @@
       box.style.height = `${vp.height}px`;
       observer.observe(box);
     });
+    layoutSeq++;
   }
 
   function draw(i: number) {
@@ -122,29 +126,42 @@
   function onDblClick(e: MouseEvent) {
     const box = (e.target as HTMLElement).closest<HTMLElement>(".page");
     if (!box) return;
-    const rect = box.getBoundingClientRect();
-    const page = Number(box.dataset.index) + 1;
-    app.syncToSource(page, (e.clientX - rect.left) / scale, (e.clientY - rect.top) / scale);
+    // The box is exactly the page at the current zoom, so its rect maps straight to PDF points.
+    const { x, y } = clickToPdf(e.clientX, e.clientY, box.getBoundingClientRect(), scale);
+    app.syncToSource(Number(box.dataset.index) + 1, x, y);
   }
 
-  // Scroll to and briefly flash the area a source line was typeset into.
-  let flash = $state<{ left: number; top: number; width: number; height: number; key: number } | null>(null);
+  // Briefly flash the area a source line was typeset into. The target is kept
+  // in PDF points and placed from the current zoom, so it stays on the line
+  // when you zoom, refit or the PDF is rebuilt while it shows.
+  let target = $state<{ page: number; x: number; y: number; width: number; height: number; key: number } | null>(null);
+
+  function placed(t: NonNullable<typeof target>) {
+    const box = pagesEl?.children[t.page - 1] as HTMLElement | undefined;
+    if (!box) return null;
+    return pdfToScreen(t, { left: box.offsetLeft, top: box.offsetTop }, scale);
+  }
+
+  const flash = $derived.by(() => {
+    layoutSeq; // re-place after every layout
+    return target ? placed(target) : null;
+  });
+
   $effect(() => {
     const t = app.pdfTarget;
-    if (!t || !pages.length) return;
-    const box = pagesEl.children[t.page - 1] as HTMLElement | undefined;
-    if (!box) return;
-    const pad = 4;
-    const area = {
-      left: box.offsetLeft + t.x * scale - pad,
-      top: box.offsetTop + t.y * scale - pad,
-      width: Math.max(t.width * scale, 40) + pad * 2,
-      height: Math.max(t.height * scale, 12) + pad * 2,
-    };
-    scroller.scrollTo({ top: area.top - scroller.clientHeight / 3, behavior: "smooth" });
-    flash = { ...area, key: t.seq };
-    const seq = t.seq;
-    setTimeout(() => { if (flash?.key === seq) flash = null; }, 1600);
+    if (!t) return;
+    // Only a new jump scrolls; zooming afterwards must not pull the view back.
+    untrack(() => {
+      if (!pages.length) return;
+      target = { ...t, key: t.seq };
+      const area = placed(target);
+      if (area) {
+        const to = scrollFor(area, { width: scroller.clientWidth, height: scroller.clientHeight, scrollLeft: scroller.scrollLeft });
+        scroller.scrollTo({ ...to, behavior: "smooth" });
+      }
+      const seq = t.seq;
+      setTimeout(() => { if (target?.key === seq) target = null; }, 1600);
+    });
   });
 
   function zoom(step: number) {
@@ -208,7 +225,7 @@
   <div class="scroller" bind:this={scroller} onscroll={onScroll} onwheel={onWheel} ondblclick={onDblClick} title="Double-click to jump to the source">
     <div class="pages-wrap" bind:this={pagesEl}></div>
     {#if flash}
-      {#key flash.key}
+      {#key target?.key}
         <div class="flash" style:left="{flash.left}px" style:top="{flash.top}px" style:width="{flash.width}px" style:height="{flash.height}px"></div>
       {/key}
     {/if}
