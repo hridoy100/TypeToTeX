@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Projects linked to GitHub can sync by themselves: within seconds of a save, and every minute otherwise (every 30 seconds while a co-author is here). New links start with this on. For projects you linked before, turn on Sync automatically in the GitHub window.
+- When you and a co-author edit different lines of a file, both edits are combined. When you change the same lines, both versions are shown side by side with Keep mine, Keep theirs and Keep both. This replaces the "(GitHub)" copies.
+- Share: invite people by GitHub username and choose whether they can edit, comment or only view. Open a shared project from the start screen, where you can also accept invitations.
+- Review: select text and press Comment (Ctrl+Alt+M). Reply, resolve and reopen in the new Review panel. Comments are kept as issues in the project's repository, so they also work on github.com and by email.
+- See who else has the project open and which file they're in.
+- A co-author's changes appear in open files without moving your cursor, and undo only undoes your own edits. Unsaved edits are combined with a version that arrives on disk instead of overwriting it.
+- Syncing no longer deletes your files if the repository was deleted or you lost access to it, and leaves hidden files on GitHub, such as .gitignore, alone.
 - In Settings › Sounds, preview and enable typing sounds, compile chimes, error tones and a cheer for every 100 words you write. All start off and share a volume slider.
 - Choose from five synthesized keyboards (Clicky, Tactile, Deep, Typewriter and Laptop) and two recorded keyboards (Leopold FC660M with Cherry MX Brown switches and Rainy 75). Both recordings work offline.
 - Swap the editor and PDF: put the PDF on the left, or on top in the stacked layout. Turn it on in the layout menu, from the command palette, or with Ctrl+Alt+0. The divider, its arrow buttons and the keyboard resize follow the swap.

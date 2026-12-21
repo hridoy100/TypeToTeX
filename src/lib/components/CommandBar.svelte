@@ -4,9 +4,11 @@
   import { fileManagerName, pickFolder, revealInFolder } from "../api";
   import type { Layout } from "../layout";
   import LayoutMenu from "./LayoutMenu.svelte";
+  import Avatar from "./Avatar.svelte";
+  import { collab } from "../collab.svelte";
   import CompileButton from "./CompileButton.svelte";
 
-  let { dark, onToggleTheme, onPalette, onSettings, onGitHub, layout, onLayout }: { layout: Layout; onLayout: (l: Layout) => void; dark: boolean; onToggleTheme: () => void; onPalette: () => void; onSettings: () => void; onGitHub: () => void } = $props();
+  let { dark, onToggleTheme, onPalette, onSettings, onGitHub, onShare, onConflicts, layout, onLayout }: { layout: Layout; onLayout: (l: Layout) => void; dark: boolean; onToggleTheme: () => void; onPalette: () => void; onSettings: () => void; onGitHub: () => void; onShare: () => void; onConflicts: () => void } = $props();
 
   async function openFolder() {
     const path = await pickFolder();
@@ -23,6 +25,14 @@
     projectMenu = false;
     action();
   }
+
+  const syncTitle = $derived.by(() => {
+    const l = app.github.link;
+    if (!l) return "";
+    const where = `${l.owner}/${l.repo} (${l.branch})`;
+    if (app.syncError) return `${app.syncError} Click to try again.`;
+    return `${l.auto ? `Syncs with ${where} by itself. Click to sync now.` : `Sync with ${where}.`} Right-click for GitHub options.`;
+  });
 
   async function copyPath() {
     await navigator.clipboard.writeText(app.project!.root);
@@ -66,15 +76,26 @@
 
   <div class="right">
     {#if app.project}
+      {#each collab.peers.slice(0, 4) as p (p.login)}
+        <Avatar login={p.login} title={p.file ? `${p.login} is in ${p.file}` : `${p.login} has this project open`} onclick={p.file ? () => app.openFile(p.file!) : undefined} />
+      {/each}
+      {#if collab.peers.length > 4}<span class="more">+{collab.peers.length - 4}</span>{/if}
+      {#if !app.canEdit}<span class="role" title="Set by the project's owner">{app.role === "view" ? "View only" : "Can comment"}</span>{/if}
+      {#if app.conflicts.length}
+        <button class="btn clash" title="You and a co-author changed the same lines of {app.conflicts.map((c) => c.path).join(', ')}" onclick={onConflicts}>
+          <Icon name="alert" /> {app.conflicts.length === 1 ? "1 conflict" : `${app.conflicts.length} conflicts`}
+        </button>
+      {/if}
       <LayoutMenu {layout} {onLayout} />
       {#if app.github.link && app.github.login}
         <button
           class="btn"
-          title="Sync with {app.github.link.owner}/{app.github.link.repo} ({app.github.link.branch}). Right-click for GitHub options."
+          title={syncTitle}
           disabled={app.syncing}
-          onclick={() => app.syncGitHub()}
+          onclick={() => collab.syncNow()}
           oncontextmenu={(e) => { e.preventDefault(); onGitHub(); }}
-        >{#if app.syncing}<span class="spin"></span>{:else}<Icon name="sync" />{/if} Sync</button>
+        >{#if app.syncing}<span class="spin"></span>{:else}<Icon name={app.syncError ? "alert" : "sync"} />{/if} {app.syncError ? "Not synced" : app.github.link.auto && app.github.link.syncedAt ? "Synced" : "Sync"}</button>
+        <button class="btn" title="Invite people and choose what they can do" onclick={onShare}><Icon name="share" /> Share</button>
       {:else}
         <button class="btn" title="Connect this project to GitHub" onclick={onGitHub}><Icon name="sync" /> GitHub</button>
       {/if}
@@ -128,6 +149,9 @@
   .sep { color: var(--ink-faint); }
   .file { color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .unsaved { font-size: 11px; color: var(--accent); }
+  .more { font-size: 12px; color: var(--ink-faint); }
+  .role { font-size: 11.5px; padding: 2px 8px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+  .clash, .clash:hover { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); white-space: nowrap; }
   .spin { width: 12px; height: 12px; border: 2px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 </style>

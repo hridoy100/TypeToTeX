@@ -2,16 +2,20 @@
   import FileTree from "./FileTree.svelte";
   import OutlinePanel from "./OutlinePanel.svelte";
 
-  let { tab = $bindable("files") }: { tab?: "files" | "outline" } = $props();
+  import ReviewPanel from "./ReviewPanel.svelte";
+  import { collab } from "../collab.svelte";
+
+  let { onShare, tab = $bindable("files") }: { tab?: "files" | "outline" | "review"; onShare: () => void } = $props();
 </script>
 
 <div class="rail">
   <div class="tabs" role="tablist">
     <button role="tab" aria-selected={tab === "files"} class:on={tab === "files"} onclick={() => (tab = "files")}>Files</button>
     <button role="tab" aria-selected={tab === "outline"} class:on={tab === "outline"} onclick={() => (tab = "outline")}>Outline</button>
+    <button role="tab" aria-selected={tab === "review"} class:on={tab === "review"} onclick={() => (tab = "review")}>Review{#if collab.openThreads.length}<span class="n">{collab.openThreads.length}</span>{/if}</button>
   </div>
   <div class="panel">
-    {#if tab === "files"}<FileTree />{:else}<OutlinePanel />{/if}
+    {#if tab === "files"}<FileTree />{:else if tab === "outline"}<OutlinePanel />{:else}<ReviewPanel {onShare} />{/if}
   </div>
 </div>
 
@@ -24,5 +28,6 @@
   }
   .tabs button:hover { color: var(--ink-soft); }
   .tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
+  .n { margin-left: 5px; padding: 0 5px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); letter-spacing: 0; }
   .panel { flex: 1; min-height: 0; }
 </style>

@@ -1,5 +1,6 @@
 // App state shared by every component, using Svelte 5 runes.
 import { api, type GitHubStatus, type SyncReport, type BuildOutcome, type Engine, type Entry, type OpenedProject, type PdfSpot, type ProjectIndex, type Settings } from "./api";
+import { settledText } from "./conflicts";
 import { isEditable, isWithin, movedPath, viewKind } from "./paths";
 import { clampSplit, isLayout } from "./layout";
 import { effectiveMode, isCompileMode, type CompileMode } from "./compileModes";
@@ -12,6 +13,12 @@ interface Buffer {
 }
 
 export type Notice = { id: number; kind: "info" | "error"; text: string };
+
+/**
+ * A file the user has to decide about. "github": it differs from the version on
+ * GitHub. "disk": unsaved edits clash with a version that just arrived on disk.
+ */
+export interface Conflict { path: string; source: "github" | "disk" }
 
 class AppStore {
   project = $state<OpenedProject | null>(null);
@@ -47,6 +54,25 @@ class AppStore {
   /** GitHub account and the open project's repository link. */
   github = $state<GitHubStatus>({ login: null, deviceFlow: false, link: null });
   syncing = $state(false);
+  /** Why the last sync failed, or null. */
+  syncError = $state<string | null>(null);
+  conflicts = $state<Conflict[]>([]);
+  /** Called after the user changes files, so background sync can run soon. */
+  onEdited: (() => void) | null = null;
+
+  /** What the user may do in this project; unshared projects are always editable. */
+  get role() {
+    return this.github.link?.role ?? "edit";
+  }
+  get canEdit() {
+    return this.role === "edit";
+  }
+
+  /** Whether files can be changed; says why not if they can't. */
+  private mayEdit(): boolean {
+    if (!this.canEdit) this.notify(this.role === "view" ? "You have view-only access to this project" : "You can comment on this project, but not change its files", "error");
+    return this.canEdit;
+  }
 
   isDirty = (path: string) => {
     const b = this.buffers[path];
@@ -96,6 +122,9 @@ class AppStore {
     const opened = await this.attempt(() => api.openProject(path));
     if (!opened) return;
     this.project = opened;
+    this.github = { ...this.github, link: null };
+    this.conflicts = [];
+    this.syncError = null;
     this.tree = opened.tree;
     this.buffers = {};
     this.openPaths = [];
@@ -107,7 +136,7 @@ class AppStore {
     this.engine = opened.config.engine;
     this.settings.recentProjects = [opened.root, ...this.settings.recentProjects.filter((p) => p !== opened.root)].slice(0, 12);
     this.refreshIndex();
-    this.refreshGitHub();
+    await this.refreshGitHub(); // before a file opens, so a read-only project never looks editable
     if (this.mainFile) {
       await this.openFile(this.mainFile);
       this.compile();
@@ -119,18 +148,37 @@ class AppStore {
     if (status) this.github = status;
   }
 
-  /** Two-way sync with the linked repository, then pick up any files that came down. */
-  async syncGitHub() {
-    if (this.syncing) return;
-    if (this.anyDirty) await this.saveAll();
+  /**
+   * Two-way sync with the linked repository, then pick up any files that came down.
+   * A background sync (`quiet`) only speaks up when the user has something to decide.
+   */
+  async syncGitHub(quiet = false) {
+    if (this.syncing || !this.project) return;
+    const root = this.project.root;
     this.syncing = true;
     try {
-      const report = await this.attempt(() => api.githubSync());
-      if (!report) return;
-      this.notify(describeSync(report), report.conflicts.length ? "error" : "info");
-      const touched = [...report.downloaded, ...report.deletedLocal, ...report.conflicts];
+      await this.saveAll();
+      let report: SyncReport;
+      try {
+        report = await api.githubSync();
+      } catch (e) {
+        if (this.project?.root !== root) return;
+        this.syncError = String(e);
+        if (!quiet) this.notify(this.syncError, "error");
+        return;
+      }
+      if (this.project?.root !== root) return; // another project was opened meanwhile
+      this.syncError = null;
+      const known = new Set(this.conflicts.map((c) => c.path));
+      const fresh = report.conflicts.filter((p) => !known.has(p));
+      this.conflicts = [...this.conflicts.filter((c) => c.source === "disk" && !report.conflicts.includes(c.path)), ...report.conflicts.map((path) => ({ path, source: "github" as const }))];
+      if (!quiet) this.notify(describeSync(report), report.conflicts.length ? "error" : "info");
+      else if (fresh.length) this.notify(`You and a co-author changed the same lines of ${fresh.join(", ")}. Choose what to keep.`, "error");
+      if (report.setAside.length) this.notify(`Your own changes were kept in ${report.setAside.join(", ")}`);
+      // A file a co-author deleted or renamed: close it, unless there are edits in it.
+      for (const p of report.deletedLocal) if (this.openPaths.includes(p) && !this.isDirty(p)) this.closeFile(p);
+      const touched = [...report.downloaded, ...report.deletedLocal, ...report.merged, ...report.setAside];
       if (touched.length) await this.onDiskChange(touched);
-      else await this.refreshTree();
       await this.refreshGitHub();
     } finally {
       this.syncing = false;
@@ -140,6 +188,8 @@ class AppStore {
   closeProject() {
     this.project = null;
     this.github = { ...this.github, link: null };
+    this.conflicts = [];
+    this.syncError = null;
     this.mainFile = null;
     this.outcome = null;
     this.pdf = null;
@@ -179,26 +229,40 @@ class AppStore {
     if (i < 0) return;
     this.openPaths.splice(i, 1);
     delete this.buffers[path];
+    this.conflicts = this.conflicts.filter((c) => c.source !== "disk" || c.path !== path);
     if (this.active === path) this.active = this.openPaths[Math.min(i, this.openPaths.length - 1)] ?? null;
   }
 
   edit(path: string, text: string) {
     const b = this.buffers[path];
-    if (b) b.text = text;
+    // The editor works with plain line breaks; keep Windows ones if the file has them.
+    if (b) b.text = b.saved.includes("\r\n") ? text.replace(/\r?\n/g, "\r\n") : text;
   }
 
   async save(path = this.active) {
-    if (!path) return;
-    const b = this.buffers[path];
-    if (!b || b.text === b.saved) return;
-    const text = b.text;
-    const ok = await this.attempt(async () => (await api.writeFile(path, text), true));
-    if (ok) b.saved = text;
+    if (!path || !this.canEdit) return;
+    for (let tries = 0; tries < 3; tries++) {
+      const b = this.buffers[path];
+      if (!b || b.text === b.saved || this.isHeld(path)) return;
+      const text = b.text;
+      const saved = await this.attempt(() => api.saveFile(path, text, b.saved));
+      if (saved === undefined) return;
+      if (saved) {
+        if (this.buffers[path]) this.buffers[path].saved = text;
+        return;
+      }
+      // A co-author's version (or another program's) got there first: combine, then save that.
+      await this.takeDiskVersion(path);
+    }
   }
+
+  /** Unsaved edits that clash with the file on disk aren't saved until the user has chosen. */
+  private isHeld = (path: string) => this.conflicts.some((c) => c.path === path && c.source === "disk");
 
   /** Save from a user action; also compiles when that setting is on. */
   async saveAndMaybeCompile(path = this.active) {
     await this.save(path);
+    this.onEdited?.();
     this.refreshIndex();
     if (this.settings.compileOnSave) this.compile();
   }
@@ -284,26 +348,55 @@ class AppStore {
         this.diskReload = { path, seq: ++this.revealSeq };
         continue;
       }
-      const b = this.buffers[path];
-      const text = await api.readFile(path).catch(() => null);
-      if (text === null) continue; // deleted or unreadable; keep what's open
-      if (!b || text === b.saved) continue;
-      if (b.text !== b.saved) {
-        this.notify(`${path} changed on disk. Your unsaved edits are kept; save to overwrite.`);
-        b.saved = text;
-        continue;
-      }
-      this.buffers[path] = { text, saved: text };
-      this.diskReload = { path, seq: ++this.revealSeq };
+      await this.takeDiskVersion(path);
     }
     if (changed.some((c) => c.endsWith(".tex") || c.endsWith(".bib"))) this.refreshIndex();
   }
 
+  private diskQueue: Promise<void> = Promise.resolve();
+
+  /** Bring a file's version on disk into the editor, keeping unsaved edits. One at a time. */
+  takeDiskVersion(path: string): Promise<void> {
+    return (this.diskQueue = this.diskQueue.then(() => this.readFromDisk(path)).catch((e) => this.notify(String(e), "error")));
+  }
+
+  private async readFromDisk(path: string) {
+    const disk = await api.readFile(path).catch(() => null);
+    if (disk === null) return; // deleted or unreadable; keep what's open
+    for (;;) {
+      const b = this.buffers[path];
+      if (!b || disk === b.saved) return;
+      const mine = b.text;
+      let text: string | null = disk;
+      if (mine !== b.saved && mine !== disk) {
+        text = settledText(await api.mergeText(b.saved, mine, disk));
+        if (this.buffers[path]?.text !== mine) continue; // typed meanwhile
+      }
+      this.conflicts = this.conflicts.filter((c) => c.path !== path || c.source !== "disk");
+      if (text === null) {
+        this.conflicts.push({ path, source: "disk" });
+        this.notify(`${path} changed on disk where you were typing. Choose what to keep.`, "error");
+        return;
+      }
+      this.settle(path, text, disk);
+      return;
+    }
+  }
+
+  /** Put merged text in the editor. `disk` is what the file holds, so later saves start from it. */
+  settle(path: string, text: string, disk: string) {
+    this.conflicts = this.conflicts.filter((c) => c.path !== path || c.source !== "disk");
+    this.buffers[path] = { text, saved: disk };
+    this.diskReload = { path, seq: ++this.revealSeq };
+  }
+
   /** Copy files from elsewhere on disk into a project folder. */
   async importFiles(sources: string[], destDir: string) {
+    if (!this.mayEdit()) return;
     const added = await this.attempt(() => api.importFiles(sources, destDir));
     if (!added) return;
     await this.refreshTree();
+    this.onEdited?.();
     this.notify(added.length === 1 ? `Added ${added[0]}` : `Added ${added.length} items to ${destDir || "the project"}`);
   }
 
@@ -387,13 +480,16 @@ class AppStore {
   }
 
   async create(path: string, isDir: boolean) {
+    if (!this.mayEdit()) return;
     const ok = await this.attempt(async () => (await api.createEntry(path, isDir), true));
     if (!ok) return;
     await this.refreshTree();
+    this.onEdited?.();
     if (!isDir) await this.openFile(path);
   }
 
   async rename(from: string, to: string) {
+    if (!this.mayEdit()) return;
     const ok = await this.attempt(async () => (await api.renameEntry(from, to), true));
     if (!ok) return;
     const buffers: Record<string, Buffer> = {};
@@ -403,13 +499,16 @@ class AppStore {
     if (this.active) this.active = movedPath(this.active, from, to);
     if (this.mainFile) this.mainFile = movedPath(this.mainFile, from, to);
     await this.refreshTree();
+    this.onEdited?.();
   }
 
   async remove(path: string) {
+    if (!this.mayEdit()) return;
     const ok = await this.attempt(async () => (await api.deleteEntry(path), true));
     if (!ok) return;
     for (const p of this.openPaths.filter((p) => isWithin(p, path))) this.closeFile(p);
     await this.refreshTree();
+    this.onEdited?.();
   }
 }
 
@@ -417,7 +516,7 @@ function treeHas(tree: Entry[], path: string): boolean {
   return tree.some((e) => e.path === path || (e.children ? treeHas(e.children, path) : false));
 }
 
-/** Pick the file to open first: main.tex if present, else the first top-level .tex file. */
+/** What a sync did, in one line. */
 export function describeSync(r: SyncReport): string {
   const sent = r.uploaded.length + r.deletedRemote.length;
   const got = r.downloaded.length + r.deletedLocal.length;
@@ -425,13 +524,15 @@ export function describeSync(r: SyncReport): string {
   const parts: string[] = [];
   if (sent) parts.push(`sent ${files(sent)}`);
   if (got) parts.push(`received ${files(got)}`);
-  let text = parts.length ? `Synced with GitHub: ${parts.join(", ")}.` : "Already up to date with GitHub.";
+  if (r.merged.length) parts.push(`combined edits in ${files(r.merged.length)}`);
+  let text = parts.length ? `Synced with GitHub: ${parts.join(", ")}.` : r.conflicts.length ? "Synced with GitHub." : "Already up to date with GitHub.";
   if (r.conflicts.length) {
-    text += ` ${files(r.conflicts.length)} changed on both sides; GitHub's version was saved next to yours as "(GitHub)".`;
+    text += ` You and a co-author changed the same lines of ${r.conflicts.join(", ")}. Choose what to keep.`;
   }
   return text;
 }
 
+/** Pick the file to open first: main.tex if present, else the first top-level .tex file. */
 export function findMainFile(tree: Entry[]): string | null {
   const top = tree.filter((e) => !e.isDir);
   const preferred = ["main.tex", "thesis.tex", "paper.tex", "report.tex"];

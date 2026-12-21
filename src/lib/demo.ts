@@ -1,5 +1,5 @@
 // In-memory stand-in for the Rust backend, used only outside the desktop app.
-import type { Entry } from "./api";
+import type { Entry, Person, Thread } from "./api";
 
 const files = new Map<string, string>([
   ["main.tex", String.raw`\documentclass[11pt]{article}
@@ -55,15 +55,49 @@ let settings = { recentProjects: ["/demo/thesis", "/demo/paper-draft"], theme: "
 
 type Hook = (cmd: string, args: Record<string, any>, files: Map<string, string>) => Promise<unknown>;
 
-const gh: { login: string | null; link: { owner: string; repo: string; branch: string; commit: string | null; syncedAt: number | null } | null; repos: Array<Record<string, unknown>> } = {
+const gh: { login: string | null; link: { owner: string; repo: string; branch: string; commit: string | null; syncedAt: number | null; auto: boolean; role: string } | null; repos: Array<Record<string, unknown>> } = {
   login: null,
   link: null,
   repos: [
-    { owner: "octocat", name: "thesis", fullName: "octocat/thesis", private: true, defaultBranch: "main", htmlUrl: "https://github.com/octocat/thesis" },
-    { owner: "octocat", name: "paper-2026", fullName: "octocat/paper-2026", private: false, defaultBranch: "main", htmlUrl: "https://github.com/octocat/paper-2026" },
-    { owner: "lab", name: "group-notes", fullName: "lab/group-notes", private: true, defaultBranch: "master", htmlUrl: "https://github.com/lab/group-notes" },
+    { owner: "octocat", name: "thesis", fullName: "octocat/thesis", private: true, defaultBranch: "main", htmlUrl: "https://github.com/octocat/thesis", canPush: true },
+    { owner: "octocat", name: "paper-2026", fullName: "octocat/paper-2026", private: false, defaultBranch: "main", htmlUrl: "https://github.com/octocat/paper-2026", canPush: true },
+    { owner: "lab", name: "group-notes", fullName: "lab/group-notes", private: true, defaultBranch: "master", htmlUrl: "https://github.com/lab/group-notes", canPush: true },
   ],
 };
+
+// Pretend co-authors, so sharing and review can be tried in the browser.
+let people: Person[] = [
+  { login: "octocat", role: "edit", admin: true, invitation: null },
+  { login: "ada-l", role: "edit", admin: false, invitation: null },
+  { login: "prof-curie", role: "comment", admin: false, invitation: null },
+];
+const threads: Thread[] = [{
+  number: 1, resolved: false, url: "https://github.com/octocat/thesis/issues/1", author: "prof-curie", at: new Date(Date.now() - 42 * 60000).toISOString(),
+  anchor: { path: "main.tex", line: 15, quote: "refractive index $n$ of the glass", before: "", after: "" },
+  body: "Say which glass this is. The index differs a lot between types.",
+  replies: { 1: { author: "ada-l", body: "It was BK7. I'll add it here.", at: new Date(Date.now() - 12 * 60000).toISOString() } },
+}];
+
+function demoCollab(cmd: string, a: Record<string, any>): unknown {
+  const now = new Date().toISOString();
+  const me = gh.login ?? "octocat";
+  switch (cmd) {
+    case "set_auto": gh.link = { ...gh.link!, auto: a.auto }; return;
+    case "team": return { people: [...people], canManage: true, org: false, private: true };
+    case "invite": people.push({ login: a.login, role: a.role, admin: false, invitation: Date.now() }); return;
+    case "set_role": people = people.map((p) => (p.login === a.login ? { ...p, role: a.role } : p)); return;
+    case "remove_person": people = people.filter((p) => p.login !== a.login); return;
+    case "invitations": return [];
+    case "accept_invitation": case "announce": case "leave": return;
+    case "join": gh.link = { owner: a.owner, repo: a.repo, branch: a.branch, commit: null, syncedAt: null, auto: true, role: "edit" }; return `/demo/${a.repo}`;
+    case "peers": return { peers: [{ login: "ada-l", file: "chapters/method.tex", at: now }], now };
+    case "comments": case "saved_comments": return structuredClone(threads);
+    case "comment": threads.push({ number: threads.length + 1, anchor: a.anchor, author: me, body: a.body, at: now, resolved: false, url: "https://github.com", replies: {} }); return structuredClone(threads);
+    case "reply": threads.find((t) => t.number === a.number)!.replies[Date.now()] = { author: me, body: a.body, at: now }; return structuredClone(threads);
+    case "set_resolved": threads.find((t) => t.number === a.number)!.resolved = a.resolved; return structuredClone(threads);
+  }
+  throw `unknown command ${cmd}`;
+}
 
 export async function demoBackend<T>(cmd: string, a: Record<string, any>): Promise<T> {
   const r = (v: unknown) => v as T;
@@ -101,6 +135,9 @@ export async function demoBackend<T>(cmd: string, a: Record<string, any>): Promi
       if (!files.has(a.path)) throw `${a.path} was not found`;
       return r(files.get(a.path));
     case "write_file": files.set(a.path, a.contents); return r(undefined);
+    case "save_file": files.set(a.path, a.contents); return r(true);
+    case "merge_text": return r([{ kind: "conflict", mine: a.mine, theirs: a.theirs }]);
+    case "collab": return r(demoCollab(a.cmd, a.args));
     case "create_entry":
       if (files.has(a.path) || dirs.has(a.path)) throw `${a.path} already exists`;
       a.isDir ? dirs.add(a.path) : files.set(a.path, "");
@@ -159,17 +196,17 @@ export async function demoBackend<T>(cmd: string, a: Record<string, any>): Promi
     case "github_sign_out": gh.login = null; return r(undefined);
     case "github_repos": return r(gh.repos);
     case "github_create_repo": {
-      const repo = { owner: "octocat", name: a.name, fullName: `octocat/${a.name}`, private: a.private, defaultBranch: "main", htmlUrl: `https://github.com/octocat/${a.name}` };
+      const repo = { owner: "octocat", name: a.name, fullName: `octocat/${a.name}`, private: a.private, defaultBranch: "main", htmlUrl: `https://github.com/octocat/${a.name}`, canPush: true };
       gh.repos.unshift(repo);
       return r(repo);
     }
-    case "github_link": gh.link = { owner: a.owner, repo: a.repo, branch: a.branch, commit: null, syncedAt: null }; return r(gh.link);
+    case "github_link": gh.link = { owner: a.owner, repo: a.repo, branch: a.branch, commit: null, syncedAt: null, auto: true, role: "edit" }; return r(gh.link);
     case "github_unlink": gh.link = null; return r(undefined);
     case "github_sync": {
       await new Promise((done) => setTimeout(done, 900));
       const first = !gh.link!.commit;
       gh.link = { ...gh.link!, commit: "4f2c9e1", syncedAt: Math.floor(Date.now() / 1000) };
-      return r({ uploaded: first ? [...files.keys()] : ["main.tex"], downloaded: first ? [] : ["refs.bib"], deletedRemote: [], deletedLocal: [], conflicts: [], commit: "4f2c9e1" });
+      return r({ uploaded: first ? [...files.keys()] : [], downloaded: [], deletedRemote: [], deletedLocal: [], merged: [], conflicts: [], setAside: [], commit: "4f2c9e1" });
     }
   }
   throw `unknown command ${cmd}`;

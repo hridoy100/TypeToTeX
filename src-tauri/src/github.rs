@@ -16,6 +16,17 @@ use crate::error::{Error, Result};
 use crate::sync::{Change, Remote};
 
 const API: &str = "https://api.github.com";
+
+/// Development builds can talk to a stand-in GitHub, for trying collaboration
+/// end to end. Release builds only ever send the token to GitHub.
+fn api_base() -> String {
+    #[cfg(debug_assertions)]
+    if let Ok(url) = std::env::var("TYPETOTEX_GITHUB_API") {
+        return url;
+    }
+    API.into()
+}
+
 /// OAuth app used for "Sign in with GitHub". Set at build time; without it the
 /// app offers token sign-in only.
 /// Client ID of the TypeToTeX OAuth App (device flow). It is public, not a secret.
@@ -136,6 +147,7 @@ pub fn finish_device_flow(device_code: &str, interval: u64, expires_in: u64) -> 
 // ---------- API ----------
 
 pub struct Api {
+    base: String,
     token: String,
     http: Client,
 }
@@ -149,6 +161,8 @@ pub struct RepoInfo {
     pub private: bool,
     pub default_branch: String,
     pub html_url: String,
+    /// False for repositories shared read-only.
+    pub can_push: bool,
 }
 
 fn repo_info(v: &Value) -> RepoInfo {
@@ -159,18 +173,19 @@ fn repo_info(v: &Value) -> RepoInfo {
         private: v["private"].as_bool().unwrap_or(false),
         default_branch: v["default_branch"].as_str().unwrap_or("main").into(),
         html_url: v["html_url"].as_str().unwrap_or_default().into(),
+        can_push: v["permissions"]["push"].as_bool().unwrap_or(true),
     }
 }
 
 impl Api {
     pub fn new(token: impl Into<String>) -> Self {
-        Self { token: token.into(), http: http() }
+        Self { base: api_base(), token: token.into(), http: http() }
     }
 
     fn req(&self, method: reqwest::Method, path: &str) -> RequestBuilder {
         let req = self
             .http
-            .request(method, format!("{API}{path}"))
+            .request(method, format!("{}{path}", self.base))
             .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28");
         if self.token.is_empty() { req } else { req.bearer_auth(&self.token) }
@@ -185,19 +200,100 @@ impl Api {
         let detail = body["message"].as_str().unwrap_or("").to_string();
         Err(Error::GitHub(match status {
             StatusCode::UNAUTHORIZED => "Your GitHub sign-in has expired. Sign in again.".into(),
+            StatusCode::TOO_MANY_REQUESTS => "GitHub's rate limit was reached. Try again in a few minutes.".into(),
+            StatusCode::GONE => "Issues are turned off for this repository. Turn them on in its settings on GitHub to use comments.".into(),
             StatusCode::FORBIDDEN if detail.contains("rate limit") => "GitHub's rate limit was reached. Try again in a few minutes.".into(),
             StatusCode::FORBIDDEN | StatusCode::NOT_FOUND => {
-                format!("GitHub says: {detail}. Check that the repository exists and your account can write to it.")
+                format!("GitHub says: {detail}. Check that the repository exists and your account can use it.")
             }
             _ => format!("GitHub returned {status}: {detail}"),
         }))
     }
 
-    fn get(&self, path: &str) -> Result<Value> {
-        Ok(Self::check(self.req(reqwest::Method::GET, path).send()?)?.json()?)
+    pub fn get(&self, path: &str) -> Result<Value> {
+        Ok(self.get_dated(path)?.0)
     }
 
-    fn send(&self, method: reqwest::Method, path: &str, body: Value) -> Result<Value> {
+    /// Also returns the reply's date by GitHub's clock.
+    pub fn get_dated(&self, path: &str) -> Result<(Value, Option<String>)> {
+        let res = Self::check(self.req(reqwest::Method::GET, path).send()?)?;
+        let date = res.headers().get("date").and_then(|d| d.to_str().ok()).map(String::from);
+        Ok((res.json()?, date))
+    }
+
+    /// Every item of a list that comes in pages of 100. `path` must have a query.
+    pub fn pages(&self, path: &str, max: usize) -> Result<Vec<Value>> {
+        Ok(self.pages_dated(path, max)?.0)
+    }
+
+    /// Also returns the date of the first page.
+    pub fn pages_dated(&self, path: &str, max: usize) -> Result<(Vec<Value>, Option<String>)> {
+        let (mut all, mut first) = (Vec::new(), None);
+        for page in 1..=max {
+            let (v, date) = self.get_dated(&format!("{path}&page={page}"))?;
+            first = first.or(date);
+            let items = v.as_array().cloned().unwrap_or_default();
+            let n = items.len();
+            all.extend(items);
+            if n < 100 {
+                break;
+            }
+        }
+        Ok((all, first))
+    }
+
+    /// A change whose answer doesn't matter (and may be empty).
+    pub fn write(&self, method: reqwest::Method, path: &str, body: Option<Value>) -> Result<()> {
+        let req = self.req(method, path);
+        Self::check(match body {
+            Some(b) => req.json(&b),
+            None => req,
+        }
+        .send()?)?;
+        Ok(())
+    }
+
+    pub fn exists(&self, path: &str) -> Result<bool> {
+        let res = self.req(reqwest::Method::GET, path).send()?;
+        if res.status() == StatusCode::NOT_FOUND {
+            return Ok(false);
+        }
+        Self::check(res).map(|_| true)
+    }
+
+    /// One file on a branch, with its blob id; None if it isn't there.
+    pub fn content(&self, repo: &str, path: &str, branch: &str) -> Result<Option<(Vec<u8>, String)>> {
+        let res = self.req(reqwest::Method::GET, &format!("{repo}/contents/{}", encode_path(path))).query(&[("ref", branch)]).send()?;
+        if res.status() == StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        let v: Value = Self::check(res)?.json()?;
+        Ok(Some((decode(&v["content"])?, v["sha"].as_str().unwrap_or_default().into())))
+    }
+
+    /// Commit one file. `sha` is the version it replaces; PushRace means that was out of date.
+    pub fn put_content(&self, repo: &str, path: &str, branch: &str, content: &[u8], sha: Option<&str>, message: &str) -> Result<()> {
+        let mut body = json!({ "message": message, "content": B64.encode(content), "branch": branch });
+        if let Some(sha) = sha {
+            body["sha"] = sha.into();
+        }
+        let res = self.req(reqwest::Method::PUT, &format!("{repo}/contents/{}", encode_path(path))).json(&body).send()?;
+        if res.status() == StatusCode::CONFLICT {
+            return Err(Error::PushRace);
+        }
+        Self::check(res).map(|_| ())
+    }
+
+    /// Point an existing ref at a commit, whatever it was before. False if there is no such ref.
+    pub fn move_ref(&self, path: &str, sha: &str) -> Result<bool> {
+        let res = self.req(reqwest::Method::PATCH, path).json(&json!({ "sha": sha, "force": true })).send()?;
+        if matches!(res.status(), StatusCode::NOT_FOUND | StatusCode::UNPROCESSABLE_ENTITY) {
+            return Ok(false);
+        }
+        Self::check(res).map(|_| true)
+    }
+
+    pub fn send(&self, method: reqwest::Method, path: &str, body: Value) -> Result<Value> {
         Ok(Self::check(self.req(method, path).json(&body).send()?)?.json()?)
     }
 
@@ -205,19 +301,10 @@ impl Api {
         Ok(self.get("/user")?["login"].as_str().unwrap_or_default().to_string())
     }
 
-    /// Repositories the user can push to, most recently updated first.
+    /// Repositories the user can open, most recently updated first.
     pub fn repos(&self) -> Result<Vec<RepoInfo>> {
-        let mut out = Vec::new();
-        for page in 1..=5 {
-            let v = self.get(&format!("/user/repos?per_page=100&page={page}&sort=updated&affiliation=owner,collaborator,organization_member"))?;
-            let items = v.as_array().cloned().unwrap_or_default();
-            let n = items.len();
-            out.extend(items.iter().filter(|r| r["permissions"]["push"].as_bool().unwrap_or(true)).map(repo_info));
-            if n < 100 {
-                break;
-            }
-        }
-        Ok(out)
+        let items = self.pages("/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member", 5)?;
+        Ok(items.iter().map(repo_info).collect())
     }
 
     /// A new repository in the user's account, with a first commit so it has a branch.
@@ -277,8 +364,7 @@ impl Remote for GitHubBranch<'_> {
 
     fn blob(&self, id: &str) -> Result<Vec<u8>> {
         let v = self.api.get(&self.path(&format!("/git/blobs/{id}")))?;
-        let text: String = v["content"].as_str().unwrap_or_default().chars().filter(|c| !c.is_whitespace()).collect();
-        B64.decode(text).map_err(|e| Error::GitHub(format!("Couldn't read a file from GitHub: {e}")))
+        decode(&v["content"])
     }
 
     fn commit(&self, parent: Option<&str>, mut changes: Vec<Change>, message: &str) -> Result<String> {
@@ -335,11 +421,17 @@ impl Remote for GitHubBranch<'_> {
             self.api.req(reqwest::Method::POST, &self.path("/git/refs")).json(&json!({ "ref": format!("refs/heads/{}", self.branch), "sha": sha })).send()?
         };
         if moved.status() == StatusCode::UNPROCESSABLE_ENTITY {
-            return Err(Error::GitHub("Someone pushed to this branch during the sync. Sync again to bring in their changes.".into()));
+            return Err(Error::PushRace);
         }
         Api::check(moved)?;
         Ok(sha)
     }
+}
+
+/// GitHub sends file contents as base64 broken into lines.
+fn decode(content: &Value) -> Result<Vec<u8>> {
+    let text: String = content.as_str().unwrap_or_default().chars().filter(|c| !c.is_whitespace()).collect();
+    B64.decode(text).map_err(|e| Error::GitHub(format!("Couldn't read a file from GitHub: {e}")))
 }
 
 fn encode_path(p: &str) -> String {

@@ -108,7 +108,13 @@ export interface GitHubLink {
   branch: string;
   commit?: string | null;
   syncedAt?: number | null;
+  /** Sync in the background while the project is open. */
+  auto: boolean;
+  /** What the signed-in user may do in this project. */
+  role: Role;
 }
+/** edit: everything. comment: read and comment. view: read only. */
+export type Role = "edit" | "comment" | "view";
 export interface GitHubStatus {
   login: string | null;
   /** True when this build can sign in through the browser (OAuth device flow). */
@@ -116,15 +122,49 @@ export interface GitHubStatus {
   link: GitHubLink | null;
 }
 export interface DeviceCode { deviceCode: string; userCode: string; verificationUri: string; interval: number; expiresIn: number }
-export interface RepoInfo { owner: string; name: string; fullName: string; private: boolean; defaultBranch: string; htmlUrl: string }
+export interface RepoInfo { owner: string; name: string; fullName: string; private: boolean; defaultBranch: string; htmlUrl: string; canPush: boolean }
 export interface SyncReport {
   uploaded: string[];
   downloaded: string[];
   deletedRemote: string[];
   deletedLocal: string[];
-  /** Files changed on both sides; GitHub's copy was saved beside yours. */
+  /** Changed on both sides in different places, and combined. */
+  merged: string[];
+  /** Changed on both sides in the same place; waiting for the user to choose. */
   conflicts: string[];
+  /** Without edit access: where the user's own versions were moved to. */
+  setAside: string[];
   commit: string | null;
+}
+
+/** A stretch of a merged file: settled, or changed differently on both sides. */
+export type Chunk = { kind: "same"; text: string } | { kind: "conflict"; mine: string; theirs: string };
+export interface ConflictDetail {
+  path: string;
+  /** null when the file isn't text. */
+  chunks: Chunk[] | null;
+  mineId: string;
+  theirsId: string;
+}
+export type Choice = { keep: "text"; text: string } | { keep: "mine" | "theirs" | "both" };
+
+export interface Person { login: string; role: Role; admin: boolean; invitation: number | null }
+export interface Team { people: Person[]; canManage: boolean; org: boolean; private: boolean }
+export interface Invitation { id: number; fullName: string; inviter: string }
+export interface Peer { login: string; file: string | null; at: string }
+
+/** The text a comment is about, and a little around it to find it again. */
+export interface Anchor { path: string; line: number; quote: string; before: string; after: string }
+export interface Thread {
+  number: number;
+  anchor: Anchor;
+  author: string;
+  body: string;
+  at: string;
+  resolved: boolean;
+  url: string;
+  /** By comment id, in the order they were written. */
+  replies: Record<string, { author: string; body: string; at: string }>;
 }
 
 export const inDesktopApp = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -137,6 +177,9 @@ function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   if (inExtension) return nativeCall<T>(cmd, args ?? {});
   return demoBackend<T>(cmd, args ?? {});
 }
+
+/** Sharing, presence, conflicts and comments (src-tauri/src/collab.rs). */
+const collab = <T>(cmd: string, args: Record<string, unknown> = {}) => call<T>("collab", { cmd, args });
 
 /** Files changed on disk outside TypeToTeX. Returns a function that stops listening. */
 export function onProjectChanged(fn: (paths: string[]) => void): () => void {
@@ -154,7 +197,9 @@ export const api = {
   openProject: (path: string) => call<OpenedProject>("open_project", { path }),
   projectTree: () => call<Entry[]>("project_tree"),
   readFile: (path: string) => call<string>("read_file", { path }),
-  writeFile: (path: string, contents: string) => call<void>("write_file", { path, contents }),
+  /** Save an edit that started from `expected`. False: the file has changed on disk since, and nothing was written. */
+  saveFile: (path: string, contents: string, expected: string) => call<boolean>("save_file", { path, contents, expected }),
+  mergeText: (base: string, mine: string, theirs: string) => call<Chunk[]>("merge_text", { base, mine, theirs }),
   createEntry: (path: string, isDir: boolean) => call<void>("create_entry", { path, isDir }),
   renameEntry: (from: string, to: string) => call<void>("rename_entry", { from, to }),
   deleteEntry: (path: string) => call<void>("delete_entry", { path }),
@@ -182,6 +227,24 @@ export const api = {
   githubLink: (owner: string, repo: string, branch: string) => call<GitHubLink>("github_link", { owner, repo, branch }),
   githubUnlink: () => call<void>("github_unlink"),
   githubSync: () => call<SyncReport>("github_sync"),
+  setAutoSync: (auto: boolean) => collab<void>("set_auto", { auto }),
+  conflict: (path: string) => collab<ConflictDetail>("conflict", { path }),
+  resolveConflict: (d: ConflictDetail, choice: Choice) => collab<string[]>("resolve_conflict", { path: d.path, mineId: d.mineId, theirsId: d.theirsId, choice }),
+  team: () => collab<Team>("team"),
+  invite: (login: string, role: Role) => collab<void>("invite", { login, role }),
+  setRole: (login: string, role: Role) => collab<void>("set_role", { login, role }),
+  removePerson: (login: string, invitation: number | null) => collab<void>("remove_person", { login, invitation }),
+  invitations: () => collab<Invitation[]>("invitations"),
+  acceptInvitation: (id: number) => collab<void>("accept_invitation", { id }),
+  join: (parent: string, owner: string, repo: string, branch: string) => collab<string>("join", { parent, owner, repo, branch }),
+  announce: (file: string | null) => collab<void>("announce", { file }),
+  leave: () => collab<void>("leave"),
+  peers: () => collab<{ peers: Peer[]; now: string | null }>("peers"),
+  comments: (full: boolean) => collab<Thread[]>("comments", { full }),
+  savedComments: () => collab<Thread[]>("saved_comments"),
+  comment: (anchor: Anchor, body: string) => collab<Thread[]>("comment", { anchor, body }),
+  reply: (number: number, body: string) => collab<Thread[]>("reply", { number, body }),
+  setResolved: (number: number, resolved: boolean) => collab<Thread[]>("set_resolved", { number, resolved }),
   chromeStatus: () => call<{ browsers: string[]; extensionId: string }>("chrome_status"),
 };
 

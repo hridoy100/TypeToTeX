@@ -1,21 +1,24 @@
 //! Two-way sync between a project folder and a GitHub branch, without git.
 //!
-//! Each sync compares three views of every file by its git blob id: what was
-//! there after the last sync (the "base", kept in `.typetotex/github.json`),
+//! Each sync compares three views of every file by its git blob id: the GitHub
+//! version this computer last took in (the "base", kept in `.typetotex/github.json`),
 //! what is on disk now, and what is on the branch now. Changes on one side only
-//! are copied to the other. When both sides changed a file differently, the
-//! local copy wins on GitHub and GitHub's copy is saved next to it as
-//! "name (GitHub).ext", so nothing is lost.
+//! are copied to the other. When both sides changed a text file, edits to
+//! different lines are merged. If the same lines changed, neither side is
+//! touched: the file is reported as a conflict until the user picks what to keep.
 
 use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 
+use crate::collab::Role;
 use crate::error::{Error, Result};
-use crate::workspace::{Entry, Workspace};
+use crate::merge::{self, Chunk};
+use crate::workspace::{Entry, Workspace, SKIPPED_DIRS};
 
 const STATE_FILE: &str = ".typetotex/github.json";
+const LOCK_FILE: &str = ".typetotex/sync.lock";
 /// GitHub refuses files over 100 MB; stay well under it.
 const MAX_BYTES: u64 = 50 * 1024 * 1024;
 /// Build leftovers that should never be uploaded.
@@ -33,12 +36,32 @@ pub struct Link {
     pub owner: String,
     pub repo: String,
     pub branch: String,
-    /// Commit the last sync ended on.
+    /// The branch's commit when `files` matches it exactly, so an unchanged
+    /// branch needs no further requests. None while something is unsettled.
     pub commit: Option<String>,
-    /// Path -> blob id after the last sync.
+    /// Path -> blob id of the GitHub version last taken in here.
     pub files: BTreeMap<String, String>,
     /// Unix seconds of the last successful sync.
     pub synced_at: Option<u64>,
+    /// Sync in the background while the project is open.
+    pub auto: bool,
+    /// What the signed-in user may do here, as of `role_at` (Unix seconds).
+    pub role: Role,
+    pub role_at: u64,
+    /// Files waiting for a decision: path -> (local blob id, GitHub blob id).
+    pub conflicts: BTreeMap<String, (String, String)>,
+}
+
+/// Held while a sync or a conflict decision runs, so the desktop app and the
+/// Chrome helper never do it at the same time in one project.
+pub fn lock(ws: &Workspace) -> Result<fs::File> {
+    let path = ws.resolve(LOCK_FILE)?;
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let file = fs::OpenOptions::new().create(true).truncate(false).write(true).open(path)?;
+    file.lock()?;
+    Ok(file)
 }
 
 pub fn load_link(ws: &Workspace) -> Option<Link> {
@@ -51,8 +74,18 @@ pub fn save_link(ws: &Workspace, link: &Link) -> Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
-    fs::write(path, serde_json::to_string_pretty(link)?)?;
+    // Replace in one step, so a crash or another reader never sees half a file.
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, serde_json::to_string_pretty(link)?)?;
+    fs::rename(tmp, path)?;
     Ok(())
+}
+
+/// Link a project to a branch. Linking is asking to sync, so it stays in sync by itself.
+pub fn new_link(ws: &Workspace, owner: String, repo: String, branch: String) -> Result<Link> {
+    let link = Link { owner, repo, branch, auto: true, ..Default::default() };
+    save_link(ws, &link)?;
+    Ok(link)
 }
 
 pub fn remove_link(ws: &Workspace) -> Result<()> {
@@ -71,20 +104,24 @@ pub fn blob_id(content: &[u8]) -> String {
     h.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Files that never sync: build leftovers, and anything the file tree hides
+/// (its deletion or absence here would otherwise look like the user's doing).
 fn skipped(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
-    SKIPPED_NAMES.contains(&name) || SKIPPED_EXTENSIONS.iter().any(|ext| name.ends_with(&format!(".{ext}")))
+    let hidden = |part: &str| part != ".latexmkrc" && (part.starts_with('.') || SKIPPED_DIRS.contains(&part));
+    path.split('/').any(hidden) || SKIPPED_NAMES.contains(&name) || SKIPPED_EXTENSIONS.iter().any(|ext| name.ends_with(&format!(".{ext}")))
 }
 
-/// Every syncable file on disk, with its blob id.
-pub fn local_files(ws: &Workspace) -> Result<BTreeMap<String, String>> {
-    fn walk(ws: &Workspace, entries: &[Entry], out: &mut BTreeMap<String, String>) -> Result<()> {
+/// Every syncable file on disk with its blob id, and the paths too large to sync.
+fn local_files(ws: &Workspace) -> Result<(BTreeMap<String, String>, BTreeSet<String>)> {
+    fn walk(ws: &Workspace, entries: &[Entry], out: &mut BTreeMap<String, String>, large: &mut BTreeSet<String>) -> Result<()> {
         for e in entries {
             if let Some(children) = &e.children {
-                walk(ws, children, out)?;
+                walk(ws, children, out, large)?;
             } else if !skipped(&e.path) {
                 let full = ws.resolve(&e.path)?;
                 if full.metadata().map(|m| m.len() > MAX_BYTES).unwrap_or(true) {
+                    large.insert(e.path.clone());
                     continue;
                 }
                 out.insert(e.path.clone(), blob_id(&fs::read(full)?));
@@ -92,9 +129,9 @@ pub fn local_files(ws: &Workspace) -> Result<BTreeMap<String, String>> {
         }
         Ok(())
     }
-    let mut out = BTreeMap::new();
-    walk(ws, &ws.tree()?, &mut out)?;
-    Ok(out)
+    let (mut out, mut large) = (BTreeMap::new(), BTreeSet::new());
+    walk(ws, &ws.tree()?, &mut out, &mut large)?;
+    Ok((out, large))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -107,7 +144,7 @@ pub enum Action {
     Download(String),
     /// Delete the local file (it was deleted on GitHub).
     DeleteLocal(String),
-    /// Both sides changed: upload local, and save GitHub's copy beside it.
+    /// Both sides changed it differently.
     Conflict(String),
 }
 
@@ -145,16 +182,27 @@ pub fn plan(
     actions
 }
 
-/// Where GitHub's side of a conflict is saved: "chapters/intro (GitHub).tex".
-pub fn conflict_copy_path(path: &str) -> String {
+/// A name for a second version of a file: "chapters/intro (GitHub).tex".
+fn copy_path(path: &str, label: &str) -> String {
     let (dir, name) = match path.rfind('/') {
         Some(i) => (&path[..=i], &path[i + 1..]),
         None => ("", path),
     };
     match name.rfind('.') {
-        Some(dot) if dot > 0 => format!("{dir}{} (GitHub){}", &name[..dot], &name[dot..]),
-        _ => format!("{dir}{name} (GitHub)"),
+        Some(dot) if dot > 0 => format!("{dir}{} ({label}){}", &name[..dot], &name[dot..]),
+        _ => format!("{dir}{name} ({label})"),
     }
+}
+
+/// The first such name that isn't taken: "(GitHub)", "(GitHub 2)"...
+fn free_copy_path(ws: &Workspace, path: &str, label: &str) -> Result<String> {
+    let mut candidate = copy_path(path, label);
+    let mut n = 2;
+    while ws.resolve(&candidate)?.exists() {
+        candidate = copy_path(path, &format!("{label} {n}"));
+        n += 1;
+    }
+    Ok(candidate)
 }
 
 /// A file change to commit: new contents, or None to delete.
@@ -181,71 +229,253 @@ pub struct SyncReport {
     pub downloaded: Vec<String>,
     pub deleted_remote: Vec<String>,
     pub deleted_local: Vec<String>,
-    /// Files both sides changed; GitHub's copy was saved beside each one.
+    /// Changed on both sides in different places, and combined here.
+    pub merged: Vec<String>,
+    /// Changed on both sides in the same place; waiting for the user to choose.
     pub conflicts: Vec<String>,
+    /// Read-only access: the user's own version was moved to these files.
+    pub set_aside: Vec<String>,
     pub commit: Option<String>,
 }
 
-pub fn run(ws: &Workspace, link: &mut Link, remote: &dyn Remote) -> Result<SyncReport> {
-    let head = remote.head()?;
-    let remote_files = match &head {
+fn local_id(ws: &Workspace, path: &str) -> Result<Option<String>> {
+    match fs::read(ws.resolve(path)?) {
+        Ok(bytes) => Ok(Some(blob_id(&bytes))),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.into()),
+    }
+}
+
+fn as_text(bytes: &[u8]) -> Option<&str> {
+    std::str::from_utf8(bytes).ok().filter(|t| !t.contains('\0'))
+}
+
+/// Both versions of a text file as chunks, or None if either isn't text.
+fn merge_versions(remote: &dyn Remote, base: Option<&String>, mine: &[u8], theirs: &[u8]) -> Result<Option<Vec<Chunk>>> {
+    let (Some(m), Some(t)) = (as_text(mine), as_text(theirs)) else { return Ok(None) };
+    let base = match base {
+        Some(id) => Some(remote.blob(id)?),
+        None => None,
+    };
+    Ok(Some(match base.as_deref().and_then(as_text) {
+        Some(b) => merge::merge(b, m, t),
+        None => merge::compare(m, t),
+    }))
+}
+
+/// Bring both sides together. `head` is the branch's current commit.
+///
+/// Files here are only replaced if they still are what was compared, so an edit
+/// saved while the sync runs is never lost; the next sync picks it up.
+pub fn run(ws: &Workspace, link: &mut Link, remote: &dyn Remote, head: Option<String>) -> Result<SyncReport> {
+    let can_edit = link.role == Role::Edit;
+    if head.is_none() && !link.files.is_empty() {
+        // Losing access looks the same as a missing branch. Never treat it as "everything was deleted".
+        return Err(Error::GitHub(format!(
+            "{}/{} ({}) can't be found on GitHub. It may have been deleted or renamed, or you no longer have access. Your files here are untouched.",
+            link.owner, link.repo, link.branch
+        )));
+    }
+    let (mut local, large) = local_files(ws)?;
+    if local.is_empty() && !link.files.is_empty() {
+        return Err(Error::GitHub("The project folder is empty, so syncing would delete everything on GitHub. Restore the files, or unlink the project.".into()));
+    }
+    let mut remote_files: BTreeMap<String, String> = match &head {
+        Some(c) if link.commit.as_ref() == Some(c) => link.files.clone(),
         Some(c) => remote.files(c)?.into_iter().filter(|(p, _)| !skipped(p)).collect(),
         None => BTreeMap::new(),
     };
-    let local = local_files(ws)?;
-    let actions = plan(&link.files, &local, &remote_files);
+    if remote_files.is_empty() && !link.files.is_empty() {
+        return Err(Error::GitHub("Every file was deleted on GitHub. Your files here are untouched. Unlink and link the project again to upload them.".into()));
+    }
+    // Too large to compare or send: leave both sides alone.
+    let mut base = link.files.clone();
+    for p in &large {
+        base.remove(p);
+        remote_files.remove(p);
+        local.remove(p);
+    }
+
     let mut report = SyncReport::default();
     let mut changes = Vec::new();
+    let mut conflicts = BTreeMap::new();
+    let actions = plan(&base, &local, &remote_files);
+    link.commit = None;
+    link.files.retain(|p, _| local.contains_key(p) || remote_files.contains_key(p));
+    for (p, id) in &local {
+        if remote_files.get(p) == Some(id) {
+            link.files.insert(p.clone(), id.clone());
+        }
+    }
 
     for action in &actions {
         match action {
             Action::Download(p) => {
                 let content = remote.blob(&remote_files[p])?;
+                if local_id(ws, p)?.as_ref() != local.get(p) {
+                    continue; // saved here a moment ago
+                }
                 write_file(ws, p, &content)?;
+                link.files.insert(p.clone(), remote_files[p].clone());
                 report.downloaded.push(p.clone());
             }
             Action::DeleteLocal(p) => {
-                let full = ws.resolve(p)?;
-                if full.exists() {
-                    fs::remove_file(full)?;
+                if local_id(ws, p)?.as_ref() == local.get(p) {
+                    fs::remove_file(ws.resolve(p)?)?;
+                    link.files.remove(p);
+                    report.deleted_local.push(p.clone());
                 }
-                report.deleted_local.push(p.clone());
             }
-            Action::Upload(p) => {
-                changes.push(Change { path: p.clone(), content: Some(fs::read(ws.resolve(p)?)?) });
-                report.uploaded.push(p.clone());
+            Action::Upload(p) if can_edit => {
+                if let Ok(content) = fs::read(ws.resolve(p)?) {
+                    changes.push(Change { path: p.clone(), content: Some(content) });
+                    report.uploaded.push(p.clone());
+                }
             }
-            Action::DeleteRemote(p) => {
+            Action::DeleteRemote(p) if can_edit => {
                 changes.push(Change { path: p.clone(), content: None });
                 report.deleted_remote.push(p.clone());
             }
+            Action::Upload(_) | Action::DeleteRemote(_) => {}
             Action::Conflict(p) => {
-                let theirs = remote.blob(&remote_files[p])?;
-                write_file(ws, &conflict_copy_path(p), &theirs)?;
-                changes.push(Change { path: p.clone(), content: Some(fs::read(ws.resolve(p)?)?) });
-                report.conflicts.push(p.clone());
+                let ids = (local[p].clone(), remote_files[p].clone());
+                if can_edit && link.conflicts.get(p) == Some(&ids) {
+                    // Still the same two versions as last time.
+                    report.conflicts.push(p.clone());
+                    conflicts.insert(p.clone(), ids);
+                    continue;
+                }
+                let mine = fs::read(ws.resolve(p)?)?;
+                if blob_id(&mine) != ids.0 {
+                    continue;
+                }
+                let theirs = remote.blob(&ids.1)?;
+                let chunks = merge_versions(remote, link.files.get(p), &mine, &theirs)?;
+                let unchanged = || Ok::<_, Error>(local_id(ws, p)?.as_ref() == Some(&ids.0));
+                if let Some(text) = chunks.as_deref().and_then(merge::settled) {
+                    if !unchanged()? {
+                        continue;
+                    }
+                    write_file(ws, p, text.as_bytes())?;
+                    link.files.insert(p.clone(), ids.1);
+                    report.merged.push(p.clone());
+                    if can_edit {
+                        changes.push(Change { path: p.clone(), content: Some(text.into_bytes()) });
+                    }
+                } else if can_edit {
+                    report.conflicts.push(p.clone());
+                    conflicts.insert(p.clone(), ids);
+                } else if unchanged()? {
+                    // Someone who can't edit follows GitHub; their own version is kept beside it.
+                    let aside = free_copy_path(ws, p, "mine")?;
+                    write_file(ws, &aside, &mine)?;
+                    write_file(ws, p, &theirs)?;
+                    link.files.insert(p.clone(), ids.1);
+                    report.downloaded.push(p.clone());
+                    report.set_aside.push(aside);
+                }
             }
         }
     }
+    link.conflicts = conflicts;
+    // What came down is recorded before anything goes up, in case that fails.
+    save_link(ws, link)?;
 
     let commit = if changes.is_empty() {
         head
     } else {
-        let message = commit_message(&report);
-        Some(remote.commit(head.as_deref(), changes, &message)?)
+        let sent: Vec<_> = changes.iter().map(|c| (c.path.clone(), c.content.as_deref().map(blob_id))).collect();
+        let commit = remote.commit(head.as_deref(), changes, &commit_message(&report))?;
+        for (p, id) in sent {
+            match id {
+                Some(id) => {
+                    link.files.insert(p.clone(), id.clone());
+                    remote_files.insert(p, id);
+                }
+                None => {
+                    link.files.remove(&p);
+                    remote_files.remove(&p);
+                }
+            }
+        }
+        Some(commit)
     };
-
-    // The new base is what both sides now share; the conflict copies are new
-    // local files that the next sync will upload.
-    link.files = local_files(ws)?
-        .into_iter()
-        .filter(|(p, _)| !report.conflicts.iter().any(|c| conflict_copy_path(c) == *p))
-        .collect();
-    link.commit = commit.clone();
-    link.synced_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs());
+    if large.is_empty() && link.files == remote_files {
+        link.commit = commit.clone();
+    }
+    link.synced_at = Some(now());
     save_link(ws, link)?;
     report.commit = commit;
     Ok(report)
+}
+
+pub fn now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+/// Both versions of a file that needs a decision.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConflictDetail {
+    pub path: String,
+    /// None when the file isn't text (an image, a PDF).
+    pub chunks: Option<Vec<Chunk>>,
+    pub mine_id: String,
+    pub theirs_id: String,
+}
+
+pub fn conflict_detail(ws: &Workspace, link: &Link, remote: &dyn Remote, path: &str) -> Result<ConflictDetail> {
+    let (_, theirs_id) = link.conflicts.get(path).ok_or_else(|| Error::GitHub(format!("{path} no longer needs a decision.")))?;
+    let mine = fs::read(ws.resolve(path)?)?;
+    let theirs = remote.blob(theirs_id)?;
+    Ok(ConflictDetail {
+        path: path.into(),
+        chunks: merge_versions(remote, link.files.get(path), &mine, &theirs)?,
+        mine_id: blob_id(&mine),
+        theirs_id: theirs_id.clone(),
+    })
+}
+
+/// What the user chose for a conflict.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", tag = "keep")]
+pub enum Choice {
+    /// The text put together from the chunks.
+    Text { text: String },
+    Mine,
+    Theirs,
+    /// Theirs is saved beside mine as "name (GitHub).ext".
+    Both,
+}
+
+/// Carry out a decision. The next sync uploads the result. Returns the changed files.
+pub fn resolve_conflict(ws: &Workspace, link: &mut Link, remote: &dyn Remote, path: &str, mine_id: &str, theirs_id: &str, choice: Choice) -> Result<Vec<String>> {
+    if local_id(ws, path)?.as_deref() != Some(mine_id) {
+        return Err(Error::GitHub(format!("{path} was edited in the meantime. Review it again.")));
+    }
+    let mut changed = Vec::new();
+    match choice {
+        Choice::Mine => {}
+        Choice::Text { text } => {
+            write_file(ws, path, text.as_bytes())?;
+            changed.push(path.to_string());
+        }
+        Choice::Theirs => {
+            write_file(ws, path, &remote.blob(theirs_id)?)?;
+            changed.push(path.to_string());
+        }
+        Choice::Both => {
+            let copy = free_copy_path(ws, path, "GitHub")?;
+            write_file(ws, &copy, &remote.blob(theirs_id)?)?;
+            changed.push(copy);
+        }
+    }
+    // GitHub's version has now been taken into account.
+    link.files.insert(path.into(), theirs_id.into());
+    link.conflicts.remove(path);
+    link.commit = None;
+    save_link(ws, link)?;
+    Ok(changed)
 }
 
 fn write_file(ws: &Workspace, rel: &str, content: &[u8]) -> Result<()> {
@@ -253,12 +483,20 @@ fn write_file(ws: &Workspace, rel: &str, content: &[u8]) -> Result<()> {
     if let Some(dir) = full.parent() {
         fs::create_dir_all(dir)?;
     }
-    fs::write(full, content)?;
+    let mut tmp = full.clone().into_os_string();
+    tmp.push(".typetotex-save");
+    fs::write(&tmp, content)?;
+    fs::rename(tmp, full)?;
     Ok(())
 }
 
 fn commit_message(r: &SyncReport) -> String {
-    let changed = r.uploaded.len() + r.conflicts.len();
+    if let ([only], []) | ([], [only]) = (&r.uploaded[..], &r.merged[..]) {
+        if r.deleted_remote.is_empty() {
+            return format!("Update {only}");
+        }
+    }
+    let changed = r.uploaded.len() + r.merged.len();
     let mut parts = Vec::new();
     if changed > 0 {
         parts.push(format!("update {changed} file{}", if changed == 1 { "" } else { "s" }));
@@ -328,10 +566,10 @@ mod tests {
 
     #[test]
     fn names_conflict_copies() {
-        assert_eq!(conflict_copy_path("main.tex"), "main (GitHub).tex");
-        assert_eq!(conflict_copy_path("chapters/intro.tex"), "chapters/intro (GitHub).tex");
-        assert_eq!(conflict_copy_path("Makefile"), "Makefile (GitHub)");
-        assert_eq!(conflict_copy_path(".latexmkrc"), ".latexmkrc (GitHub)");
+        assert_eq!(copy_path("main.tex", "GitHub"), "main (GitHub).tex");
+        assert_eq!(copy_path("chapters/intro.tex", "GitHub"), "chapters/intro (GitHub).tex");
+        assert_eq!(copy_path("Makefile", "GitHub"), "Makefile (GitHub)");
+        assert_eq!(copy_path(".latexmkrc", "GitHub"), ".latexmkrc (GitHub)");
     }
 
     #[test]
@@ -407,6 +645,10 @@ mod tests {
         (dir, ws)
     }
 
+    fn sync(ws: &Workspace, link: &mut Link, remote: &FakeRemote) -> Result<SyncReport> {
+        run(ws, link, remote, remote.head()?)
+    }
+
     fn read(ws: &Workspace, p: &str) -> String {
         fs::read_to_string(ws.resolve(p).unwrap()).unwrap()
     }
@@ -416,7 +658,7 @@ mod tests {
         let (_d, ws) = project(&[("main.tex", "hello"), ("ch/a.tex", "A"), ("main.aux", "junk")]);
         let remote = FakeRemote::default();
         let mut link = Link { owner: "me".into(), repo: "paper".into(), branch: "main".into(), ..Default::default() };
-        let r = run(&ws, &mut link, &remote).unwrap();
+        let r = sync(&ws, &mut link, &remote).unwrap();
         assert_eq!(r.uploaded, ["ch/a.tex", "main.tex"]);
         assert_eq!(remote.latest(), map(&[("ch/a.tex", "A"), ("main.tex", "hello")]));
         assert_eq!(link.commit.as_deref(), Some("c1"));
@@ -431,7 +673,7 @@ mod tests {
         let mut link = Link::default();
 
         // First sync into an empty folder downloads everything.
-        let r = run(&ws, &mut link, &remote).unwrap();
+        let r = sync(&ws, &mut link, &remote).unwrap();
         assert_eq!(r.downloaded.len(), 3);
         assert_eq!(read(&ws, "main.tex"), "v1");
 
@@ -440,7 +682,7 @@ mod tests {
         fs::write(ws.resolve("new.tex").unwrap(), "new").unwrap();
         remote.edit("refs.bib", Some("@book{a,} @book{b,}"));
         remote.edit("old.tex", None);
-        let r = run(&ws, &mut link, &remote).unwrap();
+        let r = sync(&ws, &mut link, &remote).unwrap();
         assert_eq!(r.uploaded, ["main.tex", "new.tex"]);
         assert_eq!(r.downloaded, ["refs.bib"]);
         assert_eq!(r.deleted_local, ["old.tex"]);
@@ -449,28 +691,159 @@ mod tests {
 
         // Nothing changed: no new commit.
         let before = remote.commits.borrow().len();
-        let r = run(&ws, &mut link, &remote).unwrap();
+        let r = sync(&ws, &mut link, &remote).unwrap();
+        assert!(link.commit.is_some());
         assert_eq!(r, SyncReport { commit: link.commit.clone(), ..Default::default() });
         assert_eq!(remote.commits.borrow().len(), before);
     }
 
     #[test]
-    fn conflicts_keep_both_versions() {
+    fn edits_to_different_lines_are_merged() {
         let (_d, ws) = project(&[]);
-        let remote = FakeRemote::with(&[("main.tex", "base")]);
+        let remote = FakeRemote::with(&[("main.tex", "a\nb\nc\nd\n")]);
         let mut link = Link::default();
-        run(&ws, &mut link, &remote).unwrap();
+        sync(&ws, &mut link, &remote).unwrap();
+        fs::write(ws.resolve("main.tex").unwrap(), "A\nb\nc\nd\n").unwrap();
+        remote.edit("main.tex", Some("a\nb\nc\nD\n"));
+        let r = sync(&ws, &mut link, &remote).unwrap();
+        assert_eq!(r.merged, ["main.tex"]);
+        assert!(r.conflicts.is_empty());
+        assert_eq!(read(&ws, "main.tex"), "A\nb\nc\nD\n");
+        assert_eq!(remote.latest()["main.tex"], "A\nb\nc\nD\n");
+        assert_eq!(sync(&ws, &mut link, &remote).unwrap().uploaded.len(), 0);
+    }
 
+    /// A project where the same line was changed to "mine" here and "theirs" there.
+    fn conflicted() -> (tempfile::TempDir, Workspace, FakeRemote, Link) {
+        let (d, ws) = project(&[]);
+        let remote = FakeRemote::with(&[("main.tex", "base"), ("other.tex", "x")]);
+        let mut link = Link::default();
+        sync(&ws, &mut link, &remote).unwrap();
         fs::write(ws.resolve("main.tex").unwrap(), "mine").unwrap();
+        fs::write(ws.resolve("other.tex").unwrap(), "y").unwrap();
         remote.edit("main.tex", Some("theirs"));
-        let r = run(&ws, &mut link, &remote).unwrap();
+        let r = sync(&ws, &mut link, &remote).unwrap();
         assert_eq!(r.conflicts, ["main.tex"]);
-        assert_eq!(read(&ws, "main.tex"), "mine");
-        assert_eq!(read(&ws, "main (GitHub).tex"), "theirs");
-        assert_eq!(remote.latest()["main.tex"], "mine");
+        assert_eq!(r.uploaded, ["other.tex"], "other files keep syncing");
+        (d, ws, remote, link)
+    }
 
-        // The saved copy goes up on the next sync, like any new file.
-        let r = run(&ws, &mut link, &remote).unwrap();
-        assert_eq!(r.uploaded, ["main (GitHub).tex"]);
+    #[test]
+    fn a_conflict_waits_for_a_decision() {
+        let (_d, ws, remote, mut link) = conflicted();
+        // Neither side is touched, however often it syncs.
+        let r = sync(&ws, &mut link, &remote).unwrap();
+        assert_eq!(r.conflicts, ["main.tex"]);
+        assert_eq!((read(&ws, "main.tex").as_str(), remote.latest()["main.tex"].as_str()), ("mine", "theirs"));
+        assert_eq!(load_link(&ws).unwrap(), link);
+
+        let d = conflict_detail(&ws, &link, &remote, "main.tex").unwrap();
+        assert_eq!(d.chunks.unwrap(), [Chunk::Conflict { mine: "mine".into(), theirs: "theirs".into() }]);
+        let choice = Choice::Text { text: "mine\ntheirs".into() };
+        resolve_conflict(&ws, &mut link, &remote, "main.tex", &d.mine_id, &d.theirs_id, choice).unwrap();
+        let r = sync(&ws, &mut link, &remote).unwrap();
+        assert_eq!(r.uploaded, ["main.tex"]);
+        assert_eq!(remote.latest()["main.tex"], "mine\ntheirs");
+    }
+
+    #[test]
+    fn each_choice_does_what_it_says() {
+        for (choice, here, copy) in [(Choice::Mine, "mine", None), (Choice::Theirs, "theirs", None), (Choice::Both, "mine", Some("theirs"))] {
+            let (_d, ws, remote, mut link) = conflicted();
+            let d = conflict_detail(&ws, &link, &remote, "main.tex").unwrap();
+            resolve_conflict(&ws, &mut link, &remote, "main.tex", &d.mine_id, &d.theirs_id, choice).unwrap();
+            assert!(sync(&ws, &mut link, &remote).unwrap().conflicts.is_empty());
+            assert_eq!(remote.latest()["main.tex"], here);
+            assert_eq!(remote.latest().get("main (GitHub).tex").map(String::as_str), copy);
+        }
+    }
+
+    #[test]
+    fn a_decision_on_an_outdated_version_is_refused() {
+        let (_d, ws, remote, mut link) = conflicted();
+        let d = conflict_detail(&ws, &link, &remote, "main.tex").unwrap();
+        fs::write(ws.resolve("main.tex").unwrap(), "mine, edited").unwrap();
+        assert!(resolve_conflict(&ws, &mut link, &remote, "main.tex", &d.mine_id, &d.theirs_id, Choice::Theirs).is_err());
+        assert_eq!(read(&ws, "main.tex"), "mine, edited");
+    }
+
+    #[test]
+    fn someone_who_cannot_edit_only_receives() {
+        let (_d, ws) = project(&[]);
+        let remote = FakeRemote::with(&[("main.tex", "v1"), ("a.tex", "a")]);
+        let mut link = Link { role: Role::Comment, ..Default::default() };
+        sync(&ws, &mut link, &remote).unwrap();
+        fs::write(ws.resolve("main.tex").unwrap(), "my change").unwrap();
+        fs::write(ws.resolve("notes.tex").unwrap(), "private").unwrap();
+        fs::remove_file(ws.resolve("a.tex").unwrap()).unwrap();
+        let before = remote.commits.borrow().len();
+        sync(&ws, &mut link, &remote).unwrap();
+        assert_eq!(remote.commits.borrow().len(), before);
+
+        remote.edit("main.tex", Some("v2"));
+        let r = sync(&ws, &mut link, &remote).unwrap();
+        assert_eq!(r.set_aside, ["main (mine).tex"]);
+        assert_eq!((read(&ws, "main.tex").as_str(), read(&ws, "main (mine).tex").as_str()), ("v2", "my change"));
+        assert!(!remote.latest().contains_key("notes.tex"));
+    }
+
+    #[test]
+    fn losing_access_deletes_nothing() {
+        let (_d, ws) = project(&[("main.tex", "hello")]);
+        let remote = FakeRemote::default();
+        let mut link = Link::default();
+        sync(&ws, &mut link, &remote).unwrap();
+        assert!(run(&ws, &mut link, &remote, None).is_err());
+        remote.edit("main.tex", None);
+        assert!(sync(&ws, &mut link, &remote).is_err());
+        assert_eq!(read(&ws, "main.tex"), "hello");
+    }
+
+    #[test]
+    fn an_emptied_folder_does_not_empty_github() {
+        let (_d, ws) = project(&[("main.tex", "hello")]);
+        let remote = FakeRemote::default();
+        let mut link = Link::default();
+        sync(&ws, &mut link, &remote).unwrap();
+        fs::remove_file(ws.resolve("main.tex").unwrap()).unwrap();
+        assert!(sync(&ws, &mut link, &remote).is_err());
+        assert_eq!(remote.latest()["main.tex"], "hello");
+    }
+
+    #[test]
+    fn hidden_files_on_github_are_left_alone() {
+        let (_d, ws) = project(&[("main.tex", "hello")]);
+        let remote = FakeRemote::with(&[(".gitignore", "*.aux"), (".typetotex/access.json", "{}"), ("main.tex", "hello")]);
+        let mut link = Link::default();
+        for _ in 0..2 {
+            let r = sync(&ws, &mut link, &remote).unwrap();
+            assert!(r.downloaded.is_empty() && r.deleted_remote.is_empty());
+        }
+        assert_eq!(remote.latest().len(), 3);
+    }
+
+    #[test]
+    fn a_failed_upload_keeps_what_was_merged() {
+        struct Offline<'a>(&'a FakeRemote);
+        impl Remote for Offline<'_> {
+            fn head(&self) -> Result<Option<String>> { self.0.head() }
+            fn files(&self, c: &str) -> Result<BTreeMap<String, String>> { self.0.files(c) }
+            fn blob(&self, id: &str) -> Result<Vec<u8>> { self.0.blob(id) }
+            fn commit(&self, _: Option<&str>, _: Vec<Change>, _: &str) -> Result<String> { Err(Error::PushRace) }
+        }
+        let (_d, ws) = project(&[]);
+        let remote = FakeRemote::with(&[("main.tex", "a\nb\nc\n")]);
+        let mut link = Link::default();
+        sync(&ws, &mut link, &remote).unwrap();
+        fs::write(ws.resolve("main.tex").unwrap(), "A\nb\nc\n").unwrap();
+        remote.edit("main.tex", Some("a\nb\nC\n"));
+        let head = remote.head().unwrap();
+        assert!(run(&ws, &mut link, &Offline(&remote), head).is_err());
+        // Someone changes the line that was just merged in; that isn't a conflict with us.
+        remote.edit("main.tex", Some("a\nb\nC2\n"));
+        let mut link = load_link(&ws).unwrap();
+        let r = sync(&ws, &mut link, &remote).unwrap();
+        assert!(r.conflicts.is_empty());
+        assert_eq!(remote.latest()["main.tex"], "A\nb\nC2\n");
     }
 }

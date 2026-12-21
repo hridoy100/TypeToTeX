@@ -6,7 +6,7 @@ authors = ["Raihanul Alam Hridoy <raihanul.hridoy100@gmail.com>"]
 license = "PolyForm-Noncommercial-1.0.0"
 repository = "https://github.com/hridoy100/TypeToTeX"
 edition = "2021"
-rust-version = "1.77"
+rust-version = "1.89"
 
 [lib]
 name = "typetotex_lib"
@@ -29,6 +29,7 @@ base64 = "0.23.1"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "rustls-tls-native-roots", "blocking"] }
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+similar = "2"
 
 # Helper mode on macOS: keep the background helper out of the Dock and stop the
 # "app is launching" spinning cursor (see host.rs).
