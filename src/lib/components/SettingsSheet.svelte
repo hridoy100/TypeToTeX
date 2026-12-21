@@ -132,7 +132,7 @@
       <div class="row sub">
         <label class="lab" for="soundKeyboard">Keyboard<small>{keyboardById(app.settings.soundKeyboard).detail}</small></label>
         <select id="soundKeyboard" value={app.settings.soundKeyboard}
-          onchange={async (e) => { await app.updateSettings({ soundKeyboard: e.currentTarget.value }); preview("typing"); }}>
+          onchange={(e) => { void app.updateSettings({ soundKeyboard: e.currentTarget.value }); preview("typing"); }}>
           {#each KEYBOARDS as kb (kb.id)}<option value={kb.id}>{kb.name}</option>{/each}
         </select>
       </div>

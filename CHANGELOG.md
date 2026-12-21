@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Sounds, each one on or off in Settings › Sounds, with a volume slider and a ▶ button to hear it: the sound of a real keyboard as you type (Clicky blue switches, Tactile brown switches, Deep linear "thock", Typewriter with a bell on Enter, or a quiet Laptop), each key with its own voice, a chime when a compile works (a brighter one when it fixes your errors), a gentle low tone for errors, and a sparkle with a "Keep going!" note for every 100 words you write in a session. All are made live, with no sound files, and all start off.
+- In Settings › Sounds, preview and enable typing sounds, compile chimes, error tones and a cheer for every 100 words you write. All start off and share a volume slider.
+- Choose from five synthesized keyboards (Clicky, Tactile, Deep, Typewriter and Laptop) and two recorded keyboards (Leopold FC660M with Cherry MX Brown switches and Rainy 75). Both recordings work offline.
 - Swap the editor and PDF: put the PDF on the left, or on top in the stacked layout. Turn it on in the layout menu, from the command palette, or with Ctrl+Alt+0. The divider, its arrow buttons and the keyboard resize follow the swap.
 
 ## 2.3.0

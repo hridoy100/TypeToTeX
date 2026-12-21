@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keySound, WordCounter } from "./sounds";
+import { keySound, recordingPicker, WordCounter } from "./sounds";
 
 const key = (k: string, mods: Partial<KeyboardEvent> = {}) => ({ key: k, ctrlKey: false, metaKey: false, altKey: false, ...mods }) as KeyboardEvent;
 
@@ -30,6 +30,26 @@ describe("WordCounter", () => {
 import { DEFAULT_KEYBOARD, KEYBOARDS, keyboardById } from "./keyboards";
 
 describe("keyboards", () => {
+  it.each(["leopold", "rainy75"])("ships every recording for %s", (id) => {
+    const profile = keyboardById(id);
+    if (!("samples" in profile)) throw new Error(`Missing recorded keyboard ${id}`);
+    const assets = import.meta.glob("/public/sounds/typing/*/*.wav", { query: "?url" });
+    const keys = Array.from({ length: profile.samples }, (_, i) => `key-${i + 1}`);
+    for (const file of [...keys, "space", "enter", "backspace"]) {
+      expect(assets).toHaveProperty([`/public/sounds/typing/${id}/${file}.wav`]);
+    }
+  });
+
+  it("varies repeated keys and uses the dedicated recordings for other keys", () => {
+    const pick = recordingPicker();
+    const first = pick("key", 2);
+    expect(pick("key", 2)).not.toBe(first);
+    expect(pick("key", 2)).toBe(first);
+    expect(pick("space", 2)).toBe("space");
+    expect(pick("enter", 2)).toBe("enter");
+    expect(pick("delete", 2)).toBe("backspace");
+  });
+
   it("have unique ids, and unknown ids fall back to the default", () => {
     expect(new Set(KEYBOARDS.map((k) => k.id)).size).toBe(KEYBOARDS.length);
     expect(keyboardById("nope").id).toBe(DEFAULT_KEYBOARD);

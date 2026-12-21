@@ -87,7 +87,8 @@
         indentWithTab,
         ...defaultKeymap,
       ]),
-      EditorView.domEventHandlers({ keydown: (e) => { if (!e.repeat) app.typed(e); return false; } }),
+      // Observe keys even when the keymap handles them, including Enter and Backspace.
+      EditorView.domEventObservers({ keydown: (e) => { if (!e.repeat) app.typed(e); } }),
       EditorView.updateListener.of((u) => {
         if (u.docChanged) app.edit(path, u.state.doc.toString());
         if (u.selectionSet || u.docChanged) app.cursorLine = u.state.doc.lineAt(u.state.selection.main.head).number;

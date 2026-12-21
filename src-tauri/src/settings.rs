@@ -31,7 +31,7 @@ pub struct Settings {
     pub swap_panes: bool,
     /// A soft click for each key typed in the editor.
     pub sound_typing: bool,
-    /// "clicky" (blue switches) or "thocky" (deep linear switches).
+    /// Keyboard profile id from the editor's keyboard list.
     pub sound_keyboard: String,
     /// A chime when a compile works.
     pub sound_success: bool,
@@ -124,6 +124,21 @@ pub fn load_with_fallback(file: &Path, config_dir: &Path) -> Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn remembers_recorded_keyboards() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.json");
+        for id in ["leopold", "rainy75"] {
+            let settings = Settings {
+                sound_keyboard: id.into(),
+                sound_typing: true,
+                ..Settings::default()
+            };
+            settings.save(&file).unwrap();
+            assert_eq!(Settings::load(&file), settings);
+        }
+    }
 
     #[test]
     fn carries_over_settings_from_before_the_rename() {
