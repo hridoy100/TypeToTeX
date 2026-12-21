@@ -256,7 +256,7 @@ class AppStore {
     const s = this.settings;
     if (s.soundTyping) {
       const kind = keySound(e);
-      if (kind) play(kind);
+      if (kind) play(kind, e.key.toLowerCase());
     }
     const reached = this.words.key(e);
     if (reached && s.soundMilestones) {

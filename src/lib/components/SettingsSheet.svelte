@@ -9,7 +9,7 @@
   import { preview } from "../sounds";
 
   const SOUNDS = [
-    { key: "soundTyping", sample: "typing", name: "Typing", detail: "A soft keyboard click for every key in the editor." },
+    { key: "soundTyping", sample: "typing", name: "Typing", detail: "The deep "thock" of a premium mechanical keyboard as you type." },
     { key: "soundSuccess", sample: "success", name: "Compile worked", detail: "A bright chime, and a brighter one when you fix your errors." },
     { key: "soundError", sample: "error", name: "Compile errors", detail: "A gentle low tone, so you notice without looking." },
     { key: "soundMilestones", sample: "milestone", name: "Word milestones", detail: "A sparkle and a cheer for every 100 words you write." },

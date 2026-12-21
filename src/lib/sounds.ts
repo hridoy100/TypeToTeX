@@ -1,7 +1,7 @@
 // Small, satisfying sounds for writing and compiling, made live with Web Audio
 // (no sound files). Each kind can be turned on or off in Settings.
 //
-//   key        a soft mechanical-keyboard tick, a little different every time
+//   key        a premium mechanical keyboard: a deep "thock", each key with its own voice
 //   success    a bright two-note chime when a compile works
 //   fixed      a rising three-note chime when a compile works after errors
 //   error      a gentle low "hmm" when a compile has errors (never harsh)
@@ -12,6 +12,7 @@ export type SoundKind = "key" | "space" | "enter" | "delete" | "success" | "fixe
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let noise: AudioBuffer | null = null;
+let bus: GainNode | null = null; // typing: dry plus a short, soft room
 let volume = 0.6;
 
 function audio(): AudioContext | null {
@@ -25,6 +26,23 @@ function audio(): AudioContext | null {
     comp.threshold.value = -18;
     comp.ratio.value = 4;
     master.connect(comp).connect(ctx.destination);
+    // A very short room (a desk and a quiet office) makes the keys sound real rather than "in your head".
+    bus = ctx.createGain();
+    bus.connect(master);
+    const room = ctx.createConvolver();
+    const len = Math.floor(ctx.sampleRate * 0.12);
+    const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3) * 0.6;
+    }
+    room.buffer = ir;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.18;
+    const warm = ctx.createBiquadFilter();
+    warm.type = "lowpass";
+    warm.frequency.value = 3500;
+    bus.connect(warm).connect(room).connect(wet).connect(master);
     noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.25), ctx.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -41,29 +59,83 @@ export function setVolume(v: number) {
 const midi = (n: number) => 440 * 2 ** ((n - 69) / 12);
 const vary = (x: number, by = 0.08) => x * (1 + (Math.random() * 2 - 1) * by);
 
-/** A short burst of filtered noise plus a low thump: one key press. */
-function tick(c: AudioContext, at: number, { hz = 3200, thump = 210, gain = 0.32, decay = 0.035 } = {}) {
+/**
+ * One key of a well-built mechanical keyboard (lubed linear switches, a foam-filled case).
+ * A key press is three sounds: a tiny crisp tick as the keycap starts to move, the deep
+ * "thock" of the switch bottoming out in the case, and a lighter clack when it springs back.
+ * Each key gets its own slightly different voice (as on a real board), plus a little
+ * random variation, so fast typing never sounds like a loop.
+ */
+type Keycap = { pitch: number; body: number; gain: number; release: number; len: number };
+
+const KEYCAPS: Record<string, Keycap> = {
+  key: { pitch: 1, body: 1, gain: 1, release: 0.55, len: 1 },
+  space: { pitch: 0.72, body: 0.78, gain: 1.15, release: 0.5, len: 1.6 }, // stabilised: deeper, longer
+  enter: { pitch: 0.82, body: 0.86, gain: 1.12, release: 0.5, len: 1.4 },
+  delete: { pitch: 1.08, body: 1.05, gain: 0.85, release: 0.6, len: 0.9 },
+};
+
+/** A stable number from 0 to 1 for a key, so the same key always sounds the same. */
+function keyVoice(id: string) {
+  let h = 2166136261;
+  for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return ((h >>> 0) % 1000) / 1000;
+}
+
+function noiseBurst(c: AudioContext, at: number, dur: number, filters: BiquadFilterNode[], peak: number, attack = 0.001) {
   const src = c.createBufferSource();
   src.buffer = noise;
-  src.playbackRate.value = vary(1, 0.15);
-  const band = c.createBiquadFilter();
-  band.type = "bandpass";
-  band.frequency.value = vary(hz, 0.12);
-  band.Q.value = 1.2;
+  src.playbackRate.value = vary(1, 0.2);
   const g = c.createGain();
-  g.gain.setValueAtTime(gain, at);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + decay);
-  src.connect(band).connect(g).connect(master!);
-  src.start(at, Math.random() * 0.2, decay + 0.02);
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(peak, at + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  let node: AudioNode = src;
+  for (const f of filters) node = node.connect(f);
+  node.connect(g).connect(bus!);
+  src.start(at, Math.random() * 0.15, dur + 0.02);
+}
 
+function filter(c: AudioContext, type: BiquadFilterType, hz: number, q = 0.7) {
+  const f = c.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = hz;
+  f.Q.value = q;
+  return f;
+}
+
+function keystroke(c: AudioContext, at: number, kind: keyof typeof KEYCAPS, id: string) {
+  const cap = KEYCAPS[kind];
+  const v = keyVoice(id);
+  const pitch = cap.pitch * (0.94 + v * 0.12) * vary(1, 0.025);
+  const g = cap.gain * vary(1, 0.08);
+
+  // 1. The keycap starts to move: a very short, bright tick.
+  noiseBurst(c, at, 0.006, [filter(c, "highpass", 3800 * pitch), filter(c, "peaking", 7000, 1)], 0.12 * g);
+
+  // 2. Bottom-out, ~8 ms later: the "thock". A resonant low body from the case and plate…
+  const down = at + 0.008;
+  noiseBurst(c, down, 0.045 * cap.len, [filter(c, "lowpass", 2400 * cap.body * pitch, 0.8), filter(c, "peaking", 680 * cap.body * pitch, 3)], 0.5 * g, 0.0015);
+  // …a short pitched knock as the stem hits the housing (pitch falls as it settles)…
   const o = c.createOscillator();
-  o.frequency.value = vary(thump, 0.1);
+  o.type = "sine";
+  const f0 = 300 * cap.body * pitch;
+  o.frequency.setValueAtTime(f0 * 1.5, down);
+  o.frequency.exponentialRampToValueAtTime(f0, down + 0.012);
   const og = c.createGain();
-  og.gain.setValueAtTime(gain * 0.5, at);
-  og.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
-  o.connect(og).connect(master!);
-  o.start(at);
-  o.stop(at + 0.06);
+  og.gain.setValueAtTime(0.0001, down);
+  og.gain.exponentialRampToValueAtTime(0.09 * g, down + 0.002);
+  og.gain.exponentialRampToValueAtTime(0.0001, down + 0.05 * cap.len);
+  o.connect(og).connect(bus!);
+  o.start(down);
+  o.stop(down + 0.06 * cap.len);
+  // …and the keycap's own plastic "clack", mid-high and dry.
+  noiseBurst(c, down, 0.018, [filter(c, "bandpass", 2600 * pitch, 1.3)], 0.32 * g);
+
+  // 3. The key springs back up a moment later: lighter and higher.
+  const up = down + vary(0.085, 0.2) * (kind === "space" ? 1.3 : 1);
+  noiseBurst(c, up, 0.03 * cap.len, [filter(c, "lowpass", 2800 * pitch, 0.8), filter(c, "peaking", 950 * pitch, 3)], 0.2 * g * cap.release);
+  noiseBurst(c, up, 0.012, [filter(c, "bandpass", 3200 * pitch, 1.3)], 0.2 * g * cap.release);
 }
 
 /** A bell-like note: a sine with a quickly fading upper partial. */
@@ -100,15 +172,12 @@ function hum(c: AudioContext, at: number, note: number) {
   o.stop(at + 0.5);
 }
 
-export function play(kind: SoundKind) {
+export function play(kind: SoundKind, keyId = "") {
   const c = audio();
   if (!c || !master || volume === 0) return;
   const t = c.currentTime + 0.005;
   switch (kind) {
-    case "key": return tick(c, t);
-    case "space": return tick(c, t, { hz: 1900, thump: 150, gain: 0.36, decay: 0.05 });
-    case "enter": return tick(c, t, { hz: 1600, thump: 120, gain: 0.42, decay: 0.07 });
-    case "delete": return tick(c, t, { hz: 4200, thump: 260, gain: 0.24, decay: 0.03 });
+    case "key": case "space": case "enter": case "delete": return keystroke(c, t, kind, keyId || kind);
     case "success": bell(c, t, 88); bell(c, t + 0.09, 95); return;
     case "fixed": bell(c, t, 84, { gain: 0.18 }); bell(c, t + 0.08, 88, { gain: 0.18 }); bell(c, t + 0.16, 91, { gain: 0.2 }); bell(c, t + 0.24, 96, { gain: 0.22, len: 1.8 }); return;
     case "error": hum(c, t, 62); hum(c, t + 0.13, 57); return;
@@ -149,5 +218,6 @@ export class WordCounter {
 /** Plays a short sample of a sound for Settings: a few keys for typing. */
 export function preview(kind: "typing" | "success" | "error" | "milestone") {
   if (kind !== "typing") return play(kind);
-  (["key", "key", "key", "space", "key", "key", "enter"] as const).forEach((k, i) => setTimeout(() => play(k), i * 110 + Math.random() * 30));
+  const text = "the quick brown fox\n";
+  [...text].forEach((ch, i) => setTimeout(() => play(ch === " " ? "space" : ch === "\n" ? "enter" : "key", ch), i * 95 + Math.random() * 35));
 }
