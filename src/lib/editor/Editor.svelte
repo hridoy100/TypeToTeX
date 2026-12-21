@@ -87,6 +87,7 @@
         indentWithTab,
         ...defaultKeymap,
       ]),
+      EditorView.domEventHandlers({ keydown: (e) => { if (!e.repeat) app.typed(e); return false; } }),
       EditorView.updateListener.of((u) => {
         if (u.docChanged) app.edit(path, u.state.doc.toString());
         if (u.selectionSet || u.docChanged) app.cursorLine = u.state.doc.lineAt(u.state.selection.main.head).number;

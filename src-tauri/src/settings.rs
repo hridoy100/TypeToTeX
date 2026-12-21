@@ -29,6 +29,16 @@ pub struct Settings {
     pub pdf_dark: bool,
     /// Put the PDF first: on the left, or on top when stacked.
     pub swap_panes: bool,
+    /// A soft click for each key typed in the editor.
+    pub sound_typing: bool,
+    /// A chime when a compile works.
+    pub sound_success: bool,
+    /// A gentle low tone when a compile has errors.
+    pub sound_error: bool,
+    /// A sparkle for every 100 words written in a session.
+    pub sound_milestones: bool,
+    /// Sound volume, 0 to 1.
+    pub sound_volume: f64,
 }
 
 impl Default for Settings {
@@ -46,6 +56,11 @@ impl Default for Settings {
             split: 0.5,
             pdf_dark: true,
             swap_panes: false,
+            sound_typing: false,
+            sound_success: false,
+            sound_error: false,
+            sound_milestones: false,
+            sound_volume: 0.6,
         }
     }
 }

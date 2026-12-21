@@ -57,6 +57,16 @@ export interface Settings {
   pdfDark: boolean;
   /** PDF first: on the left, or on top when stacked. */
   swapPanes: boolean;
+  /** A soft click for each key typed in the editor. */
+  soundTyping: boolean;
+  /** A chime when a compile works. */
+  soundSuccess: boolean;
+  /** A gentle low tone when a compile has errors. */
+  soundError: boolean;
+  /** A sparkle, and a note, for every 100 words written in a session. */
+  soundMilestones: boolean;
+  /** 0 to 1. */
+  soundVolume: number;
 }
 
 export type Engine = "pdflatex" | "xelatex" | "lualatex";
