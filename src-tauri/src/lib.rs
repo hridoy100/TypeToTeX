@@ -1,13 +1,16 @@
 //! TypeToTeX desktop app. The frontend talks to these commands through Tauri's IPC.
 
 mod chrome;
+mod collab;
 mod compile;
 mod diagnostics;
 mod error;
 mod github;
 pub mod host;
 mod index;
+mod merge;
 mod project_config;
+mod review;
 mod settings;
 mod sync;
 mod synctex;
@@ -75,6 +78,20 @@ impl AppState {
         Ok(opened)
     }
 
+    fn collab(&self) -> collab::Ctx {
+        collab::Ctx { account: github::load_account(&self.account_path), workspace: self.workspace.lock().unwrap().clone() }
+    }
+
+    fn github_status(&self) -> GitHubStatus {
+        let ctx = self.collab();
+        GitHubStatus {
+            login: ctx.account.map(|a| a.login),
+            device_flow: github::client_id().is_some(),
+            // The window doesn't need the list of every file.
+            link: ctx.workspace.as_ref().and_then(sync::load_link).map(|l| sync::Link { files: Default::default(), ..l }),
+        }
+    }
+
     fn with_workspace<T>(&self, f: impl FnOnce(&Workspace) -> Result<T>) -> Result<T> {
         let guard = self.workspace.lock().unwrap();
         let ws = guard.as_ref().ok_or(Error::NoProject)?;
@@ -112,6 +129,18 @@ fn read_file(path: String, state: State<AppState>) -> Result<String> {
 #[tauri::command]
 fn write_file(path: String, contents: String, state: State<AppState>) -> Result<()> {
     state.with_workspace(|ws| ws.write(&path, &contents))
+}
+
+/// Save an edit that started from `expected`; false if the file has changed on disk since.
+#[tauri::command]
+fn save_file(path: String, contents: String, expected: String, state: State<AppState>) -> Result<bool> {
+    state.with_workspace(|ws| ws.save(&path, &contents, &expected))
+}
+
+/// Combine two edits of the same text. No project needed.
+#[tauri::command]
+fn merge_text(base: String, mine: String, theirs: String) -> Vec<merge::Chunk> {
+    merge::merge(&base, &mine, &theirs)
 }
 
 #[tauri::command]
@@ -246,18 +275,9 @@ fn signed_in(state: &AppState) -> Result<github::Account> {
     github::load_account(&state.account_path).ok_or_else(|| Error::GitHub("Sign in to GitHub first.".into()))
 }
 
-fn current_workspace(state: &AppState) -> Result<Workspace> {
-    state.with_workspace(|ws| Ok(ws.clone()))
-}
-
 #[tauri::command]
 fn github_status(state: State<AppState>) -> GitHubStatus {
-    let link = state.workspace.lock().unwrap().as_ref().and_then(sync::load_link);
-    GitHubStatus {
-        login: github::load_account(&state.account_path).map(|a| a.login),
-        device_flow: github::client_id().is_some(),
-        link,
-    }
+    state.github_status()
 }
 
 #[tauri::command]
@@ -308,11 +328,7 @@ async fn github_create_repo(name: String, private: bool, state: State<'_, AppSta
 
 #[tauri::command]
 fn github_link(owner: String, repo: String, branch: String, state: State<AppState>) -> Result<sync::Link> {
-    state.with_workspace(|ws| {
-        let link = sync::Link { owner, repo, branch, ..Default::default() };
-        sync::save_link(ws, &link)?;
-        Ok(link)
-    })
+    state.with_workspace(|ws| sync::new_link(ws, owner, repo, branch))
 }
 
 #[tauri::command]
@@ -322,15 +338,15 @@ fn github_unlink(state: State<AppState>) -> Result<()> {
 
 #[tauri::command]
 async fn github_sync(state: State<'_, AppState>) -> Result<sync::SyncReport> {
-    let account = signed_in(&state)?;
-    let ws = current_workspace(&state)?;
-    blocking(move || {
-        let mut link = sync::load_link(&ws).ok_or_else(|| Error::GitHub("Link this project to a GitHub repository first.".into()))?;
-        let api = github::Api::new(account.token);
-        let remote = api.branch(&link.owner, &link.repo, &link.branch);
-        sync::run(&ws, &mut link, &remote)
-    })
-    .await
+    let ctx = state.collab();
+    blocking(move || collab::sync(&ctx)).await
+}
+
+/// Sharing, presence, conflicts and review comments: see collab::dispatch.
+#[tauri::command]
+async fn collab(cmd: String, args: serde_json::Value, state: State<'_, AppState>) -> Result<serde_json::Value> {
+    let ctx = state.collab();
+    blocking(move || collab::dispatch(&ctx, &cmd, &args)).await
 }
 
 #[tauri::command]
@@ -360,6 +376,8 @@ pub fn run() {
             project_tree,
             read_file,
             write_file,
+            save_file,
+            merge_text,
             create_entry,
             rename_entry,
             delete_entry,
@@ -387,6 +405,7 @@ pub fn run() {
             github_link,
             github_unlink,
             github_sync,
+            collab,
             chrome_status,
         ])
         .run(tauri::generate_context!())

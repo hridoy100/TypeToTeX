@@ -18,6 +18,8 @@ pub enum Error {
     InvalidName(String),
     #[error("no project is open")]
     NoProject,
+    #[error("Someone pushed to this branch during the sync. Sync again to bring in their changes.")]
+    PushRace,
     #[error("{0}")]
     GitHub(String),
     #[error(transparent)]

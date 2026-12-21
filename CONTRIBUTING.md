@@ -48,7 +48,9 @@ The README's [How it's put together](README.md#how-its-put-together) section exp
    ```bash
    npm test                       # interface tests
    npm run check                  # Svelte and TypeScript checks
-   cd src-tauri && cargo test     # backend tests
+   (cd src-tauri && cargo test)   # backend tests
+   # changed sync, sharing or comments? several people against a stand-in GitHub:
+   (cd src-tauri && cargo build) && node --test scripts/collab-test/*.test.mjs
    ```
 
    Add a test when you fix a bug or add logic that can be tested.

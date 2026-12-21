@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 
 use crate::compile::{self, Engine};
 use crate::error::{Error, Result};
-use crate::{github, index, project_config, settings::Settings, sync, synctex, templates, toolchain, AppState, GitHubStatus};
+use crate::{collab, github, index, merge, project_config, settings::Settings, sync, synctex, templates, toolchain, AppState};
 
 /// Chrome refuses messages from a host larger than 1 MB, so longer replies are
 /// sent in parts that the extension joins back together.
@@ -217,6 +217,8 @@ fn dispatch(state: &AppState, out: &Out, cmd: &str, a: Value) -> Result<Value> {
         "project_tree" => to_json(state.with_workspace(|ws| ws.tree())?),
         "read_file" => to_json(state.with_workspace(|ws| ws.read(&arg::<String>(&a, "path")?))?),
         "write_file" => to_json(state.with_workspace(|ws| ws.write(&arg::<String>(&a, "path")?, &arg::<String>(&a, "contents")?))?),
+        "save_file" => to_json(state.with_workspace(|ws| ws.save(&arg::<String>(&a, "path")?, &arg::<String>(&a, "contents")?, &arg::<String>(&a, "expected")?))?),
+        "merge_text" => to_json(merge::merge(&arg::<String>(&a, "base")?, &arg::<String>(&a, "mine")?, &arg::<String>(&a, "theirs")?)),
         "create_entry" => to_json(state.with_workspace(|ws| ws.create(&arg::<String>(&a, "path")?, arg(&a, "isDir")?))?),
         "rename_entry" => to_json(state.with_workspace(|ws| ws.rename(&arg::<String>(&a, "from")?, &arg::<String>(&a, "to")?))?),
         "delete_entry" => to_json(state.with_workspace(|ws| ws.delete(&arg::<String>(&a, "path")?))?),
@@ -269,11 +271,7 @@ fn dispatch(state: &AppState, out: &Out, cmd: &str, a: Value) -> Result<Value> {
             *state.settings.lock().unwrap() = settings;
             Ok(Value::Null)
         }
-        "github_status" => to_json(GitHubStatus {
-            login: github::load_account(&state.account_path).map(|a| a.login),
-            device_flow: github::client_id().is_some(),
-            link: state.workspace.lock().unwrap().as_ref().and_then(sync::load_link),
-        }),
+        "github_status" => to_json(state.github_status()),
         "github_start_login" => to_json(github::start_device_flow()?),
         "github_finish_login" => {
             let token = github::finish_device_flow(&arg::<String>(&a, "deviceCode")?, arg(&a, "interval")?, arg(&a, "expiresIn")?)?;
@@ -283,20 +281,10 @@ fn dispatch(state: &AppState, out: &Out, cmd: &str, a: Value) -> Result<Value> {
         "github_sign_out" => to_json(github::forget_account(&state.account_path)?),
         "github_repos" => to_json(github::Api::new(signed_in(state)?.token).repos()?),
         "github_create_repo" => to_json(github::Api::new(signed_in(state)?.token).create_repo(&arg::<String>(&a, "name")?, arg(&a, "private")?)?),
-        "github_link" => {
-            let link = sync::Link { owner: arg(&a, "owner")?, repo: arg(&a, "repo")?, branch: arg(&a, "branch")?, ..Default::default() };
-            state.with_workspace(|ws| sync::save_link(ws, &link))?;
-            to_json(link)
-        }
+        "github_link" => to_json(state.with_workspace(|ws| sync::new_link(ws, arg(&a, "owner")?, arg(&a, "repo")?, arg(&a, "branch")?))?),
         "github_unlink" => to_json(state.with_workspace(sync::remove_link)?),
-        "github_sync" => {
-            let account = signed_in(state)?;
-            let ws = state.with_workspace(|ws| Ok(ws.clone()))?;
-            let mut link = sync::load_link(&ws).ok_or_else(|| Error::GitHub("Link this project to a GitHub repository first.".into()))?;
-            let remote = github::Api::new(account.token);
-            let remote = remote.branch(&link.owner, &link.repo, &link.branch);
-            to_json(sync::run(&ws, &mut link, &remote)?)
-        }
+        "github_sync" => to_json(collab::sync(&state.collab())?),
+        "collab" => collab::dispatch(&state.collab(), &arg::<String>(&a, "cmd")?, a.get("args").unwrap_or(&Value::Null)),
         "reveal" => {
             reveal(Path::new(&arg::<String>(&a, "path")?))?;
             Ok(Value::Null)

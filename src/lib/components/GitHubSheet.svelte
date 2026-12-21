@@ -2,6 +2,7 @@
   // Connect a GitHub account, link the open project to a repository, and sync.
   import Sheet from "./Sheet.svelte";
   import Icon from "./Icon.svelte";
+  import { collab } from "../collab.svelte";
   import { app } from "../store.svelte";
   import { api, confirmAction, openExternal, type DeviceCode, type RepoInfo } from "../api";
 
@@ -40,7 +41,7 @@
   });
 
   const shown = $derived(
-    (repos ?? []).filter((r) => r.fullName.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 50),
+    (repos ?? []).filter((r) => r.canPush && r.fullName.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 50),
   );
 
   function slug(name: string) {
@@ -111,7 +112,7 @@
       await api.githubLink(owner, repo, br.trim() || "main");
       await app.refreshGitHub();
       picked = null;
-      await app.syncGitHub();
+      await collab.syncNow();
     });
   }
 
@@ -127,6 +128,13 @@
     if (!(await confirmAction("Stop syncing this project with GitHub? Nothing is deleted on either side."))) return;
     await guard(async () => {
       await api.githubUnlink();
+      await app.refreshGitHub();
+    });
+  }
+
+  function setAuto(auto: boolean) {
+    return guard(async () => {
+      await api.setAutoSync(auto);
       await app.refreshGitHub();
     });
   }
@@ -169,7 +177,7 @@
         <input id="gh-token" type="password" autocomplete="off" placeholder="ghp_… or github_pat_…" bind:value={token} />
         <small>
           <button type="button" class="link" onclick={() => openExternal(TOKEN_URL)}>Create a token on GitHub</button>
-          with the <code>repo</code> scope (or a fine-grained token with Contents: read and write). It is stored only on this computer.
+          with the <code>repo</code> scope (or a fine-grained token with read and write access to Contents and Issues, and Administration to invite people). It is stored only on this computer.
         </small>
         <div class="actions">
           <button class="btn primary" type="submit" disabled={busy || !token.trim()}>Connect</button>
@@ -195,11 +203,16 @@
           <span class="branch">{l.branch}</span>
           <p class="note">Last synced {since(l.syncedAt)}</p>
         </div>
-        <button class="btn primary" disabled={app.syncing} onclick={() => app.syncGitHub()}>
+        <button class="btn primary" disabled={app.syncing} onclick={() => collab.syncNow()}>
           {#if app.syncing}<span class="spin light"></span> Syncing…{:else}<Icon name="sync" /> Sync now{/if}
         </button>
       </div>
-      <p class="note">If a file changed both here and on GitHub, your version is uploaded and GitHub's is saved next to it as <code>name (GitHub).tex</code>, so nothing is lost. Build output and LaTeX auxiliary files are never uploaded.</p>
+      {#if app.syncError}<p class="error">{app.syncError}</p>{/if}
+      <label class="row">
+        <span>Sync automatically<small>Saves your open files and syncs within seconds of a save, and every minute or less otherwise.</small></span>
+        <input type="checkbox" checked={l.auto} disabled={busy} onchange={(e) => setAuto(e.currentTarget.checked)} />
+      </label>
+      <p class="note">Edits to different lines are combined. If you and a co-author change the same lines, you choose what to keep. Build output and LaTeX auxiliary files are never uploaded.</p>
       <div class="row"><span>Stop syncing this project</span><button class="btn" disabled={busy} onclick={unlink}>Unlink</button></div>
     {:else}
       <h3>Link {app.project.name} to a repository</h3>
@@ -207,7 +220,7 @@
         <div class="pick">
           <p><strong>{picked.fullName}</strong>{picked.private ? " (private)" : ""}</p>
           <label class="row"><span>Branch</span><input bind:value={branch} /></label>
-          <p class="note">The first sync merges both sides: files only in the project go up, files only in the repository come down.</p>
+          <p class="note">The first sync merges both sides: files only in the project go up, files only in the repository come down. After that the project keeps itself in sync; you can turn that off here.</p>
           <div class="actions">
             <button class="btn primary" disabled={busy} onclick={() => link(picked!.owner, picked!.name, branch)}>Link and sync</button>
             <button class="link" onclick={() => (picked = null)}>Choose another</button>
@@ -243,6 +256,7 @@
   h3 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); font-weight: 500; margin: 18px 0 6px; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--rule); }
   .row:first-child { border-top: 0; }
+  .row small { display: block; font-size: 12px; color: var(--ink-faint); max-width: 400px; }
   .actions { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
   .link { color: var(--accent); padding: 0; background: none; border: 0; font: inherit; cursor: pointer; }
   .link:hover { text-decoration: underline; }

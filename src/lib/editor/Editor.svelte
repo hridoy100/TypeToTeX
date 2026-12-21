@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { EditorState, EditorSelection, Compartment, StateEffect, StateField, type Extension } from "@codemirror/state";
+  import { EditorState, EditorSelection, Compartment, StateEffect, StateField, Transaction, type Extension } from "@codemirror/state";
   import { EditorView, Decoration, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection } from "@codemirror/view";
   import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
   import { bracketMatching, indentOnInput } from "@codemirror/language";
@@ -11,6 +11,10 @@
   import { latex } from "./latex";
   import { paperTheme, paperHighlight } from "./theme";
   import { wrapSelection } from "./formatting";
+  import { diff } from "@codemirror/merge";
+  import { comments, setComments } from "./comments";
+  import { makeAnchor } from "../anchors";
+  import { collab } from "../collab.svelte";
   import { app } from "../store.svelte";
   import { viewKind } from "../paths";
   import { themeVariables } from "./themes";
@@ -36,6 +40,11 @@
   const states = new Map<string, EditorState>();
   const wrapping = new Compartment();
   const fontSize = new Compartment();
+  const access = new Compartment();
+  // readOnly covers typing and most commands; the filter stops everything else.
+  const locked = [EditorState.readOnly.of(true), EditorState.changeFilter.of(() => false)];
+  /** A file's text as the editor holds it, with plain line breaks. */
+  const textOf = (path: string) => (app.buffers[path]?.text ?? "").replace(/\r\n?/g, "\n");
   let shown: string | null = null;
   const themeStyle = $derived(
     Object.entries(themeVariables(app.settings.editorTheme)).map(([k, val]) => `${k}:${val}`).join(";"),
@@ -54,6 +63,12 @@
       closeBrackets(),
       highlightSelectionMatches(),
       flashField,
+      comments({
+        canComment: () => collab.canComment,
+        begin: (state) => beginComment(path, state),
+        pick: (number) => collab.focus(number),
+      }),
+      access.of(app.canEdit ? [] : locked),
       autocompletion({
         override: [
           latexCompletions({
@@ -77,6 +92,7 @@
         { key: "Mod-Enter", run: () => (app.compile(), true), preventDefault: true },
         { key: "Mod-Shift-Enter", run: () => (app.compile("draft"), true), preventDefault: true },
         { key: "Mod-Alt-j", run: () => (app.syncToPdf(path), true), preventDefault: true },
+        { key: "Mod-Alt-m", run: (v) => (collab.canComment ? beginComment(path, v.state) : app.notify("Connect this project to GitHub to add comments"), true), preventDefault: true },
         ...completionKeymap,
         { key: "Mod-b", run: wrapSelection("\\textbf{", "}") },
         { key: "Mod-i", run: wrapSelection("\\textit{", "}") },
@@ -96,18 +112,31 @@
     ];
   }
 
+  function beginComment(path: string, state: EditorState) {
+    const { from, to } = state.selection.main;
+    collab.begin(makeAnchor(path, state.doc.toString(), from, to));
+  }
+
   function show(path: string | null) {
     if (!view) return;
     if (shown) states.set(shown, view.state);
     shown = path;
     if (!path) return;
     let state = states.get(path);
-    const text = app.buffers[path]?.text ?? "";
+    const text = textOf(path);
     if (!state || state.doc.toString() !== text) {
       state = EditorState.create({ doc: text, extensions: extensions(path) });
     }
     view.setState(state);
+    view.dispatch({ effects: access.reconfigure(app.canEdit ? [] : locked) });
+    showComments();
     view.focus();
+  }
+
+  function showComments() {
+    if (!view || !shown) return;
+    const threads = collab.openThreads.filter((t) => t.anchor.path === shown);
+    view.dispatch({ effects: setComments.of({ threads, focused: collab.focused }) });
   }
 
   onMount(() => {
@@ -142,16 +171,29 @@
     setTimeout(() => { if (app.reveal?.seq === seq && v === view) v.dispatch({ effects: flashLine.of(null) }); }, 1600);
   });
 
-  // An open file changed on disk: replace the text but keep undo history.
+  // The open file changed on disk: change only what differs, so the cursor, the
+  // scroll position and comments stay put. Undo skips over a co-author's edits.
   $effect(() => {
-    const r = app.diskReload;
-    if (!r || !view) return;
-    const text = app.buffers[r.path]?.text ?? "";
-    if (r.path === shown) {
-      if (view.state.doc.toString() !== text) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
-    } else {
-      states.delete(r.path);
-    }
+    if (!app.diskReload || !view || !shown) return;
+    const text = textOf(shown);
+    const now = view.state.doc.toString();
+    if (now === text) return;
+    view.dispatch({
+      changes: diff(now, text, { scanLimit: 500 }).map((c) => ({ from: c.fromA, to: c.toA, insert: text.slice(c.fromB, c.toB) })),
+      annotations: Transaction.addToHistory.of(false),
+      filter: false,
+    });
+    showComments();
+  });
+
+  $effect(() => {
+    void [collab.threads, collab.focused, app.active];
+    showComments();
+  });
+
+  $effect(() => {
+    const extension = app.canEdit ? [] : locked;
+    view?.dispatch({ effects: access.reconfigure(extension) });
   });
 
   $effect(() => {
@@ -174,6 +216,13 @@
   .editor :global(.cm-line.cm-flash-line) {
     background: color-mix(in srgb, var(--accent) 22%, transparent);
     animation: line-fade 1.6s ease-out forwards;
+  }
+  .editor :global(.cm-comment) { background: color-mix(in srgb, #f5b301 26%, transparent); border-bottom: 2px solid #f5b301; cursor: pointer; }
+  .editor :global(.cm-comment-on) { background: color-mix(in srgb, #f5b301 50%, transparent); }
+  .editor :global(.cm-tooltip:has(.cm-comment-add)), .editor :global(.cm-tooltip.cm-comment-add) { border: 0; background: none; }
+  .editor :global(.cm-comment-add button) {
+    margin: 4px 0; padding: 4px 10px; border-radius: 6px; font: 12px var(--font-ui);
+    background: var(--accent); color: white; box-shadow: 0 3px 10px rgb(0 0 0 / 0.2);
   }
   @keyframes line-fade {
     0%, 60% { background: color-mix(in srgb, var(--accent) 22%, transparent); }

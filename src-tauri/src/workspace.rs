@@ -10,7 +10,7 @@ use std::path::{Component, Path, PathBuf};
 use crate::error::{Error, Result};
 
 /// Folder names that are never interesting to show in the file tree.
-const SKIPPED_DIRS: &[&str] = &[".git", "node_modules", "_minted", ".typetotex", ".typetex"];
+pub const SKIPPED_DIRS: &[&str] = &[".git", "node_modules", "_minted", ".typetotex", ".typetex"];
 
 /// One entry in the file tree. Directories carry their children.
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -74,6 +74,20 @@ impl Workspace {
         fs::write(&tmp, contents)?;
         fs::rename(&tmp, &path)?;
         Ok(())
+    }
+
+    /// Save over `expected`, the text this edit started from. Returns false, and
+    /// writes nothing, if the file holds something else by now (a sync or another program).
+    pub fn save(&self, rel: &str, contents: &str, expected: &str) -> Result<bool> {
+        match fs::read(self.resolve(rel)?) {
+            Ok(now) if now != expected.as_bytes() && now != contents.as_bytes() => return Ok(false),
+            _ => {}
+        }
+        if let Some(dir) = self.resolve(rel)?.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        self.write(rel, contents)?;
+        Ok(true)
     }
 
     pub fn create(&self, rel: &str, is_dir: bool) -> Result<()> {
@@ -227,6 +241,10 @@ mod tests {
         let (_d, ws) = project();
         ws.write("main.tex", "changed").unwrap();
         assert_eq!(ws.read("main.tex").unwrap(), "changed");
+
+        assert!(ws.save("main.tex", "newer", "changed").unwrap());
+        assert!(!ws.save("main.tex", "mine", "changed").unwrap());
+        assert_eq!(ws.read("main.tex").unwrap(), "newer");
 
         ws.create("figures", true).unwrap();
         ws.create("figures/plot.tex", false).unwrap();

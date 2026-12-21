@@ -44,7 +44,9 @@ https://github.com/user-attachments/assets/63062ced-d328-40c8-ba5c-0b421fd2e91a
 - **Helpful editor.** LaTeX highlighting, autocomplete for about 250 commands (type `\textb` for `\textbf{}`), environments, packages, your own `\newcommand` macros, `\ref` labels, `\cite` keys and file names for `\input` and `\includegraphics`, Ctrl+B / I / M for bold, italic and math, find and replace, an outline of your headings.
 - **Command palette.** Ctrl+K finds any action or file.
 - **Your folders, your files.** Open any folder as a project. Nothing is copied or uploaded unless you link it to GitHub. Build output goes in a hidden `.typetotex` folder.
-- **Sync with GitHub.** Connect your GitHub account, link a project to a new or existing repository, and press Sync to send your changes and bring back your co-authors'. No git install needed. If a file changed on both sides, both versions are kept.
+- **Work together through GitHub.** Link a project to a repository and it keeps itself in sync: your saves go up within seconds, your co-authors' come down. Edits to different lines are combined; if two people change the same lines, you see both versions side by side and choose. No git install needed.
+- **Review and comment.** Select text and press Comment. Co-authors reply and resolve in the Review panel, or on GitHub, where each thread is an issue.
+- **Share with roles.** Invite people by GitHub username as *Can edit*, *Can comment* or *Can view*, and see who is in which file.
 - **Drag and drop, or upload.** Drop files or folders from Finder or Explorer onto the file tree, or right-click a folder and pick Upload files or Upload folder. Drag inside the tree to move things. Changes made outside TypeToTeX (another editor, git) show up by themselves.
 - **Also in Chrome.** Prefer a browser tab? The [Chrome extension](#chrome-extension) is the same editor in Chrome, Brave or Edge. It compiles with your local TeX through the TypeToTeX app, so nothing is uploaded.
 - **See your figures.** Click an image or PDF in the file tree to view it read-only, with zoom.
@@ -258,6 +260,9 @@ src-tauri/src/          backend
   toolchain.rs          finds TeX programs and reports what is installed
   index.rs              labels, bibliography keys and macros for autocomplete
   sync.rs               two-way GitHub sync plan (no git needed)
+  merge.rs              combining two people's edits, line by line
+  collab.rs             sharing, roles, who is here
+  review.rs             review comments, kept as GitHub issues
   github.rs             GitHub sign-in and REST client
   templates.rs          starter projects
   project_config.rs     per-project main file and engine

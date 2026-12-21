@@ -3,7 +3,7 @@
   import { app } from "../store.svelte";
   import { pickFolder } from "../api";
 
-  let { onNew, onTexSetup }: { onNew: () => void; onTexSetup: () => void } = $props();
+  let { onNew, onJoin, onTexSetup }: { onJoin: () => void; onNew: () => void; onTexSetup: () => void } = $props();
 
   async function openFolder() {
     const path = await pickFolder();
@@ -20,6 +20,7 @@
     <div class="cta">
       <button class="btn primary big" onclick={openFolder}><Icon name="folder-open" /> Open a project folder</button>
       <button class="btn big outline" onclick={onNew}><Icon name="sparkle" /> New from template</button>
+      <button class="btn big outline" onclick={onJoin}><Icon name="share" /> Shared project</button>
     </div>
 
     {#if app.settings.recentProjects.length}
@@ -50,11 +51,11 @@
       radial-gradient(circle at 20% 10%, var(--accent-soft), transparent 40%),
       var(--paper);
   }
-  .card { width: min(520px, 90vw); }
+  .card { width: min(560px, 90vw); }
   h1 { font: 600 52px/1 var(--font-display); letter-spacing: -0.03em; margin: 0 0 12px; }
   h1 span { color: var(--accent); }
   .lede { font: 18px/1.5 var(--font-display); color: var(--ink-soft); margin: 0 0 28px; }
-  .cta { display: flex; gap: 10px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 10px; }
   .outline { border: 1px solid var(--rule); color: var(--ink); }
   .link { color: var(--accent); }
   .big { height: 40px; padding: 0 16px; font-size: 14px; }

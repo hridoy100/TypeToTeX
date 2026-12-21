@@ -223,14 +223,14 @@ const overlay = (ZOOM) => {
         case "github_start_login": return { deviceCode: "x", userCode: "K7QX-4MPD", verificationUri: "https://github.com/login/device", interval: 5, expiresIn: 900 };
         case "github_finish_login": await wait(2600); gh.login = "astudent"; return gh.login;
         case "github_repos": await wait(300); return repos;
-        case "github_link": gh.link = { owner: a.owner, repo: a.repo, branch: a.branch, commit: null, syncedAt: null }; return gh.link;
+        case "github_link": gh.link = { owner: a.owner, repo: a.repo, branch: a.branch, commit: null, syncedAt: null, auto: false, role: "edit" }; return gh.link;
         case "github_sync": {
           await wait(1100);
           gh.syncs++;
           gh.link = { ...gh.link, commit: "4f2c9e1", syncedAt: Math.floor(Date.now() / 1000) };
           return gh.syncs === 1
-            ? { uploaded: [...files.keys()], downloaded: [], deletedRemote: [], deletedLocal: [], conflicts: [], commit: "4f2c9e1" }
-            : { uploaded: ["main.tex"], downloaded: ["refs.bib"], deletedRemote: [], deletedLocal: [], conflicts: [], commit: "9b1d3a7" };
+            ? { uploaded: [...files.keys()], downloaded: [], deletedRemote: [], deletedLocal: [], merged: [], conflicts: [], setAside: [], commit: "4f2c9e1" }
+            : { uploaded: ["main.tex"], downloaded: ["refs.bib"], deletedRemote: [], deletedLocal: [], merged: [], conflicts: [], setAside: [], commit: "9b1d3a7" };
         }
       }
       return undefined;

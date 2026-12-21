@@ -15,6 +15,10 @@
   import NewProject from "./lib/components/NewProject.svelte";
   import SettingsSheet from "./lib/components/SettingsSheet.svelte";
   import GitHubSheet from "./lib/components/GitHubSheet.svelte";
+  import ShareSheet from "./lib/components/ShareSheet.svelte";
+  import JoinSheet from "./lib/components/JoinSheet.svelte";
+  import ConflictSheet from "./lib/components/ConflictSheet.svelte";
+  import { collab } from "./lib/collab.svelte";
   import Editor from "./lib/editor/Editor.svelte";
   import FileViewer from "./lib/components/FileViewer.svelte";
   import { viewKind } from "./lib/paths";
@@ -32,12 +36,30 @@
   // The side panel's open state and width are remembered between launches.
   let railOpen = $state(localStorage.getItem("typetotex.rail") !== "closed");
   $effect(() => localStorage.setItem("typetotex.rail", railOpen ? "open" : "closed"));
-  let railTab = $state<"files" | "outline">("files");
+  let railTab = $state<"files" | "outline" | "review">("files");
   let paletteOpen = $state(false);
   let texSetupOpen = $state(false);
   let newProjectOpen = $state(false);
   let settingsOpen = $state(false);
   let githubOpen = $state(false);
+  let shareOpen = $state(false);
+  let joinOpen = $state(false);
+  let conflictsOpen = $state(false);
+
+  // Background sync, presence and comments follow the project, its link and the account.
+  const collabKey = $derived.by(() => {
+    const { link, login } = app.github;
+    return app.project && link && login ? [app.project.root, link.owner, link.repo, link.branch, link.auto, login].join("\n") : "";
+  });
+  $effect(() => {
+    void collabKey;
+    untrack(() => collab.start());
+    return () => untrack(() => collab.leave());
+  });
+  // Commenting, or picking a comment in the editor, brings up the Review panel.
+  $effect(() => {
+    if (collab.showPanel) { railOpen = true; railTab = "review"; }
+  });
 
   // Offer the setup guide as soon as a compile reports that TeX is missing.
   $effect(() => {
@@ -53,6 +75,7 @@
     const list: Action[] = [
       { id: "open", title: "Open project folder", hint: "Ctrl O", run: openFolder },
       { id: "new", title: "New project from a template", run: () => (newProjectOpen = true) },
+      { id: "join", title: "Open a shared project", run: () => (joinOpen = true) },
       { id: "settings", title: "Settings", hint: "Ctrl ,", run: () => (settingsOpen = true) },
       { id: "tex", title: "Check TeX setup", run: () => (texSetupOpen = true) },
       { id: "github", title: app.github.login ? "GitHub: account and repository link" : "Connect GitHub", run: () => (githubOpen = true) },
@@ -80,8 +103,10 @@
         })),
         { id: "refresh", title: "Refresh files", run: () => app.refreshTree() },
         app.github.link && app.github.login
-          ? { id: "gh-sync", title: `Sync with GitHub (${app.github.link.owner}/${app.github.link.repo})`, run: () => app.syncGitHub() }
+          ? { id: "gh-sync", title: `Sync with GitHub (${app.github.link.owner}/${app.github.link.repo})`, run: () => collab.syncNow() }
           : { id: "gh-link", title: "Sync this project with a GitHub repository", run: () => (githubOpen = true) },
+        { id: "share", title: "Share: invite people and set what they can do", run: () => (shareOpen = true) },
+        ...(app.conflicts.length ? [{ id: "conflicts", title: "Choose what to keep in conflicting files", run: () => (conflictsOpen = true) }] : []),
         { id: "save", title: "Save", hint: "Ctrl S", run: () => app.saveAndMaybeCompile() },
         { id: "save-all", title: "Save all files", hint: "Ctrl ⇧ S", run: () => app.saveAll() },
         { id: "sync", title: "Show this line in the PDF", hint: "Ctrl Alt J", run: () => app.syncToPdf() },
@@ -89,6 +114,7 @@
       list.push(
         { id: "files", title: "Show files", run: () => { railOpen = true; railTab = "files"; } },
         { id: "outline", title: "Show outline", run: () => { railOpen = true; railTab = "outline"; } },
+        { id: "review", title: "Show review comments", run: () => { railOpen = true; railTab = "review"; } },
         ...LAYOUTS.map((l) => ({
           id: "layout:" + l.id,
           title: `Layout: ${layoutName(l.id, swapped)}`,
@@ -119,7 +145,7 @@
   $effect(() => localStorage.setItem("typetotex.railWidth", String(railWidth)));
 
   /** Activity bar: a second click on the open panel's icon closes the panel. */
-  function showPanel(tab: "files" | "outline") {
+  function showPanel(tab: "files" | "outline" | "review") {
     if (railOpen && railTab === tab) railOpen = false;
     else { railOpen = true; railTab = tab; }
   }
@@ -159,7 +185,13 @@
     app.refreshGitHub();
     // The backend watches the project folder and reports outside changes.
     const unlisten = onProjectChanged((paths) => app.onDiskChange(paths));
+    // Back online, or back at this window: catch up right away.
+    const catchUp = () => { if (!document.hidden) collab.catchUp(); };
+    window.addEventListener("online", catchUp);
+    document.addEventListener("visibilitychange", catchUp);
     return () => {
+      window.removeEventListener("online", catchUp);
+      document.removeEventListener("visibilitychange", catchUp);
       mq.removeEventListener("change", onChange);
       unlisten();
     };
@@ -269,7 +301,7 @@
       <button class="btn" onclick={() => window.open("https://github.com/hridoy100/TypeToTeX#chrome-extension", "_blank", "noopener")}>How to set up</button>
     </div>
   {/if}
-  <CommandBar {dark} {layout} onLayout={setLayout} onToggleTheme={toggleTheme} onPalette={() => (paletteOpen = true)} onSettings={() => (settingsOpen = true)} onGitHub={() => (githubOpen = true)} />
+  <CommandBar {dark} {layout} onLayout={setLayout} onToggleTheme={toggleTheme} onPalette={() => (paletteOpen = true)} onSettings={() => (settingsOpen = true)} onGitHub={() => (githubOpen = true)} onShare={() => (shareOpen = true)} onConflicts={() => (conflictsOpen = true)} />
 
   {#if app.project}
     <div class="body">
@@ -277,6 +309,7 @@
         <button class="act" aria-label={railOpen ? "Hide side panel" : "Show side panel"} title="{railOpen ? 'Hide' : 'Show'} side panel (Ctrl+\)" onclick={() => (railOpen = !railOpen)}><Icon name="menu" size={18} /></button>
         <button class="act" class:on={railOpen && railTab === "files"} aria-label="Files" title="Files" aria-pressed={railOpen && railTab === "files"} onclick={() => showPanel("files")}><Icon name="files" size={18} /></button>
         <button class="act" class:on={railOpen && railTab === "outline"} aria-label="Outline" title="Outline" aria-pressed={railOpen && railTab === "outline"} onclick={() => showPanel("outline")}><Icon name="outline" size={18} /></button>
+        <button class="act" class:on={railOpen && railTab === "review"} aria-label="Review" title="Review comments" aria-pressed={railOpen && railTab === "review"} onclick={() => showPanel("review")}><Icon name="comment" size={18} />{#if collab.openThreads.length}<span class="count">{collab.openThreads.length > 99 ? "99+" : collab.openThreads.length}</span>{/if}</button>
         <button class="act" aria-label="Search" title="Search commands and files (Ctrl+K)" onclick={() => (paletteOpen = true)}><Icon name="search" size={18} /></button>
         <span class="grow"></span>
         {#if inDesktopApp}
@@ -288,7 +321,7 @@
         <button class="act" aria-label="Settings" title="Settings (Ctrl+,)" onclick={() => (settingsOpen = true)}><Icon name="gear" size={18} /></button>
       </nav>
       {#if railOpen}
-        <nav class="rail" style:width="{railWidth}px"><Rail bind:tab={railTab} /></nav>
+        <nav class="rail" style:width="{railWidth}px"><Rail bind:tab={railTab} onShare={() => (shareOpen = true)} /></nav>
         <div class="handle" role="separator" aria-orientation="vertical" onpointerdown={dragRail}></div>
       {/if}
       <div class="work {layout}" class:swapped bind:this={workArea}>
@@ -328,7 +361,7 @@
       </div>
     </div>
   {:else}
-    <div class="body"><Welcome onNew={() => (newProjectOpen = true)} onTexSetup={() => (texSetupOpen = true)} /></div>
+    <div class="body"><Welcome onJoin={() => (joinOpen = true)} onNew={() => (newProjectOpen = true)} onTexSetup={() => (texSetupOpen = true)} /></div>
   {/if}
 </div>
 
@@ -338,6 +371,9 @@
 <TexSetup bind:open={texSetupOpen} />
 <NewProject bind:open={newProjectOpen} />
 <GitHubSheet bind:open={githubOpen} />
+<ShareSheet bind:open={shareOpen} onGitHub={() => (githubOpen = true)} />
+<JoinSheet bind:open={joinOpen} onGitHub={() => (githubOpen = true)} />
+<ConflictSheet bind:open={conflictsOpen} />
 <SettingsSheet bind:open={settingsOpen} onTexSetup={() => (texSetupOpen = true)} />
 
 <style>
@@ -351,6 +387,7 @@
   .act { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; color: var(--ink-faint); position: relative; }
   .act:hover { color: var(--ink); background: var(--paper-sunk); }
   .act.on { color: var(--accent); background: var(--accent-soft); }
+  .count { position: absolute; top: 2px; right: 1px; min-width: 14px; padding: 0 3px; border-radius: 7px; font: 600 9.5px/14px var(--font-ui); text-align: center; color: white; background: var(--accent); }
   .act.has-update { color: var(--accent); }
   .act.has-update::after { content: ""; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 0 2px var(--paper); }
   .act.on::before { content: ""; position: absolute; left: -5px; top: 7px; bottom: 7px; width: 3px; border-radius: 2px; background: var(--accent); }
