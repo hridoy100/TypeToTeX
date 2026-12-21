@@ -11,6 +11,8 @@ export type SoundKind = "key" | "space" | "enter" | "delete" | "success" | "fixe
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+import { DEFAULT_KEYBOARD, keyboardById, type KeyboardProfile } from "./keyboards";
+
 let noise: AudioBuffer | null = null;
 let bus: GainNode | null = null; // typing: dry plus a short, soft room
 let volume = 0.6;
@@ -104,17 +106,16 @@ function filter(c: AudioContext, type: BiquadFilterType, hz: number, q = 0.7) {
   return f;
 }
 
-export type KeyboardStyle = "clicky" | "thocky";
-let keyboard: KeyboardStyle = "clicky";
-export function setKeyboard(style: KeyboardStyle) { keyboard = style; }
+let keyboard: KeyboardProfile = keyboardById(DEFAULT_KEYBOARD);
+export function setKeyboard(id: string) { keyboard = keyboardById(id); }
 
 /** The snap of a clicky switch's click jacket: a sharp, bright double tick with a short ring. */
-function snap(c: AudioContext, at: number, pitch: number, gain: number) {
-  noiseBurst(c, at, 0.004, [filter(c, "highpass", 2200 * pitch, 0.7), filter(c, "peaking", 4600 * pitch, 2.2)], 0.55 * gain, 0.0003);
-  noiseBurst(c, at + 0.0016, 0.006, [filter(c, "bandpass", 3600 * pitch, 2)], 0.3 * gain, 0.0003);
+function snap(c: AudioContext, at: number, hz: number, gain: number) {
+  noiseBurst(c, at, 0.004, [filter(c, "highpass", hz * 0.48, 0.7), filter(c, "peaking", hz, 2.2)], 0.55 * gain, 0.0003);
+  noiseBurst(c, at + 0.0016, 0.006, [filter(c, "bandpass", hz * 0.78, 2)], 0.3 * gain, 0.0003);
   const o = c.createOscillator();
   o.type = "triangle";
-  o.frequency.value = 5200 * pitch;
+  o.frequency.value = hz * 1.13;
   const og = c.createGain();
   og.gain.setValueAtTime(0.0001, at);
   og.gain.exponentialRampToValueAtTime(0.03 * gain, at + 0.0005);
@@ -124,51 +125,51 @@ function snap(c: AudioContext, at: number, pitch: number, gain: number) {
   o.stop(at + 0.02);
 }
 
-/** A blue-style clicky switch: a loud click partway down, a lighter bottom-out, and a click again on the way up. */
-function clickyKeystroke(c: AudioContext, at: number, cap: Keycap, pitch: number, g: number, stab: boolean) {
-  snap(c, at, pitch, g);
-  const down = at + 0.011;
-  noiseBurst(c, down, 0.03 * cap.len, [filter(c, "lowpass", 3600 * cap.body * pitch, 0.8), filter(c, "peaking", 1100 * cap.body * pitch, 2.5)], 0.22 * g, 0.001);
-  noiseBurst(c, down, 0.012, [filter(c, "bandpass", 2400 * pitch, 1.4)], 0.16 * g);
-  if (stab) noiseBurst(c, down, 0.06 * cap.len, [filter(c, "lowpass", 900, 0.9), filter(c, "peaking", 380, 3)], 0.3 * g, 0.002);
-  const up = down + vary(0.08, 0.2) * (stab ? 1.3 : 1);
-  snap(c, up, pitch * 1.06, 0.5 * g);
-  noiseBurst(c, up + 0.003, 0.02, [filter(c, "lowpass", 3000 * pitch, 0.8), filter(c, "peaking", 1300 * pitch, 2)], 0.08 * g);
-}
-
+/** One key press on the chosen keyboard, built from its layers (see keyboards.ts). */
 function keystroke(c: AudioContext, at: number, kind: keyof typeof KEYCAPS, id: string) {
+  const k = keyboard;
   const cap = KEYCAPS[kind];
   const v = keyVoice(id);
   const pitch = cap.pitch * (0.94 + v * 0.12) * vary(1, 0.025);
   const g = cap.gain * vary(1, 0.08);
-  if (keyboard === "clicky") return clickyKeystroke(c, at, cap, pitch, g, kind === "space" || kind === "enter");
+  const stab = kind === "space" || kind === "enter";
 
-  // 1. The keycap starts to move: a very short, bright tick.
-  noiseBurst(c, at, 0.006, [filter(c, "highpass", 3800 * pitch), filter(c, "peaking", 7000, 1)], 0.12 * g);
+  if (k.top) noiseBurst(c, at, 0.006, [filter(c, "highpass", k.top.hz * pitch), filter(c, "peaking", 7000, 1)], k.top.gain * g);
+  if (k.click) snap(c, at, k.click.hz * pitch, k.click.gain * g);
+  if (k.bump) noiseBurst(c, at + 0.004, 0.008, [filter(c, "bandpass", k.bump.hz * pitch, 1.5)], k.bump.gain * g * 0.5);
 
-  // 2. Bottom-out, ~8 ms later: the "thock". A resonant low body from the case and plate…
-  const down = at + 0.008;
-  noiseBurst(c, down, 0.045 * cap.len, [filter(c, "lowpass", 2400 * cap.body * pitch, 0.8), filter(c, "peaking", 680 * cap.body * pitch, 3)], 0.5 * g, 0.0015);
-  // …a short pitched knock as the stem hits the housing (pitch falls as it settles)…
-  const o = c.createOscillator();
-  o.type = "sine";
-  const f0 = 300 * cap.body * pitch;
-  o.frequency.setValueAtTime(f0 * 1.5, down);
-  o.frequency.exponentialRampToValueAtTime(f0, down + 0.012);
-  const og = c.createGain();
-  og.gain.setValueAtTime(0.0001, down);
-  og.gain.exponentialRampToValueAtTime(0.09 * g, down + 0.002);
-  og.gain.exponentialRampToValueAtTime(0.0001, down + 0.05 * cap.len);
-  o.connect(og).connect(bus!);
-  o.start(down);
-  o.stop(down + 0.06 * cap.len);
-  // …and the keycap's own plastic "clack", mid-high and dry.
-  noiseBurst(c, down, 0.018, [filter(c, "bandpass", 2600 * pitch, 1.3)], 0.32 * g);
+  // Bottom-out: the body of the sound.
+  const down = at + k.body.delay;
+  const b = k.body;
+  noiseBurst(c, down, b.len * cap.len, [filter(c, "lowpass", b.brightness * cap.body * pitch, 0.8), filter(c, "peaking", b.hz * cap.body * pitch, b.q)], b.gain * g, 0.0015);
+  if (k.knock) {
+    const o = c.createOscillator();
+    o.type = "sine";
+    const f0 = k.knock.hz * cap.body * pitch;
+    o.frequency.setValueAtTime(f0 * 1.5, down);
+    o.frequency.exponentialRampToValueAtTime(f0, down + 0.012);
+    const og = c.createGain();
+    og.gain.setValueAtTime(0.0001, down);
+    og.gain.exponentialRampToValueAtTime(k.knock.gain * g, down + 0.002);
+    og.gain.exponentialRampToValueAtTime(0.0001, down + 0.05 * cap.len);
+    o.connect(og).connect(bus!);
+    o.start(down);
+    o.stop(down + 0.06 * cap.len);
+  }
+  noiseBurst(c, down, 0.016, [filter(c, "bandpass", k.clack.hz * pitch, 1.3)], k.clack.gain * g);
+  if (stab && k.stab) noiseBurst(c, down, 0.06 * cap.len, [filter(c, "lowpass", 900, 0.9), filter(c, "peaking", 380, 3)], k.stab * g, 0.002);
 
-  // 3. The key springs back up a moment later: lighter and higher.
-  const up = down + vary(0.085, 0.2) * (kind === "space" ? 1.3 : 1);
-  noiseBurst(c, up, 0.03 * cap.len, [filter(c, "lowpass", 2800 * pitch, 0.8), filter(c, "peaking", 950 * pitch, 3)], 0.2 * g * cap.release);
-  noiseBurst(c, up, 0.012, [filter(c, "bandpass", 3200 * pitch, 1.3)], 0.2 * g * cap.release);
+  // The key springs back up: lighter and higher.
+  const up = down + vary(k.release.delay, 0.2) * (stab ? 1.3 : 1);
+  const r = k.release.gain * g * cap.release * 1.8;
+  noiseBurst(c, up, 0.03 * cap.len, [filter(c, "lowpass", k.release.hz * 2.9 * pitch, 0.8), filter(c, "peaking", k.release.hz * pitch, 3)], r);
+  noiseBurst(c, up, 0.012, [filter(c, "bandpass", k.release.hz * 3.3 * pitch, 1.3)], r);
+  if (k.click?.onRelease) snap(c, up, k.click.hz * pitch * 1.06, k.click.gain * k.click.onRelease * g);
+
+  if (kind === "enter" && k.bell) {
+    bell(c, up + 0.05, 96, { gain: 0.08, len: 1.4 });
+    noiseBurst(c, up + 0.03, 0.25, [filter(c, "bandpass", 1800, 0.8)], 0.05, 0.05); // the carriage sliding back
+  }
 }
 
 /** A bell-like note: a sine with a quickly fading upper partial. */

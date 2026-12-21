@@ -59,8 +59,8 @@ export interface Settings {
   swapPanes: boolean;
   /** A soft click for each key typed in the editor. */
   soundTyping: boolean;
-  /** How typing sounds: a clicky (blue) switch or a deep, linear "thock". */
-  soundKeyboard: "clicky" | "thocky";
+  /** Which keyboard typing sounds like: an id from KEYBOARDS in keyboards.ts. */
+  soundKeyboard: string;
   /** A chime when a compile works. */
   soundSuccess: boolean;
   /** A gentle low tone when a compile has errors. */

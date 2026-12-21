@@ -7,9 +7,10 @@
   import { COMPILE_MODES, type CompileMode } from "../compileModes";
   import { updater } from "../updater.svelte";
   import { preview } from "../sounds";
+  import { KEYBOARDS, keyboardById } from "../keyboards";
 
   const SOUNDS = [
-    { key: "soundTyping", sample: "typing", name: "Typing", detail: "A mechanical keyboard as you type: clicky blue switches or a deep linear “thock”." },
+    { key: "soundTyping", sample: "typing", name: "Typing", detail: "The sound of a real keyboard as you type. Pick one below." },
     { key: "soundSuccess", sample: "success", name: "Compile worked", detail: "A bright chime, and a brighter one when you fix your errors." },
     { key: "soundError", sample: "error", name: "Compile errors", detail: "A gentle low tone, so you notice without looking." },
     { key: "soundMilestones", sample: "milestone", name: "Word milestones", detail: "A sparkle and a cheer for every 100 words you write." },
@@ -129,12 +130,11 @@
     </div>
     {#if snd.key === "soundTyping"}
       <div class="row sub">
-        <span>Keyboard</span>
-        <div class="seg">
-          {#each [["clicky", "Clicky (blue)"], ["thocky", "Deep (linear)"]] as [value, label] (value)}
-            <button class:on={app.settings.soundKeyboard === value} onclick={async () => { await app.updateSettings({ soundKeyboard: value as "clicky" | "thocky" }); preview("typing"); }}>{label}</button>
-          {/each}
-        </div>
+        <label class="lab" for="soundKeyboard">Keyboard<small>{keyboardById(app.settings.soundKeyboard).detail}</small></label>
+        <select id="soundKeyboard" value={app.settings.soundKeyboard}
+          onchange={async (e) => { await app.updateSettings({ soundKeyboard: e.currentTarget.value }); preview("typing"); }}>
+          {#each KEYBOARDS as kb (kb.id)}<option value={kb.id}>{kb.name}</option>{/each}
+        </select>
       </div>
     {/if}
   {/each}
@@ -183,7 +183,7 @@
   select { font: inherit; color: var(--ink); background: var(--paper-raised); border: 1px solid var(--rule); border-radius: 6px; padding: 4px 6px; max-width: 280px; }
   input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; }
   .row.sub { border-top: none; padding-top: 0; }
-  .row.sub > span { color: var(--ink-faint); font-size: 12.5px; }
+  .row.sub .lab { padding-left: 14px; font-size: 13px; }
   .lab { color: var(--ink-soft); flex: 1; cursor: pointer; }
   .ctl { display: flex; align-items: center; gap: 10px; }
   .try { font-size: 11px; padding: 3px 8px; color: var(--ink-faint); }

@@ -26,3 +26,13 @@ describe("WordCounter", () => {
     expect(c.words).toBe(8);
   });
 });
+
+import { DEFAULT_KEYBOARD, KEYBOARDS, keyboardById } from "./keyboards";
+
+describe("keyboards", () => {
+  it("have unique ids, and unknown ids fall back to the default", () => {
+    expect(new Set(KEYBOARDS.map((k) => k.id)).size).toBe(KEYBOARDS.length);
+    expect(keyboardById("nope").id).toBe(DEFAULT_KEYBOARD);
+    expect(keyboardById("typewriter").name).toBe("Typewriter");
+  });
+});
