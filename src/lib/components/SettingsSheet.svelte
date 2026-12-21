@@ -9,7 +9,7 @@
   import { preview } from "../sounds";
 
   const SOUNDS = [
-    { key: "soundTyping", sample: "typing", name: "Typing", detail: "The deep "thock" of a premium mechanical keyboard as you type." },
+    { key: "soundTyping", sample: "typing", name: "Typing", detail: "A mechanical keyboard as you type: clicky blue switches or a deep linear “thock”." },
     { key: "soundSuccess", sample: "success", name: "Compile worked", detail: "A bright chime, and a brighter one when you fix your errors." },
     { key: "soundError", sample: "error", name: "Compile errors", detail: "A gentle low tone, so you notice without looking." },
     { key: "soundMilestones", sample: "milestone", name: "Word milestones", detail: "A sparkle and a cheer for every 100 words you write." },
@@ -127,6 +127,16 @@
         <input id={snd.key} type="checkbox" checked={app.settings[snd.key]} onchange={(e) => { app.updateSettings({ [snd.key]: e.currentTarget.checked }); if (e.currentTarget.checked) preview(snd.sample); }} />
       </span>
     </div>
+    {#if snd.key === "soundTyping"}
+      <div class="row sub">
+        <span>Keyboard</span>
+        <div class="seg">
+          {#each [["clicky", "Clicky (blue)"], ["thocky", "Deep (linear)"]] as [value, label] (value)}
+            <button class:on={app.settings.soundKeyboard === value} onclick={async () => { await app.updateSettings({ soundKeyboard: value as "clicky" | "thocky" }); preview("typing"); }}>{label}</button>
+          {/each}
+        </div>
+      </div>
+    {/if}
   {/each}
   <div class="row">
     <label class="lab" for="soundVolume">Volume</label>
@@ -172,6 +182,8 @@
   .stepper span { width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
   select { font: inherit; color: var(--ink); background: var(--paper-raised); border: 1px solid var(--rule); border-radius: 6px; padding: 4px 6px; max-width: 280px; }
   input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; }
+  .row.sub { border-top: none; padding-top: 0; }
+  .row.sub > span { color: var(--ink-faint); font-size: 12.5px; }
   .lab { color: var(--ink-soft); flex: 1; cursor: pointer; }
   .ctl { display: flex; align-items: center; gap: 10px; }
   .try { font-size: 11px; padding: 3px 8px; color: var(--ink-faint); }

@@ -3,7 +3,7 @@ import { api, type GitHubStatus, type SyncReport, type BuildOutcome, type Engine
 import { isEditable, isWithin, movedPath, viewKind } from "./paths";
 import { clampSplit, isLayout } from "./layout";
 import { effectiveMode, isCompileMode, type CompileMode } from "./compileModes";
-import { keySound, play, setVolume, WordCounter } from "./sounds";
+import { keySound, play, setKeyboard, setVolume, WordCounter } from "./sounds";
 
 interface Buffer {
   text: string;
@@ -18,7 +18,7 @@ class AppStore {
   active = $state<string | null>(null);
   openPaths = $state<string[]>([]);
   buffers = $state<Record<string, Buffer>>({});
-  settings = $state<Settings>({ recentProjects: [], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, compileMode: "full", editorTheme: "typetotex", layout: "side", split: 0.5, pdfDark: true, swapPanes: false, soundTyping: false, soundSuccess: false, soundError: false, soundMilestones: false, soundVolume: 0.6 });
+  settings = $state<Settings>({ recentProjects: [], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, compileMode: "full", editorTheme: "typetotex", layout: "side", split: 0.5, pdfDark: true, swapPanes: false, soundTyping: false, soundKeyboard: "clicky", soundSuccess: false, soundError: false, soundMilestones: false, soundVolume: 0.6 });
   /** The document that gets compiled (the one with \documentclass). */
   mainFile = $state<string | null>(null);
   /** Engine chosen for this project; null follows % !TeX program, else pdfLaTeX. */
@@ -77,15 +77,17 @@ class AppStore {
       const old = s as Settings & { quickCompile?: boolean };
       const compileMode = isCompileMode(s.compileMode) ? s.compileMode : old.quickCompile ? "draft" : "full";
       this.settings = { ...s, compileMode, layout: isLayout(s.layout) ? s.layout : "side", split: clampSplit(s.split ?? 0.5), pdfDark: s.pdfDark ?? true, swapPanes: !!s.swapPanes,
-        soundTyping: !!s.soundTyping, soundSuccess: !!s.soundSuccess, soundError: !!s.soundError, soundMilestones: !!s.soundMilestones,
+        soundTyping: !!s.soundTyping, soundKeyboard: s.soundKeyboard === "thocky" ? "thocky" : "clicky", soundSuccess: !!s.soundSuccess, soundError: !!s.soundError, soundMilestones: !!s.soundMilestones,
         soundVolume: typeof s.soundVolume === "number" ? Math.min(1, Math.max(0, s.soundVolume)) : 0.6 };
       setVolume(this.settings.soundVolume);
+      setKeyboard(this.settings.soundKeyboard);
     }
   }
 
   async updateSettings(patch: Partial<Settings>) {
     this.settings = { ...this.settings, ...patch };
     if (patch.soundVolume !== undefined) setVolume(patch.soundVolume);
+    if (patch.soundKeyboard) setKeyboard(patch.soundKeyboard);
     await this.attempt(() => api.saveSettings($state.snapshot(this.settings)));
   }
 

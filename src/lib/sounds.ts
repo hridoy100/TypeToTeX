@@ -104,11 +104,44 @@ function filter(c: AudioContext, type: BiquadFilterType, hz: number, q = 0.7) {
   return f;
 }
 
+export type KeyboardStyle = "clicky" | "thocky";
+let keyboard: KeyboardStyle = "clicky";
+export function setKeyboard(style: KeyboardStyle) { keyboard = style; }
+
+/** The snap of a clicky switch's click jacket: a sharp, bright double tick with a short ring. */
+function snap(c: AudioContext, at: number, pitch: number, gain: number) {
+  noiseBurst(c, at, 0.004, [filter(c, "highpass", 2200 * pitch, 0.7), filter(c, "peaking", 4600 * pitch, 2.2)], 0.55 * gain, 0.0003);
+  noiseBurst(c, at + 0.0016, 0.006, [filter(c, "bandpass", 3600 * pitch, 2)], 0.3 * gain, 0.0003);
+  const o = c.createOscillator();
+  o.type = "triangle";
+  o.frequency.value = 5200 * pitch;
+  const og = c.createGain();
+  og.gain.setValueAtTime(0.0001, at);
+  og.gain.exponentialRampToValueAtTime(0.03 * gain, at + 0.0005);
+  og.gain.exponentialRampToValueAtTime(0.0001, at + 0.012);
+  o.connect(og).connect(bus!);
+  o.start(at);
+  o.stop(at + 0.02);
+}
+
+/** A blue-style clicky switch: a loud click partway down, a lighter bottom-out, and a click again on the way up. */
+function clickyKeystroke(c: AudioContext, at: number, cap: Keycap, pitch: number, g: number, stab: boolean) {
+  snap(c, at, pitch, g);
+  const down = at + 0.011;
+  noiseBurst(c, down, 0.03 * cap.len, [filter(c, "lowpass", 3600 * cap.body * pitch, 0.8), filter(c, "peaking", 1100 * cap.body * pitch, 2.5)], 0.22 * g, 0.001);
+  noiseBurst(c, down, 0.012, [filter(c, "bandpass", 2400 * pitch, 1.4)], 0.16 * g);
+  if (stab) noiseBurst(c, down, 0.06 * cap.len, [filter(c, "lowpass", 900, 0.9), filter(c, "peaking", 380, 3)], 0.3 * g, 0.002);
+  const up = down + vary(0.08, 0.2) * (stab ? 1.3 : 1);
+  snap(c, up, pitch * 1.06, 0.5 * g);
+  noiseBurst(c, up + 0.003, 0.02, [filter(c, "lowpass", 3000 * pitch, 0.8), filter(c, "peaking", 1300 * pitch, 2)], 0.08 * g);
+}
+
 function keystroke(c: AudioContext, at: number, kind: keyof typeof KEYCAPS, id: string) {
   const cap = KEYCAPS[kind];
   const v = keyVoice(id);
   const pitch = cap.pitch * (0.94 + v * 0.12) * vary(1, 0.025);
   const g = cap.gain * vary(1, 0.08);
+  if (keyboard === "clicky") return clickyKeystroke(c, at, cap, pitch, g, kind === "space" || kind === "enter");
 
   // 1. The keycap starts to move: a very short, bright tick.
   noiseBurst(c, at, 0.006, [filter(c, "highpass", 3800 * pitch), filter(c, "peaking", 7000, 1)], 0.12 * g);

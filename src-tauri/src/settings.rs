@@ -31,6 +31,8 @@ pub struct Settings {
     pub swap_panes: bool,
     /// A soft click for each key typed in the editor.
     pub sound_typing: bool,
+    /// "clicky" (blue switches) or "thocky" (deep linear switches).
+    pub sound_keyboard: String,
     /// A chime when a compile works.
     pub sound_success: bool,
     /// A gentle low tone when a compile has errors.
@@ -57,6 +59,7 @@ impl Default for Settings {
             pdf_dark: true,
             swap_panes: false,
             sound_typing: false,
+            sound_keyboard: "clicky".into(),
             sound_success: false,
             sound_error: false,
             sound_milestones: false,
