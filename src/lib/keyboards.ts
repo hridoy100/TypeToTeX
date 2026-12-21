@@ -1,7 +1,7 @@
 // The keyboard sounds you can pick in Settings › Sounds › Keyboard.
 //
-// To add a keyboard, add an entry to KEYBOARDS. Every sound is made live from these
-// numbers (no sound files). A key press is built from layers, each optional:
+// Recorded profiles use key-1.wav through key-N.wav plus space.wav, enter.wav and
+// backspace.wav under public/sounds/typing/<id>/. Synthesized profiles use layers:
 //
 //   top      a tiny crisp tick as the keycap starts to move
 //   click    the sharp snap of a clicky switch partway down (and, by onRelease, on the way up)
@@ -16,10 +16,13 @@
 // Gains are roughly 0 to 1, `hz` is in hertz, times are in seconds. Try a change with
 // the ▶ button in Settings while `npm run dev` is running.
 
-export interface KeyboardProfile {
+export type KeyboardProfile = {
   id: string;
   name: string;
   detail: string;
+} & ({ samples: number } | SynthLayers);
+
+interface SynthLayers {
   top?: { gain: number; hz: number };
   click?: { gain: number; hz: number; onRelease: number };
   bump?: { gain: number; hz: number };
@@ -83,6 +86,18 @@ export const KEYBOARDS: KeyboardProfile[] = [
     body: { gain: 0.2, hz: 1500, q: 1.4, brightness: 4200, len: 0.022, delay: 0.004 },
     clack: { gain: 0.12, hz: 3000 },
     release: { gain: 0.05, hz: 1700, delay: 0.07 },
+  },
+  {
+    id: "leopold",
+    name: "Leopold FC660M (MX Brown)",
+    detail: "Recorded keys with a crisp clack and a light release",
+    samples: 12,
+  },
+  {
+    id: "rainy75",
+    name: "Rainy 75",
+    detail: "Recorded keys with a softer, deeper sound",
+    samples: 12,
   },
 ];
 

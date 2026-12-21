@@ -8,7 +8,7 @@ Thank you for thinking about helping! TypeToTeX is a small project, and **contri
 - **Suggest an idea.** Tell us what would make writing LaTeX easier for you.
 - **Test on your system.** Try TypeToTeX on your version of Windows, macOS or Linux, or with your TeX distribution (MiKTeX, TeX Live, MacTeX, TinyTeX), and tell us what happened.
 - **Improve the docs.** Clearer install steps, better screenshots, fixed typos in the README.
-- **Add a keyboard sound.** Typing sounds are made from a few numbers per keyboard in [`src/lib/keyboards.ts`](src/lib/keyboards.ts). Add an entry, tune it with the ▶ button in Settings, and send a pull request.
+- **Add a keyboard sound.** Add a synthesized or recorded profile in [`src/lib/keyboards.ts`](src/lib/keyboards.ts) and try it with the ▶ button in Settings. For recordings, include the WAV files and their source and license in `public/sounds/typing/<id>/`.
 - **Write code.** Fix a bug, add an editor feature, improve the PDF viewer, the Chrome extension, or GitHub sync. Issues labelled [`good first issue`](https://github.com/hridoy100/TypeToTeX/labels/good%20first%20issue) are a good place to start.
 
 Not sure where to begin? Open an issue and say hello. We're happy to point you to something that fits.

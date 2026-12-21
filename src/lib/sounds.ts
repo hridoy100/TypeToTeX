@@ -1,17 +1,17 @@
-// Small, satisfying sounds for writing and compiling, made live with Web Audio
-// (no sound files). Each kind can be turned on or off in Settings.
-//
-//   key        a premium mechanical keyboard: a deep "thock", each key with its own voice
+import { DEFAULT_KEYBOARD, keyboardById, type KeyboardProfile } from "./keyboards";
+
+// Recorded and synthesized sounds for writing and compiling, played with Web Audio.
+//   key        a press and release on the selected keyboard
 //   success    a bright two-note chime when a compile works
 //   fixed      a rising three-note chime when a compile works after errors
 //   error      a gentle low "hmm" when a compile has errors (never harsh)
 //   milestone  a sparkle when you reach another 100 words in this session
 
-export type SoundKind = "key" | "space" | "enter" | "delete" | "success" | "fixed" | "error" | "milestone";
+type KeyKind = "key" | "space" | "enter" | "delete";
+export type SoundKind = KeyKind | "success" | "fixed" | "error" | "milestone";
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-import { DEFAULT_KEYBOARD, keyboardById, type KeyboardProfile } from "./keyboards";
 
 let noise: AudioBuffer | null = null;
 let bus: GainNode | null = null; // typing: dry plus a short, soft room
@@ -70,7 +70,7 @@ const vary = (x: number, by = 0.08) => x * (1 + (Math.random() * 2 - 1) * by);
  */
 type Keycap = { pitch: number; body: number; gain: number; release: number; len: number };
 
-const KEYCAPS: Record<string, Keycap> = {
+const KEYCAPS: Record<KeyKind, Keycap> = {
   key: { pitch: 1, body: 1, gain: 1, release: 0.55, len: 1 },
   space: { pitch: 0.72, body: 0.78, gain: 1.15, release: 0.5, len: 1.6 }, // stabilised: deeper, longer
   enter: { pitch: 0.82, body: 0.86, gain: 1.12, release: 0.5, len: 1.4 },
@@ -107,7 +107,52 @@ function filter(c: AudioContext, type: BiquadFilterType, hz: number, q = 0.7) {
 }
 
 let keyboard: KeyboardProfile = keyboardById(DEFAULT_KEYBOARD);
-export function setKeyboard(id: string) { keyboard = keyboardById(id); }
+let nextRecording = recordingPicker();
+let previewTimers: ReturnType<typeof setTimeout>[] = [];
+export function setKeyboard(id: string) {
+  previewTimers.forEach(clearTimeout);
+  keyboard = keyboardById(id);
+  nextRecording = recordingPicker();
+}
+
+/** Choose a different take for consecutive presses, leaving special keys distinct. */
+export function recordingPicker() {
+  let last = 0;
+  return (kind: KeyKind, count: number) => {
+    if (kind !== "key") return kind === "delete" ? "backspace" : kind;
+    const choices = last && count > 1 ? count - 1 : count;
+    const take = 1 + Math.floor(Math.random() * choices);
+    last = take === last ? count : take;
+    return `key-${last}`;
+  };
+}
+
+// Decode each local recording once, sharing in-flight loads during rapid typing.
+const recordings = new Map<string, Promise<AudioBuffer>>();
+
+async function recordedKey(c: AudioContext, at: number, kind: KeyKind, profile: KeyboardProfile & { samples: number }) {
+  const file = nextRecording(kind, profile.samples);
+  const url = `/sounds/typing/${profile.id}/${file}.wav`;
+  let pending = recordings.get(url);
+  if (!pending) {
+    pending = fetch(url).then(async (response) => {
+      if (!response.ok) throw new Error(`Cannot load ${url}`);
+      return c.decodeAudioData(await response.arrayBuffer());
+    });
+    recordings.set(url, pending);
+  }
+  try {
+    const buffer = await pending;
+    if (keyboard !== profile || !master || !volume) return;
+    const source = c.createBufferSource();
+    source.buffer = buffer;
+    source.connect(master); // The recordings already contain the room and key release.
+    source.start(at);
+  } catch (error) {
+    if (recordings.get(url) === pending) recordings.delete(url);
+    console.warn("Could not play keyboard recording", error);
+  }
+}
 
 /** The snap of a clicky switch's click jacket: a sharp, bright double tick with a short ring. */
 function snap(c: AudioContext, at: number, hz: number, gain: number) {
@@ -125,9 +170,10 @@ function snap(c: AudioContext, at: number, hz: number, gain: number) {
   o.stop(at + 0.02);
 }
 
-/** One key press on the chosen keyboard, built from its layers (see keyboards.ts). */
-function keystroke(c: AudioContext, at: number, kind: keyof typeof KEYCAPS, id: string) {
+/** One key press on the chosen keyboard. */
+function keystroke(c: AudioContext, at: number, kind: KeyKind, id: string) {
   const k = keyboard;
+  if ("samples" in k) return void recordedKey(c, at, kind, k);
   const cap = KEYCAPS[kind];
   const v = keyVoice(id);
   const pitch = cap.pitch * (0.94 + v * 0.12) * vary(1, 0.025);
@@ -252,6 +298,8 @@ export class WordCounter {
 /** Plays a short sample of a sound for Settings: a few keys for typing. */
 export function preview(kind: "typing" | "success" | "error" | "milestone") {
   if (kind !== "typing") return play(kind);
+  previewTimers.forEach(clearTimeout);
+  if (!audio() || !volume) return;
   const text = "the quick brown fox\n";
-  [...text].forEach((ch, i) => setTimeout(() => play(ch === " " ? "space" : ch === "\n" ? "enter" : "key", ch), i * 95 + Math.random() * 35));
+  previewTimers = [...text].map((ch, i) => setTimeout(() => play(ch === " " ? "space" : ch === "\n" ? "enter" : "key", ch), i * 95 + Math.random() * 35));
 }
