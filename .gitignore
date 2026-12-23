@@ -6,3 +6,4 @@ src-tauri/gen/
 .DS_Store
 dist-extension/
 TypeToTeX-Chrome.zip
+src-tauri/engine/

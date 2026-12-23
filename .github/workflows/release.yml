@@ -27,6 +27,7 @@ on:
     paths:
       - ".github/workflows/release.yml"
       - "src-tauri/**"
+      - "scripts/engine.mjs"
       - "package.json"
       - "package-lock.json"
   workflow_dispatch:
@@ -161,9 +162,11 @@ jobs:
             echo "TAURI_SIGNING_PRIVATE_KEY<<KEY_EOF"; echo "$TAURI_SIGNING_PRIVATE_KEY"; echo "KEY_EOF"
             echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
+      # The program that runs the built-in AI models (llama.cpp).
+      - run: node scripts/engine.mjs
       - name: Build installers
         shell: bash
-        run: npx tauri build ${{ matrix.args }} ${NO_UPDATER:+--config '{"bundle":{"createUpdaterArtifacts":false}}'}
+        run: npx tauri build ${{ matrix.args }} --config src-tauri/tauri.engine.json ${NO_UPDATER:+--config '{"bundle":{"createUpdaterArtifacts":false}}'}
       - name: Keep installers as workflow artifacts
         uses: actions/upload-artifact@v4
         with:

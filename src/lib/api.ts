@@ -234,16 +234,26 @@ async function toBase64(contents: Blob): Promise<string> {
   return btoa(binary);
 }
 
+export interface EngineInfo {
+  /** Whether this app came with a model engine that this computer can run. */
+  available: boolean;
+  /** The computer's memory, in GB. */
+  memory: number;
+  models: Array<{ id: string; ready: boolean; stored: number; downloading: boolean }>;
+}
+
 // ---- Model servers on this computer -----------------------------------
+
+/** One event from the backend, in the app's window and in the extension. */
+const listenTo = <T>(event: string, take: (payload: T) => void): Promise<unknown> =>
+  inExtension ? Promise.resolve(onNativeEvent(event, take)) : import("@tauri-apps/api/event").then(({ listen }) => listen<T>(event, (e) => take(e.payload)));
 
 let requests = 0;
 /** Who gets the pieces of each reply. One listener, there before the first request, misses none. */
 const pieces = new Map<string, (text: string) => void>();
 let hearing: Promise<unknown> | null = null;
 function hear(): Promise<unknown> {
-  type Piece = { id: string; text: string };
-  const pass = (p: Piece) => pieces.get(p.id)?.(p.text);
-  return (hearing ??= inExtension ? Promise.resolve(onNativeEvent("ai-chunk", pass)) : import("@tauri-apps/api/event").then(({ listen }) => listen<Piece>("ai-chunk", (e) => pass(e.payload))));
+  return (hearing ??= listenTo<{ id: string; text: string }>("ai-chunk", (p) => pieces.get(p.id)?.(p.text)));
 }
 
 /**
@@ -298,6 +308,15 @@ export async function localRequest(url: string, { body, onPiece, signal }: { bod
 }
 
 export const api = {
+  /** The built-in model engine and its models. */
+  engineInfo: () => (hasBackend ? call<EngineInfo>("engine_info") : Promise.resolve({ available: false, memory: 0, models: [] } as EngineInfo)),
+  /** Run a downloaded model; returns the engine's address once it answers. */
+  engineStart: (id: string) => call<string>("engine_start", { id }),
+  engineStop: () => (hasBackend ? call<void>("engine_stop") : Promise.resolve()),
+  modelDownload: (id: string) => call<void>("model_download", { id }),
+  modelStopDownload: (id: string) => call<void>("model_stop_download", { id }),
+  modelDelete: (id: string) => call<void>("model_delete", { id }),
+  onModelProgress: (take: (p: { id: string; done: number; total: number }) => void) => (hasBackend ? listenTo("model-progress", take) : Promise.resolve()),
   openProject: async (path: string) => {
     const opened = await call<OpenedProject>("open_project", { path });
     projectRoot = opened.root;

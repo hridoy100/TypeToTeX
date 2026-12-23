@@ -56,7 +56,7 @@ https://github.com/user-attachments/assets/63062ced-d328-40c8-ba5c-0b421fd2e91a
 - **Starts you off.** New projects from Blank, Article, Thesis or Slides templates.
 - **Checks your TeX setup** and tells you exactly what to install if something is missing.
 - **pdfLaTeX, XeLaTeX or LuaLaTeX**, chosen per project or with a `% !TeX program = xelatex` line.
-- Light and dark app themes, plus 16 editor colour schemes: TextMate, Eclipse, GitHub Light, Solarized, Tomorrow, Xcode, Dracula, Monokai, Cobalt, Nord, One Dark, Gruvbox, Twilight and more. A 3 MB app with no bundled server.
+- Light and dark app themes, plus 16 editor colour schemes: TextMate, Eclipse, GitHub Light, Solarized, Tomorrow, Xcode, Dracula, Monokai, Cobalt, Nord, One Dark, Gruvbox, Twilight and more. A small app; most of its size is the AI model engine.
 
 ## AI features
 
@@ -71,14 +71,22 @@ Every model runs on your computer, so your document stays there. Nothing is down
 
 ### Which model it uses
 
-With **Automatic**, TypeToTeX uses the first of these it finds:
+The desktop app comes with its own model engine, [llama.cpp](https://github.com/ggml-org/llama.cpp), so there's nothing else to install. Pick a model under **Settings › AI**, which suggests one for your computer's memory. You can download several and switch between them. Each one writes, fixes errors and looks at pictures.
 
-| Model | Where it works | What to do |
+| Model | Download | Computer's memory |
 |---|---|---|
-| [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) | Windows, macOS, Linux and the Chrome extension | Start it with a model, such as `ollama pull qwen2.5-coder:7b` for text or `ollama pull qwen2.5vl:7b` for pictures. TypeToTeX finds it by itself |
-| A model TypeToTeX downloads | Where the app's window can use the graphics card (WebGPU): Windows, recent versions of macOS, and the Chrome extension. Not Linux | Agree to the download the first time you use it. Settings › AI lists downloaded models and deletes them |
+| Qwen3.5 2B | 1.9 GB | 4 GB or more |
+| Qwen3.5 4B | 3.4 GB | 8 GB or more |
+| Gemma 4 E2B | 4.1 GB | 8 GB or more |
+| Gemma 4 E4B | 6.0 GB | 16 GB or more |
+| Qwen3.5 9B | 6.6 GB | 16 GB or more |
+| Gemma 4 12B | 7.3 GB | 24 GB or more |
 
-The Chrome extension can also use Chrome's built-in model. In **Settings › AI** you can choose the model yourself, or enter the address of another server on this computer that speaks OpenAI's protocol. Addresses on other computers and Ollama's cloud models are never used.
+The engine runs on Windows, Linux and Macs with Apple silicon (macOS 13.3 or later). It uses the graphics card where it can, starts when you use an AI feature and frees the memory after five minutes without use. Models come from Hugging Face, are checked when they arrive, and stay on your computer until you delete them.
+
+With **Automatic**, TypeToTeX uses a model you downloaded in Settings, or else [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) if one is running with a model. You can also enter the address of another server on this computer that speaks OpenAI's protocol. On Intel Macs, use one of these or, where the window can use the graphics card (WebGPU), a smaller model that runs in the window. Addresses on other computers and Ollama's cloud models are never used.
+
+The Chrome extension uses the same built-in models through the app, and can also use Chrome's own.
 
 Models make mistakes: read what they suggest before you keep it.
 
@@ -261,6 +269,7 @@ You need Node 20+, Rust, and the [Tauri prerequisites](https://v2.tauri.app/star
 ```bash
 npm install
 npm run tauri dev            # desktop app with hot reload
+node scripts/engine.mjs      # fetch the model engine for the installers (optional)
 npm run dev                  # interface only, in a browser, with a demo project
 npm test                     # interface tests
 cd src-tauri && cargo test   # backend tests (compile tests run when TeX is installed)

@@ -108,7 +108,7 @@ export const forgetModel = () => (cached = null);
 /** The model for suggestions, if one is ready without a download or a question. */
 export async function readyModel(s: AiSettings): Promise<Model | null> {
   if (!s.enabled || !s.suggestions) return null;
-  const key = JSON.stringify([s.provider, s.model, s.serverUrl, s.serverModel, s.visionModel]);
+  const key = JSON.stringify([s.provider, s.builtinModel, s.model, s.serverUrl, s.serverModel, s.visionModel]);
   if (cached?.key === key && Date.now() - cached.at < 60_000) return cached.model;
   const model = await pickWriter(s);
   const ready = model ? (await model.readiness().catch(() => null))?.state === "ready" : false;

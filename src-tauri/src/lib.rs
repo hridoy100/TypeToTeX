@@ -5,11 +5,13 @@ mod chrome;
 mod collab;
 mod compile;
 mod diagnostics;
+pub mod engine;
 mod error;
 mod github;
 pub mod host;
 mod index;
 mod merge;
+mod models;
 mod project_config;
 mod review;
 mod settings;
@@ -226,6 +228,49 @@ fn ai_cancel(id: String) {
     ai::cancel(&id);
 }
 
+// ---------- The built-in model engine ----------
+
+#[tauri::command]
+async fn engine_info() -> Result<engine::Info> {
+    blocking(|| Ok(engine::info())).await
+}
+
+#[tauri::command]
+async fn engine_start(id: String) -> Result<String> {
+    blocking(move || engine::start(&id)).await
+}
+
+#[tauri::command]
+async fn engine_stop() -> Result<()> {
+    blocking(|| Ok(engine::stop())).await
+}
+
+#[tauri::command]
+async fn model_download(id: String, app: tauri::AppHandle) -> Result<()> {
+    use tauri::Emitter;
+    blocking(move || {
+        models::download(&id, |p| {
+            let _ = app.emit("model-progress", p);
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+fn model_stop_download(id: String) {
+    models::stop_download(&id);
+}
+
+#[tauri::command]
+async fn model_delete(id: String) -> Result<()> {
+    blocking(move || delete_model(&id)).await
+}
+
+fn delete_model(id: &str) -> Result<()> {
+    engine::stop_model(id);
+    models::delete(id)
+}
+
 fn project_root(state: &State<AppState>) -> Result<PathBuf> {
     state.with_workspace(|ws| Ok(ws.root().to_path_buf()))
 }
@@ -435,6 +480,12 @@ pub fn run() {
             write_binary,
             ai_request,
             ai_cancel,
+            engine_info,
+            engine_start,
+            engine_stop,
+            model_download,
+            model_stop_download,
+            model_delete,
             clean_build,
             sync_to_pdf,
             sync_to_source,
@@ -458,6 +509,11 @@ pub fn run() {
             collab,
             chrome_status,
         ])
-        .run(tauri::generate_context!())
-        .expect("TypeToTeX failed to start");
+        .build(tauri::generate_context!())
+        .expect("TypeToTeX failed to start")
+        .run(|_, event| {
+            if let tauri::RunEvent::Exit = event {
+                engine::stop();
+            }
+        });
 }

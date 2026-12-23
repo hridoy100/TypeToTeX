@@ -1,5 +1,5 @@
 // In-app updates from GitHub Releases, through Tauri's updater plugin.
-import { inDesktopApp } from "./api";
+import { api, inDesktopApp } from "./api";
 import type { Update } from "@tauri-apps/plugin-updater";
 
 type Phase = "idle" | "checking" | "available" | "downloading" | "ready" | "current" | "error";
@@ -52,6 +52,8 @@ class Updater {
     this.progress = 0;
     let total = 0, got = 0;
     try {
+      // Windows can't replace the model engine's files while it runs.
+      await api.engineStop().catch(() => {});
       await this.update.downloadAndInstall((ev) => {
         if (ev.event === "Started") total = ev.data.contentLength ?? 0;
         else if (ev.event === "Progress") { got += ev.data.chunkLength; this.progress = total ? got / total : 0; }
