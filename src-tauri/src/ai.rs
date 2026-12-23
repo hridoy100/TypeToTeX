@@ -52,10 +52,14 @@ pub async fn request(id: String, url: &str, body: Option<String>, on_chunk: impl
         client = client.timeout(Duration::from_secs(5));
     }
     let client = client.build().map_err(failed)?;
-    let request = match body {
+    let key = crate::engine::key_for(&url);
+    let mut request = match body {
         Some(json) => client.post(url).header("content-type", "application/json").body(json),
         None => client.get(url),
     };
+    if let Some(key) = key {
+        request = request.bearer_auth(key);
+    }
     let stop = Arc::new(Notify::new());
     RUNNING.lock().unwrap().insert(id.clone(), stop.clone());
     let work = async {

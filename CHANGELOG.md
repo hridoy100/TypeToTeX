@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- AI features that run on your own computer, with Ollama or LM Studio (found by themselves) or, on Windows, recent versions of macOS and in the Chrome extension, with a model TypeToTeX downloads after you agree. Your document stays on your computer. Settings › AI chooses the models and turns everything off.
+- AI features that run on your own computer. The app has its own model engine (llama.cpp): pick Qwen3.5 (2B, 4B or 9B) or Gemma 4 (E2B, E4B or 12B) in Settings › AI, which suggests one for your computer's memory, and switch any time. Nothing is downloaded until you agree. Ollama and LM Studio work too, and are found by themselves. Intel Macs need one of those or a smaller model that runs in the window. Your document stays on your computer. Settings › AI chooses the models and turns everything off.
   - AI Fix, beside each error, proposes a change and tries it with TeX on a copy of your project before you apply it.
   - Chat (Ctrl+Shift+E) answers questions about your project, a figure, an error or the selected text, with links to where the answers come from.
   - Improve writing (Ctrl+Shift+G) corrects, clarifies or shortens the selected text or the current paragraph, change by change.

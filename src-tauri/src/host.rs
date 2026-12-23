@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 
 use crate::compile::{self, Engine};
 use crate::error::{Error, Result};
-use crate::{ai, collab, github, index, merge, project_config, settings::Settings, sync, synctex, templates, toolchain, trial, AppState};
+use crate::{ai, collab, engine, github, index, merge, models, project_config, settings::Settings, sync, synctex, templates, toolchain, trial, AppState};
 
 /// Chrome refuses messages from a host larger than 1 MB, so longer replies are
 /// sent in parts that the extension joins back together.
@@ -124,10 +124,15 @@ mod mac {
     }
 }
 
-/// Serve the extension until Chrome closes the connection.
-pub fn run() {
+/// Keep a process without windows out of the Dock.
+pub(crate) fn stay_in_background() {
     #[cfg(target_os = "macos")]
     mac::background();
+}
+
+/// Serve the extension until Chrome closes the connection.
+pub fn run() {
+    stay_in_background();
     let state = Arc::new(AppState::load(config_dir()));
     let out: Out = Arc::new(Mutex::new(io::stdout()));
     let (main_tx, main_rx) = mpsc::channel::<Option<MainJob>>();
@@ -254,6 +259,18 @@ fn dispatch(state: &AppState, out: &Out, cmd: &str, a: Value) -> Result<Value> {
             ai::cancel(&arg::<String>(&a, "id")?);
             Ok(Value::Null)
         }
+        "engine_info" => to_json(engine::info()),
+        "engine_start" => to_json(engine::start(&arg::<String>(&a, "id")?)?),
+        "engine_stop" => {
+            engine::stop();
+            Ok(Value::Null)
+        }
+        "model_download" => to_json(models::download(&arg::<String>(&a, "id")?, |p| send(out, &json!({ "event": "model-progress", "payload": p })))?),
+        "model_stop_download" => {
+            models::stop_download(&arg::<String>(&a, "id")?);
+            Ok(Value::Null)
+        }
+        "model_delete" => to_json(crate::delete_model(&arg::<String>(&a, "id")?)?),
         "cancel_compile" => {
             state.build.cancel();
             Ok(Value::Null)

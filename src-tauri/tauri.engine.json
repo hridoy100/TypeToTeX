@@ -1,0 +1,6 @@
+{
+  "bundle": {
+    "resources": { "engine/": "engine/" },
+    "linux": { "deb": { "depends": ["libgomp1", "libssl3"], "recommends": ["libvulkan1"] } }
+  }
+}

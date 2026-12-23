@@ -1,7 +1,7 @@
 // A model server on this computer: Ollama, LM Studio, or another that speaks OpenAI's
 // protocol. TypeToTeX finds the first two by themselves, and can have Ollama download a model.
 import { localRequest } from "../api";
-import type { Model } from "./models";
+import type { ChatRequest, Model } from "./models";
 
 /** Where Ollama and LM Studio listen unless told otherwise. */
 export const USUAL_SERVERS = ["http://localhost:11434/v1", "http://localhost:1234/v1"];
@@ -148,6 +148,49 @@ export async function dataUrl(image: Blob): Promise<string> {
   return `data:${image.type || "image/png"};base64,${btoa(binary)}`;
 }
 
+/** Ask a model at a server's address. */
+export async function chatAt(base: string, model: string, { system, user, history = [], schema, images, temperature = 0.2, maxTokens, onText, signal }: ChatRequest): Promise<string> {
+  const content = images?.length
+    ? [{ type: "text", text: user }, ...(await Promise.all(images.map(dataUrl))).map((url) => ({ type: "image_url", image_url: { url } }))]
+    : user;
+  const send = async (format: object | null) => {
+    const events = new EventText();
+    let shown = "";
+    const r = await localRequest(`${base}/chat/completions`, {
+      signal,
+      body: {
+        model,
+        temperature,
+        stream: !format,
+        ...(maxTokens ? { max_tokens: maxTokens } : {}),
+        messages: [{ role: "system", content: system }, ...history, { role: "user", content }],
+        ...(format ? { response_format: format } : {}),
+      },
+      onPiece: format || !onText ? undefined : (piece) => {
+        events.add(piece);
+        if (events.soFar !== shown) onText((shown = events.soFar));
+      },
+    });
+    return r;
+  };
+  // Servers differ in which response formats they take; the prompt asks for JSON anyway.
+  let r = await send(schema ? { type: "json_schema", json_schema: { name: "reply", strict: true, schema } } : null);
+  if (r.status === 400 && schema) r = await send(null);
+  if (r.status !== 200) {
+    if (images?.length && /image|vision|multimodal/i.test(r.body)) {
+      throw `${model} can't look at images. For pictures, get a vision model in your server (such as Qwen2.5-VL or Gemma 3) and enter its name under "Vision model name" in Settings.`;
+    }
+    throw `The model server answered ${r.status}: ${complaint(r.body)}`;
+  }
+  if (/^\s*data:/m.test(r.body)) {
+    const whole = new EventText();
+    whole.add(r.body);
+    return whole.end();
+  }
+  const body = JSON.parse(r.body) as { choices?: Array<{ message?: { content?: string } }> };
+  return body.choices?.[0]?.message?.content ?? "";
+}
+
 export function serverModel(url: string, model: string): Model {
   const base = tidy(url);
   return {
@@ -169,46 +212,6 @@ export function serverModel(url: string, model: string): Model {
       const server = await serverAt(base);
       if (server?.ollama && !named(server.models, model)) await pull(base, model, progress);
     },
-    async chat({ system, user, history = [], schema, images, temperature = 0.2, maxTokens, onText, signal }) {
-      const content = images?.length
-        ? [{ type: "text", text: user }, ...(await Promise.all(images.map(dataUrl))).map((url) => ({ type: "image_url", image_url: { url } }))]
-        : user;
-      const send = async (format: object | null) => {
-        const events = new EventText();
-        let shown = "";
-        const r = await localRequest(`${base}/chat/completions`, {
-          signal,
-          body: {
-            model,
-            temperature,
-            stream: !format,
-            ...(maxTokens ? { max_tokens: maxTokens } : {}),
-            messages: [{ role: "system", content: system }, ...history, { role: "user", content }],
-            ...(format ? { response_format: format } : {}),
-          },
-          onPiece: format || !onText ? undefined : (piece) => {
-            events.add(piece);
-            if (events.soFar !== shown) onText((shown = events.soFar));
-          },
-        });
-        return r;
-      };
-      // Servers differ in which response formats they take; the prompt asks for JSON anyway.
-      let r = await send(schema ? { type: "json_schema", json_schema: { name: "reply", strict: true, schema } } : null);
-      if (r.status === 400 && schema) r = await send(null);
-      if (r.status !== 200) {
-        if (images?.length && /image|vision|multimodal/i.test(r.body)) {
-          throw `${model} can't look at images. For pictures, get a vision model in your server (such as Qwen2.5-VL or Gemma 3) and enter its name under "Vision model name" in Settings.`;
-        }
-        throw `The model server answered ${r.status}: ${complaint(r.body)}`;
-      }
-      if (/^\s*data:/m.test(r.body)) {
-        const whole = new EventText();
-        whole.add(r.body);
-        return whole.end();
-      }
-      const body = JSON.parse(r.body) as { choices?: Array<{ message?: { content?: string } }> };
-      return body.choices?.[0]?.message?.content ?? "";
-    },
+    chat: (request) => chatAt(base, model, request),
   };
 }
