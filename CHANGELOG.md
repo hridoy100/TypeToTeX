@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- AI features that run on your own computer, with Ollama or LM Studio (found by themselves) or, on Windows, recent versions of macOS and in the Chrome extension, with a model TypeToTeX downloads after you agree. Your document stays on your computer. Settings › AI chooses the models and turns everything off.
+  - AI Fix, beside each error, proposes a change and tries it with TeX on a copy of your project before you apply it.
+  - Chat (Ctrl+Shift+E) answers questions about your project, a figure, an error or the selected text, with links to where the answers come from.
+  - Improve writing (Ctrl+Shift+G) corrects, clarifies or shortens the selected text or the current paragraph, change by change.
+  - The rest of the sentence appears in grey when you pause. Tab accepts it.
+  - Paste a picture into the editor to turn it into a LaTeX table or formula, or to insert the picture itself.
+  - Figures without a description for screen readers are listed with the problems, and Describe drafts one.
+- Words are suggested while you write, from your project first. Tab takes the first one.
+- Problems point at the line with the mistake more often, such as the `\begin` that is never closed.
+- On Linux, TypeToTeX no longer re-reads the project over and over while it is open.
+
 - Projects linked to GitHub can sync by themselves: within seconds of a save, and every minute otherwise (every 30 seconds while a co-author is here). New links start with this on. For projects you linked before, turn on Sync automatically in the GitHub window.
 - When you and a co-author edit different lines of a file, both edits are combined. When you change the same lines, both versions are shown side by side with Keep mine, Keep theirs and Keep both. This replaces the "(GitHub)" copies.
 - Share: invite people by GitHub username and choose whether they can edit, comment or only view. Open a shared project from the start screen, where you can also accept invitations.

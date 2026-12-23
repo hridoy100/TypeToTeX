@@ -3,7 +3,7 @@
   import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
 
-  let { title, open = $bindable(false), width = 560, children }: { title: string; open?: boolean; width?: number; children: Snippet } = $props();
+  let { title, open = $bindable(false), width = 560, tabs, children }: { title: string; open?: boolean; width?: number; tabs?: Snippet; children: Snippet } = $props();
 
   function onKey(e: KeyboardEvent) {
     if (open && e.key === "Escape") open = false;
@@ -16,11 +16,12 @@
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div class="scrim" role="presentation" onclick={() => (open = false)}>
     <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <div class="sheet" role="dialog" aria-modal="true" aria-label={title} tabindex="-1" style:width="min({width}px, 94vw)" onclick={(e) => e.stopPropagation()}>
+    <div class={["sheet", { tabbed: !!tabs }]} role="dialog" aria-modal="true" aria-label={title} tabindex="-1" style:width="min({width}px, 94vw)" onclick={(e) => e.stopPropagation()}>
       <header>
         <h2>{title}</h2>
         <button class="btn" aria-label="Close" onclick={() => (open = false)}><Icon name="close" /></button>
       </header>
+      {@render tabs?.()}
       <div class="content">{@render children()}</div>
     </div>
   </div>
@@ -33,7 +34,9 @@
     background: var(--paper-raised); border: 1px solid var(--rule); border-radius: 14px;
     box-shadow: 0 30px 80px rgb(0 0 0 / 0.25);
   }
+  .tabbed { height: 560px; }
   header { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 10px 22px; }
-  h2 { font: 600 20px var(--font-display); margin: 0; }
+  h2 { margin-right: auto; font: 600 20px var(--font-display); margin-block: 0; }
   .content { padding: 4px 22px 22px; overflow: auto; }
+  .tabbed .content { flex: 1; padding-top: 14px; }
 </style>

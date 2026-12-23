@@ -1,5 +1,6 @@
 //! TypeToTeX desktop app. The frontend talks to these commands through Tauri's IPC.
 
+mod ai;
 mod chrome;
 mod collab;
 mod compile;
@@ -16,6 +17,7 @@ mod sync;
 mod synctex;
 mod templates;
 mod toolchain;
+mod trial;
 mod watcher;
 mod workspace;
 
@@ -179,6 +181,49 @@ async fn compile(main_file: String, engine: Option<Engine>, mode: Option<String>
     tauri::async_runtime::spawn_blocking(move || compile::build(&root, &main_file, engine, mode, &handle))
         .await
         .map_err(|e| Error::Io(std::io::Error::other(e.to_string())))?
+}
+
+/// Typeset once with some files replaced, or a made-up `document`, writing nothing the user sees.
+#[tauri::command]
+async fn trial(
+    main_file: String,
+    engine: Option<Engine>,
+    overrides: std::collections::HashMap<String, String>,
+    document: Option<String>,
+    limit_ms: u64,
+    state: State<'_, AppState>,
+) -> Result<trial::TrialOutcome> {
+    let root = project_root(&state)?;
+    let limit = std::time::Duration::from_millis(limit_ms);
+    tauri::async_runtime::spawn_blocking(move || trial::run(&root, &main_file, engine, &overrides, document.as_deref(), limit))
+        .await
+        .map_err(|e| Error::Io(std::io::Error::other(e.to_string())))?
+}
+
+#[tauri::command]
+async fn tex_sources(state: State<'_, AppState>) -> Result<trial::Sources> {
+    state.with_workspace(trial::sources)
+}
+
+/// Save a new file from base64, such as a pasted picture.
+#[tauri::command]
+fn write_binary(path: String, contents: String, state: State<AppState>) -> Result<()> {
+    state.with_workspace(|ws| ws.add_binary(&path, &contents))
+}
+
+/// Ask a model server on this computer; the reply also arrives in pieces as "ai-chunk" events.
+#[tauri::command]
+async fn ai_request(id: String, url: String, body: Option<String>, app: tauri::AppHandle) -> Result<ai::Reply> {
+    use tauri::Emitter;
+    ai::request(id, &url, body, |chunk| {
+        let _ = app.emit("ai-chunk", chunk);
+    })
+    .await
+}
+
+#[tauri::command]
+fn ai_cancel(id: String) {
+    ai::cancel(&id);
 }
 
 fn project_root(state: &State<AppState>) -> Result<PathBuf> {
@@ -385,6 +430,11 @@ pub fn run() {
             read_binary,
             compile,
             cancel_compile,
+            trial,
+            tex_sources,
+            write_binary,
+            ai_request,
+            ai_cancel,
             clean_build,
             sync_to_pdf,
             sync_to_source,

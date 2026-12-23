@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 
 use crate::compile::{self, Engine};
 use crate::error::{Error, Result};
-use crate::{collab, github, index, merge, project_config, settings::Settings, sync, synctex, templates, toolchain, AppState};
+use crate::{ai, collab, github, index, merge, project_config, settings::Settings, sync, synctex, templates, toolchain, trial, AppState};
 
 /// Chrome refuses messages from a host larger than 1 MB, so longer replies are
 /// sent in parts that the extension joins back together.
@@ -234,6 +234,25 @@ fn dispatch(state: &AppState, out: &Out, cmd: &str, a: Value) -> Result<Value> {
         "compile" => {
             let mode = compile::Mode::parse(arg::<Option<String>>(&a, "mode")?.as_deref(), arg(&a, "file")?);
             to_json(compile::build(&root(state)?, &arg::<String>(&a, "mainFile")?, arg::<Option<Engine>>(&a, "engine")?, mode, &state.build)?)
+        }
+        "trial" => to_json(trial::run(
+            &root(state)?,
+            &arg::<String>(&a, "mainFile")?,
+            arg::<Option<Engine>>(&a, "engine")?,
+            &arg(&a, "overrides")?,
+            arg::<Option<String>>(&a, "document")?.as_deref(),
+            std::time::Duration::from_millis(arg(&a, "limitMs")?),
+        )?),
+        "tex_sources" => to_json(state.with_workspace(trial::sources)?),
+        "write_binary" => to_json(state.with_workspace(|ws| ws.add_binary(&arg::<String>(&a, "path")?, &arg::<String>(&a, "contents")?))?),
+        "ai_request" => {
+            let url = arg::<String>(&a, "url")?;
+            let work = ai::request(arg(&a, "id")?, &url, arg(&a, "body")?, |chunk| send(out, &json!({ "event": "ai-chunk", "payload": chunk })));
+            to_json(tauri::async_runtime::block_on(work)?)
+        }
+        "ai_cancel" => {
+            ai::cancel(&arg::<String>(&a, "id")?);
+            Ok(Value::Null)
         }
         "cancel_compile" => {
             state.build.cancel();

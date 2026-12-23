@@ -4,6 +4,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { demoBackend } from "./demo";
 import { inExtension, nativeCall, onNativeEvent } from "./native";
+import type { AiSettings } from "./ai/settings";
+import { ENDLESS, problemsIn, type Sources } from "./tex/problems";
 
 export { inExtension };
 
@@ -69,6 +71,10 @@ export interface Settings {
   soundMilestones: boolean;
   /** 0 to 1. */
   soundVolume: number;
+  /** List words while writing, and show how a common phrase goes on. */
+  wordHints: boolean;
+  /** The language models behind the AI features. */
+  ai: AiSettings;
 }
 
 export type Engine = "pdflatex" | "xelatex" | "lualatex";
@@ -193,8 +199,111 @@ export function onProjectChanged(fn: (paths: string[]) => void): () => void {
   return () => { stopped = true; stop?.(); };
 }
 
+// ---- Trial runs -------------------------------------------------------
+
+interface Trial { log: string; pdf: string | null; dir: string; endless: boolean }
+
+/** How long the last whole build took, in ms, to know when a trial has gone on too long. */
+let took: number | null = null;
+
+/** One at a time, reading the PDF included: the next one replaces it. */
+let trials: Promise<unknown> = Promise.resolve();
+function trial<T>(mainFile: string, engine: Engine | null, overrides: Record<string, string>, document: string | null, use: (t: Trial) => Promise<T>): Promise<T> {
+  const limitMs = took === null ? 60_000 : Math.max(20_000, took * 4);
+  const run = trials.then(async () => use(await call<Trial>("trial", { mainFile, engine, overrides, document, limitMs })));
+  trials = run.catch(() => {});
+  return run;
+}
+
+const readBinary = async (path: string) => new Uint8Array(await call<ArrayBuffer>("read_binary", { path }));
+
+/** Compile, and list its problems where the mistakes are (see tex/problems.ts). */
+async function compile(mainFile: string, engine: Engine | null, mode: string, file: string | null): Promise<BuildOutcome> {
+  const outcome = await call<BuildOutcome>("compile", { mainFile, engine, mode, file });
+  if (outcome.cancelled || !hasBackend) return outcome;
+  took = outcome.durationMs;
+  const sources = await call<Sources>("tex_sources").catch(() => null);
+  return sources ? { ...outcome, diagnostics: problemsIn(outcome.log, projectRoot, sources, mainFile) } : outcome;
+}
+let projectRoot = "";
+
+async function toBase64(contents: Blob): Promise<string> {
+  const bytes = new Uint8Array(await contents.arrayBuffer());
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
+// ---- Model servers on this computer -----------------------------------
+
+let requests = 0;
+/** Who gets the pieces of each reply. One listener, there before the first request, misses none. */
+const pieces = new Map<string, (text: string) => void>();
+let hearing: Promise<unknown> | null = null;
+function hear(): Promise<unknown> {
+  type Piece = { id: string; text: string };
+  const pass = (p: Piece) => pieces.get(p.id)?.(p.text);
+  return (hearing ??= inExtension ? Promise.resolve(onNativeEvent("ai-chunk", pass)) : import("@tauri-apps/api/event").then(({ listen }) => listen<Piece>("ai-chunk", (e) => pass(e.payload))));
+}
+
+/**
+ * GET, or POST when there's a `body`, from a server on this computer. `onPiece` gets the
+ * reply as it arrives; the last pieces may come only with the whole reply.
+ */
+export async function localRequest(url: string, { body, onPiece, signal }: { body?: object; onPiece?: (text: string) => void; signal?: AbortSignal } = {}): Promise<{ status: number; body: string }> {
+  const stopped = () => new DOMException("Stopped", "AbortError");
+  if (signal?.aborted) throw stopped();
+  if (!hasBackend) {
+    const r = await fetch(url, { signal, ...(body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
+    const reader = r.body!.pipeThrough(new TextDecoderStream()).getReader();
+    let all = "";
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      all += part.value;
+      onPiece?.(part.value);
+    }
+    return { status: r.status, body: all };
+  }
+  const id = `${Date.now()}-${++requests}`;
+  let failure: unknown;
+  if (onPiece) {
+    await hear();
+    if (signal?.aborted) throw stopped();
+    pieces.set(id, (text) => {
+      if (signal?.aborted) return;
+      try {
+        onPiece(text);
+      } catch (e) {
+        failure ??= e;
+      }
+    });
+  }
+  let stop = () => {};
+  try {
+    const reply = await Promise.race([
+      call<{ status: number; body: string }>("ai_request", { id, url, body: body ? JSON.stringify(body) : null }),
+      new Promise<never>((_, reject) => {
+        stop = () => {
+          void call("ai_cancel", { id });
+          reject(stopped());
+        };
+        signal?.addEventListener("abort", stop);
+      }),
+    ]);
+    if (failure) throw failure;
+    return reply;
+  } finally {
+    signal?.removeEventListener("abort", stop);
+    pieces.delete(id);
+  }
+}
+
 export const api = {
-  openProject: (path: string) => call<OpenedProject>("open_project", { path }),
+  openProject: async (path: string) => {
+    const opened = await call<OpenedProject>("open_project", { path });
+    projectRoot = opened.root;
+    took = null;
+    return opened;
+  },
   projectTree: () => call<Entry[]>("project_tree"),
   readFile: (path: string) => call<string>("read_file", { path }),
   /** Save an edit that started from `expected`. False: the file has changed on disk since, and nothing was written. */
@@ -203,8 +312,24 @@ export const api = {
   createEntry: (path: string, isDir: boolean) => call<void>("create_entry", { path, isDir }),
   renameEntry: (from: string, to: string) => call<void>("rename_entry", { from, to }),
   deleteEntry: (path: string) => call<void>("delete_entry", { path }),
-  readBinary: async (path: string) => new Uint8Array(await call<ArrayBuffer>("read_binary", { path })),
-  compile: (mainFile: string, engine: Engine | null = null, mode = "full", file: string | null = null) => call<BuildOutcome>("compile", { mainFile, engine, mode, file }),
+  readBinary,
+  /** Save a new file, such as a pasted picture. Never replaces one that's there. */
+  writeBinary: async (path: string, contents: Blob) => call<void>("write_binary", { path, contents: await toBase64(contents) }),
+  compile: (mainFile: string, engine: Engine | null = null, mode = "full", file: string | null = null) => compile(mainFile, engine, mode, file),
+  /** Typeset once with files replaced; the project is left as it is. Returns TeX's problems. */
+  checkFix: (mainFile: string, engine: Engine | null, overrides: Record<string, string>): Promise<Diagnostic[]> =>
+    trial(mainFile, engine, overrides, null, async (t) => {
+      if (t.endless) return [{ severity: "error", file: null, line: null, message: ENDLESS }];
+      const { files, texts } = await call<Sources>("tex_sources");
+      const changed = Object.fromEntries(Object.entries(overrides).filter(([path]) => path.endsWith(".tex")));
+      return problemsIn(t.log, t.dir, { files: [...new Set([...files, ...Object.keys(overrides)])], texts: { ...texts, ...changed } }, mainFile);
+    }),
+  /** Typeset a made-up document with the project's files at hand; the project is left as it is. */
+  typeset: (mainFile: string, engine: Engine | null, document: string): Promise<{ pdf: Uint8Array | null; log: string }> =>
+    trial(mainFile, engine, {}, document, async (t) => {
+      if (t.endless) throw ENDLESS;
+      return { pdf: t.pdf ? await readBinary(t.pdf) : null, log: t.log };
+    }),
   cleanBuild: () => call<void>("clean_build"),
   importFiles: (sources: string[], destDir: string) => call<string[]>("import_files", { sources, destDir }),
   cancelCompile: () => call<void>("cancel_compile"),

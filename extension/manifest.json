@@ -5,8 +5,12 @@
   "description": "Write LaTeX in a Chrome tab and compile with the TeX on your computer, through the TypeToTeX app.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs2pImgiYo/h5QlEQrAm1YDA/S27XTQmRKcKtojAvTJsPdY8waeusPBr6iEtTvNiRqtACWtK05hVGvlgnOSdYyDbNcTU0Np0dLI9SyjQ45LuvsldeNhgp+8KkUmq1IOo6V05MfebdceBNpmVnLfn07NRGj2OOxMm5pwCyVhtek3uEyGnbSr/dpRuAOrj6Qczcvouce4RjnDDye0uw93pcemOda65pWKHIpfwOTsdBEIvFzAxBwAhlJKDIv4XiYJOOdK9FqECro1x7SkqI4JwbsdEbIfBCgFa34igV1aTCn8jE1sli5J/ePC+PIU+fg5Yn6m9RV4ZM0qOZDKQRSt9WFQIDAQAB",
   "permissions": [
-    "nativeMessaging"
+    "nativeMessaging",
+    "unlimitedStorage"
   ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
   "background": {
     "service_worker": "background.js"
   },
