@@ -2,14 +2,17 @@
 //
 // - server: Ollama, LM Studio or another OpenAI-compatible server on this computer
 //   (server.ts). Found by itself when it's running.
+// - builtin: an open model run by the engine that comes with the app, on the GPU where there
+//   is one (builtin.svelte.ts). Downloaded once, after the user agrees.
 // - webllm: a small open model run in the app's window on the GPU, with WebGPU (WebLLM).
 //   Downloaded once, after the user agrees. Needs a window that has WebGPU: Windows,
 //   macOS 26 or later, and the Chrome extension.
 // - chrome: the model built into Chrome (Gemini Nano, through the Prompt API), in the
 //   Chrome extension only.
 //
-// All three keep the document on the user's computer.
+// All of them keep the document on the user's computer.
 import { inExtension } from "../native";
+import { builtin, builtinModel } from "./builtin.svelte";
 import { choose, dataUrl, runningServers, sees, serverModel } from "./server";
 import type { AiProvider, AiSettings } from "./settings";
 import { gpuProblem } from "./gpu";
@@ -246,7 +249,7 @@ export async function deleteDownloaded(id: string) {
 export async function releaseModels() {
   const before = engine;
   engine = null;
-  await Promise.all([before?.engine.then((e) => e.unload()).catch(() => {}), releaseVisionModel()]);
+  await Promise.all([before?.engine.then((e) => e.unload()).catch(() => {}), releaseVisionModel(), builtin.release()]);
 }
 
 /** Remove a downloaded browser model from the cache. */
@@ -264,6 +267,7 @@ export async function deleteBrowserModel(model: string) {
 export function modelFor(s: AiSettings, provider: AiProvider = s.provider): Model | null {
   switch (provider) {
     case "chrome": return chromeModel;
+    case "builtin": return builtinModel(s.builtinModel);
     case "webllm": return webllmModel(s.model);
     case "server": return serverModel(s.serverUrl, s.serverModel);
     case "auto": return null;
@@ -292,10 +296,13 @@ const stateOf = async (m: Model) => (await m.readiness().catch(() => null))?.sta
 const isReady = async (m: Model) => (await stateOf(m)) === "ready";
 
 /**
- * For "auto": a model that's ready (Chrome's own, one in a server on this computer, then one
- * run in the window), else one that can be downloaded, the smaller first.
+ * For "auto": a model that's ready (one the user downloaded into the app, Chrome's own, one in
+ * a server on this computer, then one run in the window), else one that can be downloaded.
  */
 async function automatic(s: AiSettings, pictures: boolean): Promise<Model> {
+  const app = builtinModel(s.builtinModel);
+  const inApp = await stateOf(app);
+  if (inApp === "ready") return app;
   const chrome = pictures ? chromeVisionModel : chromeModel;
   const own = pictures ? browserVisionModel(s.visionModel) : webllmModel(s.model);
   const builtIn = await stateOf(chrome);
@@ -304,6 +311,7 @@ async function automatic(s: AiSettings, pictures: boolean): Promise<Model> {
   if (served) return served;
   const inWindow = await stateOf(own);
   if (inWindow === "ready") return own;
+  if (inApp !== "unavailable") return app;
   if (builtIn !== "unavailable") return chrome;
   if (inWindow !== "unavailable") return own;
   return (await ollamaModel(s, pictures)) ?? own;
@@ -318,6 +326,7 @@ export async function pickVisionModel(s: AiSettings): Promise<Model | null> {
   switch (s.provider) {
     case "server": return serverModel(s.serverUrl, s.serverVisionModel || s.serverModel);
     case "chrome": return chromeVisionModel;
+    case "builtin": return builtinModel(s.builtinModel);
     case "webllm": return browserVisionModel(s.visionModel);
     case "auto": return automatic(s, true);
   }

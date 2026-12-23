@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- AI features that run on your own computer, with Ollama or LM Studio (found by themselves) or, on Windows, recent versions of macOS and in the Chrome extension, with a model TypeToTeX downloads after you agree. Your document stays on your computer. Settings › AI chooses the models and turns everything off.
+- AI features that run on your own computer. The app has its own model engine (llama.cpp): pick Qwen3.5 (2B, 4B or 9B) or Gemma 4 (E2B, E4B or 12B) in Settings › AI, which suggests one for your computer's memory, and switch any time. Nothing is downloaded until you agree. Ollama and LM Studio work too, and are found by themselves. Intel Macs need one of those or a smaller model that runs in the window. Your document stays on your computer. Settings › AI chooses the models and turns everything off.
   - AI Fix, beside each error, proposes a change and tries it with TeX on a copy of your project before you apply it.
   - Chat (Ctrl+Shift+E) answers questions about your project, a figure, an error or the selected text, with links to where the answers come from.
   - Improve writing (Ctrl+Shift+G) corrects, clarifies or shortens the selected text or the current paragraph, change by change.
@@ -20,6 +20,8 @@
 - See who else has the project open and which file they're in.
 - A co-author's changes appear in open files without moving your cursor, and undo only undoes your own edits. Unsaved edits are combined with a version that arrives on disk instead of overwriting it.
 - Syncing no longer deletes your files if the repository was deleted or you lost access to it, and leaves hidden files on GitHub, such as .gitignore, alone.
+- Themes and Sounds have their own tabs in Settings.
+- TypeToTeX starts in the White theme, also on a computer in dark mode. The System theme now switches between White and Dark instead of Paper and Dark. A theme you already have saved stays.
 - In Settings › Sounds, preview and enable typing sounds, compile chimes, error tones and a cheer for every 100 words you write. All start off and share a volume slider.
 - Choose from five synthesized keyboards (Clicky, Tactile, Deep, Typewriter and Laptop) and two recorded keyboards (Leopold FC660M with Cherry MX Brown switches and Rainy 75). Both recordings work offline.
 - Swap the editor and PDF: put the PDF on the left, or on top in the stacked layout. Turn it on in the layout menu, from the command palette, or with Ctrl+Alt+0. The divider, its arrow buttons and the keyboard resize follow the swap.

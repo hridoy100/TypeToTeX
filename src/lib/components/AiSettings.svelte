@@ -6,19 +6,46 @@
   import type { AiProvider, AiSettings } from "../ai/settings";
   import { BROWSER_MODELS, deleteDownloaded, downloadedModels, pickModel, pickVisionModel, type Downloaded, type Model, type Readiness } from "../ai/models";
   import { forgetServers, remote, serverAt } from "../ai/server";
+  import { BUILTIN_MODELS, builtin, chosen, gigabytes, suggested } from "../ai/builtin.svelte";
   import { VISION_MODELS } from "../ai/vision";
   import { gpuProblem } from "../ai/gpu";
   import { suggestions } from "../ai/suggestions.svelte";
   import ModelGate from "./ModelGate.svelte";
 
-  const providers: Array<[AiProvider, string]> = [
-    ["auto", "Automatic"],
-    ["server", "Ollama, LM Studio or another server"],
-    ["webllm", "A model TypeToTeX downloads"],
-    ...(inExtension ? [["chrome", "Chrome's built-in model"] as [AiProvider, string]] : []),
-  ];
-
   const ai = $derived(app.settings.ai);
+  // Models run by the engine in the app, on computers that have one.
+  const engine = $derived(builtin.info?.available ? builtin.info : null);
+  const providers: Array<[AiProvider, string]> = $derived([
+    ["auto", "Automatic"],
+    ...(engine ? [["builtin", "Built into TypeToTeX"] as [AiProvider, string]] : []),
+    ["server", "Ollama, LM Studio or another server"],
+    ["webllm", engine ? "A small model in the window" : "A model TypeToTeX downloads"],
+    ...(inExtension ? [["chrome", "Chrome's built-in model"] as [AiProvider, string]] : []),
+  ]);
+  const inUse = $derived(engine && chosen(engine, ai.builtinModel).id);
+  const stateOf = (id: string) => engine?.models.find((m) => m.id === id);
+  async function getBuiltin(id: string, name: string) {
+    try {
+      await builtin.download(id);
+      // Downloaded to be tried.
+      setAi({ builtinModel: id });
+      app.notify(`${name} is downloaded and in use.`);
+    } catch (e) {
+      if (!/was stopped/.test(String(e))) app.notify(`Couldn't download ${name}: ${String(e)}`, "error");
+    }
+    lookAgain();
+  }
+  async function removeBuiltin(id: string, name: string) {
+    try {
+      await builtin.delete(id);
+      app.notify(`${name} was deleted from this computer.`);
+    } catch (e) {
+      app.notify(`Couldn't delete ${name}: ${String(e)}`, "error");
+    }
+    if (ai.builtinModel === id) setAi({ builtinModel: "" });
+    lookAgain();
+  }
+
   const setAi = (patch: Partial<AiSettings>) => app.updateSettings({ ai: { ...app.settings.ai, ...patch } });
 
   /** Whether this window can run downloaded models; null until looked up. */
@@ -47,9 +74,10 @@
     void look();
     void suggestions.refresh();
   }
+  $effect(() => void builtin.look().catch(() => {}));
   $effect(() => {
     if (!ai.enabled) return;
-    void [ai.provider, ai.model, ai.visionModel, ai.serverUrl, ai.serverModel, ai.serverVisionModel];
+    void [ai.provider, ai.builtinModel, ai.model, ai.visionModel, ai.serverUrl, ai.serverModel, ai.serverVisionModel];
     untrack(() => void look());
   });
 
@@ -115,7 +143,7 @@
 
   <h3>Models</h3>
   <label class="row">
-    <span>Model<small>{ai.provider === "auto" ? "Uses Ollama or LM Studio when it's running, else a model TypeToTeX downloads, where this computer can run one." : ai.provider === "server" ? "Any server on this computer that speaks OpenAI's protocol." : "Runs in TypeToTeX's own window, on the GPU."}</small></span>
+    <span>Model<small>{ai.provider === "auto" ? (engine ? "Uses a downloaded model from the list below, else Ollama or LM Studio when it's running." : "Uses Ollama or LM Studio when it's running, else a model TypeToTeX downloads, where this computer can run one.") : ai.provider === "builtin" ? "Uses the model you pick below." : ai.provider === "server" ? "Any server on this computer that speaks OpenAI's protocol." : "Runs in TypeToTeX's own window, on the GPU."}</small></span>
     <select value={ai.provider} onchange={(e) => setAi({ provider: e.currentTarget.value as AiProvider })}>
       {#each providers as [value, label] (value)}<option {value}>{label}</option>{/each}
     </select>
@@ -125,6 +153,32 @@
     <button class="btn" onclick={lookAgain}>Check again</button>
   </div>
   <div class="row"><span>For pictures and figures<small>{say(pictures)}</small></span></div>
+  {#if engine && (ai.provider === "auto" || ai.provider === "builtin")}
+    <h3>Built-in models</h3>
+    <p class="fine">Each one writes, fixes and looks at pictures. Download one or several and switch between them. This computer has {engine.memory} GB of memory.</p>
+    {#each BUILTIN_MODELS as m (m.id)}
+      {@const s = stateOf(m.id)}
+      {@const done = builtin.arriving[m.id]}
+      <div class="row">
+        <span>{m.name}{#if m.id === suggested(engine.memory).id}<em>Suggested for this computer</em>{/if}
+          <small>{done !== undefined ? `${gigabytes(done)} of ${gigabytes(m.size)}` : `${gigabytes(m.size)}. ${m.memory > engine.memory ? `Made for computers with ${m.memory} GB of memory: slow or too big here.` : m.note}`}</small>
+          {#if done !== undefined}<span class="bar" role="progressbar" aria-label="Downloading {m.name}" aria-valuenow={Math.round((100 * done) / m.size)} aria-valuemin="0" aria-valuemax="100"><span style:width="{(100 * done) / m.size}%"></span></span>{/if}
+        </span>
+        <span class="links">
+          {#if done !== undefined}
+            <button class="btn" aria-label="Stop downloading {m.name}" onclick={() => builtin.stopDownload(m.id)}>Stop</button>
+          {:else}
+            {#if s?.ready}
+              <button class="btn" aria-label="Use {m.name}" aria-pressed={inUse === m.id} onclick={() => setAi({ builtinModel: m.id })}>{inUse === m.id ? "In use" : "Use"}</button>
+            {:else}
+              <button class="btn" aria-label="Download {m.name}" onclick={() => getBuiltin(m.id, m.name)}>{s?.stored ? "Go on downloading" : "Download"}</button>
+            {/if}
+            {#if s?.stored}<button class="btn" aria-label="Delete {m.name}" onclick={() => removeBuiltin(m.id, m.name)}>Delete</button>{/if}
+          {/if}
+        </span>
+      </div>
+    {/each}
+  {/if}
   {#if missing}
     <div class="row">
       <span>Get a model server<small>Free. Install one, start it, and choose Check again.</small></span>
@@ -149,7 +203,7 @@
       <span>Vision model name<small>One that can look at pictures, such as qwen2.5vl:3b or gemma3:4b. Empty uses the model above.</small></span>
       <input type="text" list="served-models" value={ai.serverVisionModel} placeholder={ai.serverModel} spellcheck="false" onchange={(e) => setAi({ serverVisionModel: e.currentTarget.value.trim() })} />
     </label>
-  {:else if runsModels && ai.provider !== "chrome"}
+  {:else if runsModels && (ai.provider === "webllm" || (ai.provider === "auto" && !engine))}
     <label class="row">
       <span>Downloaded model for text<small>{BROWSER_MODELS.find((m) => m.id === ai.model)?.note ?? ""}</small></span>
       <select value={ai.model} onchange={(e) => setAi({ model: e.currentTarget.value })}>
@@ -183,7 +237,12 @@
   .row > span { color: var(--ink-soft); }
   .row small { display: block; font-size: 11.5px; color: var(--ink-faint); max-width: 360px; }
   .row.sub { border-top: none; padding-top: 0; padding-left: 14px; font-size: 13px; }
-  .links { display: flex; gap: 6px; }
+  .links { display: flex; gap: 6px; flex: none; }
+  .links .btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+  em { margin-left: 8px; padding: 1px 6px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font: 11px/1.5 var(--font-ui); white-space: nowrap; }
+  .fine { margin: 6px 0 8px; font-size: 12px; color: var(--ink-faint); }
+  .bar { display: block; width: 240px; height: 4px; margin-top: 7px; border-radius: 2px; background: var(--rule); overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--accent); }
   select, input[type="text"] { font: inherit; color: var(--ink); background: var(--paper-raised); border: 1px solid var(--rule); border-radius: 6px; padding: 4px 6px; max-width: 260px; }
   input[type="text"] { width: 220px; }
   input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; flex: none; }

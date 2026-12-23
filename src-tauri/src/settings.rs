@@ -12,6 +12,7 @@ const MAX_RECENT: usize = 12;
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub recent_projects: Vec<String>,
+    /// "white", "light" (Paper), "dark" or "system" (White or Dark, like the computer).
     pub theme: String,
     pub editor_font_size: u32,
     pub word_wrap: bool,
@@ -51,7 +52,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             recent_projects: Vec::new(),
-            theme: "system".into(),
+            theme: "white".into(),
             editor_font_size: 14,
             word_wrap: true,
             compile_on_save: true,
@@ -158,6 +159,17 @@ mod tests {
         let loaded = load_with_fallback(&settings_file(new_dir.clone()), &new_dir);
         assert_eq!(loaded.editor_font_size, 17);
         assert_eq!(loaded.editor_theme, "typetotex");
+    }
+
+    #[test]
+    fn starts_white_but_keeps_a_saved_theme() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.json");
+        assert_eq!(Settings::load(&file).theme, "white");
+        for theme in ["system", "light", "dark"] {
+            fs::write(&file, format!(r#"{{"theme":"{theme}"}}"#)).unwrap();
+            assert_eq!(Settings::load(&file).theme, theme);
+        }
     }
 
     #[test]
