@@ -34,7 +34,7 @@
 
   let { open = $bindable(false), onTexSetup }: { open?: boolean; onTexSetup: () => void } = $props();
 
-  const sections = ["General", "AI"] as const;
+  const sections = ["General", "Themes", "Sounds", "AI"] as const;
   let section = $state<(typeof sections)[number]>("General");
   // AI Fix and the chat ask for Settings to show their models, which are under AI.
   $effect(() => {
@@ -43,7 +43,8 @@
   function moveTab(e: KeyboardEvent) {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
-    section = section === "AI" ? "General" : "AI";
+    const step = e.key === "ArrowRight" ? 1 : sections.length - 1;
+    section = sections[(sections.indexOf(section) + step) % sections.length];
     document.getElementById(`settings-tab-${section}`)?.focus();
   }
 
@@ -73,13 +74,12 @@
   <div role="tabpanel" id="settings-panel" aria-labelledby="settings-tab-{section}">
   {#if section === "AI"}
   <AiSettings />
-  {:else}
-  <h3>Appearance</h3>
+  {:else if section === "Themes"}
   <div class="row">
     <span>Theme</span>
     <div class="seg">
-      {#each [["system", "System"], ["white", "White"], ["light", "Paper"], ["dark", "Dark"]] as [value, label] (value)}
-        <button class:on={app.settings.theme === value} title={value === "light" ? "Warm off-white" : value === "system" ? "Paper or Dark, following your computer" : ""} onclick={() => app.updateSettings({ theme: value as "system" | "light" | "white" | "dark" })}>{label}</button>
+      {#each [["white", "White"], ["light", "Paper"], ["dark", "Dark"], ["system", "System"]] as [value, label] (value)}
+        <button class:on={app.settings.theme === value} title={value === "light" ? "Warm off-white" : value === "system" ? "White or Dark, following your computer" : ""} onclick={() => app.updateSettings({ theme: value as "system" | "light" | "white" | "dark" })}>{label}</button>
       {/each}
     </div>
   </div>
@@ -99,6 +99,33 @@
       {/each}
     </div>
   </div>
+  {:else if section === "Sounds"}
+  {#each SOUNDS as snd (snd.key)}
+    <div class="row">
+      <label class="lab" for={snd.key}>{snd.name}<small>{snd.detail}</small></label>
+      <span class="ctl">
+        <button class="btn ghost try" aria-label="Play the {snd.name.toLowerCase()} sound" title="Play it" onclick={() => preview(snd.sample)}>▶</button>
+        <input id={snd.key} type="checkbox" checked={app.settings[snd.key]} onchange={(e) => { app.updateSettings({ [snd.key]: e.currentTarget.checked }); if (e.currentTarget.checked) preview(snd.sample); }} />
+      </span>
+    </div>
+    {#if snd.key === "soundTyping"}
+      <div class="row sub">
+        <label class="lab" for="soundKeyboard">Keyboard<small>{keyboardById(app.settings.soundKeyboard).detail}</small></label>
+        <select id="soundKeyboard" value={app.settings.soundKeyboard}
+          onchange={(e) => { void app.updateSettings({ soundKeyboard: e.currentTarget.value }); preview("typing"); }}>
+          {#each KEYBOARDS as kb (kb.id)}<option value={kb.id}>{kb.name}</option>{/each}
+        </select>
+      </div>
+    {/if}
+  {/each}
+  <div class="row">
+    <label class="lab" for="soundVolume">Volume</label>
+    <input id="soundVolume" type="range" min="0" max="1" step="0.05" value={app.settings.soundVolume}
+      oninput={(e) => app.updateSettings({ soundVolume: +e.currentTarget.value })}
+      onchange={() => preview("success")} />
+  </div>
+  {:else}
+  <h3>Editor</h3>
   <div class="row">
     <span>Editor text size</span>
     <div class="stepper">
@@ -146,32 +173,6 @@
     <button class="btn" onclick={() => { open = false; onTexSetup(); }}>Check TeX setup…</button>
   </div>
 
-  <h3>Sounds</h3>
-  {#each SOUNDS as snd (snd.key)}
-    <div class="row">
-      <label class="lab" for={snd.key}>{snd.name}<small>{snd.detail}</small></label>
-      <span class="ctl">
-        <button class="btn ghost try" aria-label="Play the {snd.name.toLowerCase()} sound" title="Play it" onclick={() => preview(snd.sample)}>▶</button>
-        <input id={snd.key} type="checkbox" checked={app.settings[snd.key]} onchange={(e) => { app.updateSettings({ [snd.key]: e.currentTarget.checked }); if (e.currentTarget.checked) preview(snd.sample); }} />
-      </span>
-    </div>
-    {#if snd.key === "soundTyping"}
-      <div class="row sub">
-        <label class="lab" for="soundKeyboard">Keyboard<small>{keyboardById(app.settings.soundKeyboard).detail}</small></label>
-        <select id="soundKeyboard" value={app.settings.soundKeyboard}
-          onchange={(e) => { void app.updateSettings({ soundKeyboard: e.currentTarget.value }); preview("typing"); }}>
-          {#each KEYBOARDS as kb (kb.id)}<option value={kb.id}>{kb.name}</option>{/each}
-        </select>
-      </div>
-    {/if}
-  {/each}
-  <div class="row">
-    <label class="lab" for="soundVolume">Volume</label>
-    <input id="soundVolume" type="range" min="0" max="1" step="0.05" value={app.settings.soundVolume}
-      oninput={(e) => app.updateSettings({ soundVolume: +e.currentTarget.value })}
-      onchange={() => preview("success")} />
-  </div>
-
   <h3>Updates</h3>
   <div class="row">
     <span>TypeToTeX {__APP_VERSION__}<small>{inDesktopApp ? updateStatus || "Checks for new versions automatically." : inExtension ? "Updated together with the TypeToTeX app." : "Updates work in the desktop app."}</small></span>
@@ -202,6 +203,7 @@
   h3 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); font-weight: 500; margin: 18px 0 4px; }
   h3:first-child { margin-top: 0; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--rule); }
+  [role="tabpanel"] > .row:first-child { border-top: none; padding-top: 0; }
   .row > span { color: var(--ink-soft); }
   .row small { display: block; font-size: 11.5px; color: var(--ink-faint); max-width: 320px; }
   .themes { padding: 8px 0; border-top: 1px solid var(--rule); }

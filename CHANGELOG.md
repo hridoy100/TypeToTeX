@@ -20,6 +20,8 @@
 - See who else has the project open and which file they're in.
 - A co-author's changes appear in open files without moving your cursor, and undo only undoes your own edits. Unsaved edits are combined with a version that arrives on disk instead of overwriting it.
 - Syncing no longer deletes your files if the repository was deleted or you lost access to it, and leaves hidden files on GitHub, such as .gitignore, alone.
+- Themes and Sounds have their own tabs in Settings.
+- TypeToTeX starts in the White theme, also on a computer in dark mode. The System theme now switches between White and Dark instead of Paper and Dark. A theme you already have saved stays.
 - In Settings › Sounds, preview and enable typing sounds, compile chimes, error tones and a cheer for every 100 words you write. All start off and share a volume slider.
 - Choose from five synthesized keyboards (Clicky, Tactile, Deep, Typewriter and Laptop) and two recorded keyboards (Leopold FC660M with Cherry MX Brown switches and Rainy 75). Both recordings work offline.
 - Swap the editor and PDF: put the PDF on the left, or on top in the stacked layout. Turn it on in the layout menu, from the command palette, or with Ctrl+Alt+0. The divider, its arrow buttons and the keyboard resize follow the swap.
