@@ -4,11 +4,13 @@ plus a sound for every key, click, compile and scene change in events.json.
     python3 scripts/demo-video/soundtrack.py <work-dir> <start-seconds> <length-seconds>
 
 Writes <work-dir>/soundtrack.wav (48 kHz stereo). Needs numpy and scipy.
-Everything is generated here, so there are no third-party samples or licences.
+Everything is generated here except the keys, which are the app's own recorded keyboards
+(public/sounds/typing, CC0; see SOURCE.txt there).
 """
 import json
 import sys
 import wave
+from pathlib import Path
 
 import numpy as np
 from scipy.signal import butter, sosfilt
@@ -144,12 +146,29 @@ music *= fade[:, None]
 fx = np.zeros((N, 2))
 
 
-def key_click(strong=False):
-    t = t_(0.045)
-    noise = rng.standard_normal(len(t))
-    body = bp(noise, 1800, 6500) * np.exp(-t * (260 if not strong else 180))
-    thump = np.sin(2 * np.pi * (170 if strong else 210) * rng.uniform(0.9, 1.1) * t) * np.exp(-t * 90)
-    return body * 0.8 + thump * (0.5 if strong else 0.3)
+def recorded_keys(name):
+    """One of the app's recorded keyboards: its letter keys, and the others by name."""
+    def read(file):
+        with wave.open(str(file), "rb") as w:
+            x = np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, w.getnchannels()).mean(axis=1) / 32768
+            rate = w.getframerate()
+        at = np.arange(int(len(x) * SR / rate)) * rate / SR
+        return np.interp(at, np.arange(len(x)), x)
+    folder = Path(__file__).parents[2] / "public/sounds/typing" / name
+    sounds = {f.stem: read(f) for f in folder.glob("*.wav")}
+    loudest = max(np.abs(x).max() for x in sounds.values())
+    return {k: x / loudest for k, x in sounds.items()}
+
+
+keyboards = {}
+
+
+def key_sound(e):
+    name = e.get("keyboard", "leopold")
+    if name not in keyboards:
+        keyboards[name] = recorded_keys(name)
+    special = {" ": "space", "\n": "enter"}.get(e.get("ch"))
+    return keyboards[name][special or f"key-{rng.integers(1, 13)}"]
 
 
 def mouse_click(soft=False):
@@ -214,7 +233,9 @@ for e in events:
             continue  # one sound per compile
         last[kind] = at
     if kind == "key":
-        add(fx, key_click(e.get("strong")), at, 0.16 if e.get("strong") else rng.uniform(0.08, 0.12), pan=rng.uniform(-0.15, 0.15))
+        # The scene about sounds names its keyboard, and is there to be heard.
+        gain = 0.5 if "keyboard" in e else 0.16
+        add(fx, key_sound(e), at, gain * rng.uniform(0.8, 1.0), pan=rng.uniform(-0.15, 0.15))
     elif kind == "click":
         add(fx, mouse_click(e.get("soft")), at, 0.22)
     elif kind == "success":
@@ -229,6 +250,13 @@ for e in events:
 def rms(x):
     return float(np.sqrt(np.mean(x**2)) + 1e-12)
 
+
+# Quieter music while a keyboard is being shown.
+heard = [e["t"] - start for e in events if "keyboard" in e]
+if heard:
+    at = np.arange(N) / SR
+    duck = np.clip(np.minimum(at - min(heard) + 1, max(heard) + 1.2 - at), 0, 1)
+    music *= (1 - 0.65 * duck)[:, None]
 
 # Music sits under the effects: about -22 dBFS RMS before the final limiter.
 music *= 10 ** (-22 / 20) / rms(music)

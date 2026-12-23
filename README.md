@@ -33,7 +33,7 @@
 
 https://github.com/user-attachments/assets/63062ced-d328-40c8-ba5c-0b421fd2e91a
 
-<p align="center"><sub>Autocomplete, Ctrl+S to compile, the image viewer, uploads, sync arrows between the editor and PDF, layouts with swap, dark or white PDF pages, themes, compile modes, GitHub sync and the Chrome extension.</sub></p>
+<p align="center"><sub>Autocomplete and Ctrl+S to compile, then the AI features on your own computer (AI Fix, chat, better writing, sentence suggestions, tables and formulas from pictures, figure descriptions), writing together through GitHub, themes, keyboard sounds and layouts. Waiting times are shortened.</sub></p>
 
 ## What it does
 
