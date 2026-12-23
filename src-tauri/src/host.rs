@@ -261,9 +261,15 @@ fn dispatch(state: &AppState, out: &Out, cmd: &str, a: Value) -> Result<Value> {
         }
         "engine_info" => to_json(engine::info()),
         "engine_start" => to_json(engine::start(&arg::<String>(&a, "id")?)?),
-        "engine_stop" => to_json(engine::stop()),
+        "engine_stop" => {
+            engine::stop();
+            Ok(Value::Null)
+        }
         "model_download" => to_json(models::download(&arg::<String>(&a, "id")?, |p| send(out, &json!({ "event": "model-progress", "payload": p })))?),
-        "model_stop_download" => to_json(models::stop_download(&arg::<String>(&a, "id")?)),
+        "model_stop_download" => {
+            models::stop_download(&arg::<String>(&a, "id")?);
+            Ok(Value::Null)
+        }
         "model_delete" => to_json(crate::delete_model(&arg::<String>(&a, "id")?)?),
         "cancel_compile" => {
             state.build.cancel();

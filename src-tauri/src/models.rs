@@ -79,7 +79,9 @@ impl Model {
 }
 
 fn unfinished(path: &Path) -> PathBuf {
-    path.with_added_extension("part")
+    let mut name = path.as_os_str().to_owned();
+    name.push(".part");
+    name.into()
 }
 
 #[derive(Debug, Serialize)]

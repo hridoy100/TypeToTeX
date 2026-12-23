@@ -242,7 +242,11 @@ async fn engine_start(id: String) -> Result<String> {
 
 #[tauri::command]
 async fn engine_stop() -> Result<()> {
-    blocking(|| Ok(engine::stop())).await
+    blocking(|| {
+        engine::stop();
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
