@@ -51,7 +51,7 @@ function buildTree(prefix = ""): Entry[] {
   return out.sort((a, b) => Number(b.isDir) - Number(a.isDir) || a.name.localeCompare(b.name));
 }
 
-let settings = { recentProjects: ["/demo/thesis", "/demo/paper-draft"], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, compileMode: "full", editorTheme: "typetotex", layout: "side", split: 0.5, pdfDark: true, swapPanes: false, soundTyping: false, soundKeyboard: "clicky", soundSuccess: false, soundError: false, soundMilestones: false, soundVolume: 0.6 };
+let settings = { recentProjects: ["/demo/thesis", "/demo/paper-draft"], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, compileMode: "full", editorTheme: "typetotex", layout: "side", split: 0.5, pdfDark: true, swapPanes: false, soundTyping: false, soundKeyboard: "clicky", soundSuccess: false, soundError: false, soundMilestones: false, soundVolume: 0.6, wordHints: true, ai: {} };
 
 type Hook = (cmd: string, args: Record<string, any>, files: Map<string, string>) => Promise<unknown>;
 
@@ -180,6 +180,14 @@ export async function demoBackend<T>(cmd: string, a: Record<string, any>): Promi
     }
     case "import_files": throw "Dropping files works in the desktop app";
     case "cancel_compile": return r(undefined);
+    case "tex_sources": return r({ files: [...files.keys()], texts: Object.fromEntries([...files].filter(([f]) => f.endsWith(".tex"))) });
+    case "write_binary": files.set(a.path, ""); return r(undefined);
+    // Knows one mistake, \nosuch, as "compile" does.
+    case "trial": {
+      const source: string = a.document ?? a.overrides[a.mainFile] ?? files.get(a.mainFile) ?? "";
+      const line = source.split("\n").findIndex((l) => l.includes("\\nosuch")) + 1;
+      return r({ log: line ? `./${a.mainFile}:${line}: Undefined control sequence.\nl.${line} \\nosuch\n` : "", pdf: "trial.pdf", dir: "/demo", endless: false });
+    }
     case "clean_build": return r(undefined);
     case "read_binary": {
       if (String(a.path).endsWith(".svg")) return r(new TextEncoder().encode(files.get(a.path) ?? "").buffer);

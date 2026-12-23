@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { EditorState, EditorSelection, Compartment, StateEffect, StateField, Transaction, type Extension } from "@codemirror/state";
+  import { Prec, EditorState, EditorSelection, Compartment, StateEffect, StateField, Transaction, type Extension } from "@codemirror/state";
   import { EditorView, Decoration, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection } from "@codemirror/view";
   import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
   import { bracketMatching, indentOnInput } from "@codemirror/language";
@@ -15,6 +15,16 @@
   import { comments, setComments } from "./comments";
   import { makeAnchor } from "../anchors";
   import { collab } from "../collab.svelte";
+  import { aiButtons } from "./aiButtons";
+  import { ghostText } from "./ghost";
+  import { pictureDrop } from "./pictureDrop";
+  import { isProse, wordCompletions, wordKeys } from "./wordHints";
+  import { WordIndex } from "../words/words";
+  import { aiOn } from "../ai/on";
+  import { suggestions } from "../ai/suggestions.svelte";
+  import { chat } from "../chat/chat.svelte";
+  import { pictures } from "../pictures/pictures.svelte";
+  import { writing } from "../writing/writing.svelte";
   import { app } from "../store.svelte";
   import { viewKind } from "../paths";
   import { themeVariables } from "./themes";
@@ -34,6 +44,25 @@
     provide: (f) => EditorView.decorations.from(f),
   });
 
+  // Word suggestions know the words of every document, and of the titles in the bibliography.
+  const wordIndex = new WordIndex();
+  $effect(() => {
+    const citations = app.index.citations;
+    if (!app.settings.wordHints) return;
+    const timer = setTimeout(async () => {
+      const files = app.filePaths().filter((f) => f.endsWith(".tex"));
+      wordIndex.keep(new Set([...files, "titles"]));
+      wordIndex.setFile("titles", citations.map((c) => (c.title ?? "").replace(/[{}]/g, "").replace(/\b[A-Z][a-z]+\b/g, (w) => w.toLowerCase())).join(". "));
+      for (const f of files) if (f !== shown) wordIndex.setFile(f, await app.textOf(f).catch(() => ""));
+      if (shown?.endsWith(".tex")) learn(shown);
+    }, 600);
+    return () => clearTimeout(timer);
+  });
+  let learnTimer: ReturnType<typeof setTimeout> | undefined;
+  function learn(path: string) {
+    if (view && shown === path) wordIndex.setFile(path, view.state.doc.toString(), view.state.selection.main.head);
+  }
+
   let host: HTMLDivElement;
   let view: EditorView | undefined;
   // One EditorState per file keeps undo history and cursor when switching tabs.
@@ -51,6 +80,7 @@
   );
 
   function extensions(path: string): Extension[] {
+    const tex = path.endsWith(".tex");
     return [
       lineNumbers(),
       highlightActiveLineGutter(),
@@ -69,6 +99,8 @@
         pick: (number) => collab.focus(number),
       }),
       access.of(app.canEdit ? [] : locked),
+      tex ? aiButtons({ enabled: aiOn, write: () => (app.canEdit ? () => void writing.open(path) : null), ask: () => chat.open() }) : [],
+      wordKeys,
       autocompletion({
         override: [
           latexCompletions({
@@ -78,16 +110,26 @@
             environments: () => app.index.environments,
             files: () => app.filePaths(),
           }),
+          ...(tex ? [wordCompletions(wordIndex, () => app.settings.wordHints)] : []),
         ],
         icons: false,
       }),
       openOnBrace,
+      tex ? pictureDrop((file) => { if (app.canEdit) { noteCursor(view!.state); void pictures.open(path, file); } }) : [],
+      ghostText({
+        enabled: () => aiOn() && app.canEdit && app.settings.ai.suggestions,
+        suggest: (ctx, signal, onText) => suggestions.ask(ctx, signal, onText),
+        hint: (state, pos) => (app.settings.wordHints && tex && isProse(state, pos) ? wordIndex.ahead(state.sliceDoc(Math.max(0, pos - 200), pos)) : null),
+      }),
       latex,
       paperTheme,
       paperHighlight,
       wrapping.of(app.settings.wordWrap ? EditorView.lineWrapping : []),
       fontSize.of(EditorView.theme({ ".cm-scroller": { fontSize: `${app.settings.editorFontSize}px` } })),
+      // Ahead of the Mac's own Ctrl+Shift+E, which selects to the end of the line.
+      Prec.high(keymap.of(["Mod-Shift-e", "Ctrl-Shift-e"].map((key) => ({ key, run: () => aiOn() && (chat.open(), true) })))),
       keymap.of([
+        ...(tex ? [{ key: "Mod-Shift-g", run: () => aiOn() && app.canEdit && (void writing.open(path), true), preventDefault: true }] : []),
         { key: "Mod-s", run: () => (app.saveAndMaybeCompile(path), true), preventDefault: true },
         { key: "Mod-Enter", run: () => (app.compile(), true), preventDefault: true },
         { key: "Mod-Shift-Enter", run: () => (app.compile("draft"), true), preventDefault: true },
@@ -107,9 +149,19 @@
       EditorView.domEventObservers({ keydown: (e) => { if (!e.repeat) app.typed(e); } }),
       EditorView.updateListener.of((u) => {
         if (u.docChanged) app.edit(path, u.state.doc.toString());
-        if (u.selectionSet || u.docChanged) app.cursorLine = u.state.doc.lineAt(u.state.selection.main.head).number;
+        if (u.docChanged && tex) {
+          clearTimeout(learnTimer);
+          learnTimer = setTimeout(() => learn(path), 1200);
+        }
+        if (u.selectionSet || u.docChanged) noteCursor(u.state);
       }),
     ];
+  }
+
+  function noteCursor(state: EditorState) {
+    const { from, to, head } = state.selection.main;
+    app.cursorLine = state.doc.lineAt(head).number;
+    app.selection = { from, to };
   }
 
   function beginComment(path: string, state: EditorState) {
@@ -130,6 +182,7 @@
     view.setState(state);
     view.dispatch({ effects: access.reconfigure(app.canEdit ? [] : locked) });
     showComments();
+    noteCursor(view.state);
     view.focus();
   }
 
@@ -142,7 +195,7 @@
   onMount(() => {
     view = new EditorView({ parent: host });
     show(app.active && !viewKind(app.active) ? app.active : null);
-    return () => view?.destroy();
+    return () => { clearTimeout(learnTimer); view?.destroy(); };
   });
 
   $effect(() => {
@@ -172,7 +225,8 @@
   });
 
   // The open file changed on disk: change only what differs, so the cursor, the
-  // scroll position and comments stay put. Undo skips over a co-author's edits.
+  // scroll position and comments stay put. Undo skips over a
+  // co-author's edits, but takes back a change the user applied (from AI Fix, say).
   $effect(() => {
     if (!app.diskReload || !view || !shown) return;
     const text = textOf(shown);
@@ -180,7 +234,7 @@
     if (now === text) return;
     view.dispatch({
       changes: diff(now, text, { scanLimit: 500 }).map((c) => ({ from: c.fromA, to: c.toA, insert: text.slice(c.fromB, c.toB) })),
-      annotations: Transaction.addToHistory.of(false),
+      annotations: Transaction.addToHistory.of(app.diskReload.undo === true),
       filter: false,
     });
     showComments();

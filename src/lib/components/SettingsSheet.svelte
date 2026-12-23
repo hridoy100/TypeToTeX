@@ -1,5 +1,6 @@
 <script lang="ts">
   import Sheet from "./Sheet.svelte";
+  import AiSettings from "./AiSettings.svelte";
   import { app } from "../store.svelte";
   import type { Engine, Entry } from "../api";
   import { editorThemes, TYPETOTEX_THEME } from "../editor/themes";
@@ -33,6 +34,19 @@
 
   let { open = $bindable(false), onTexSetup }: { open?: boolean; onTexSetup: () => void } = $props();
 
+  const sections = ["General", "AI"] as const;
+  let section = $state<(typeof sections)[number]>("General");
+  // AI Fix and the chat ask for Settings to show their models, which are under AI.
+  $effect(() => {
+    if (app.settingsAsk) section = "AI";
+  });
+  function moveTab(e: KeyboardEvent) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    section = section === "AI" ? "General" : "AI";
+    document.getElementById(`settings-tab-${section}`)?.focus();
+  }
+
   function texFiles(entries: Entry[], out: string[] = []): string[] {
     for (const e of entries) e.children ? texFiles(e.children, out) : e.name.endsWith(".tex") && out.push(e.path);
     return out;
@@ -47,6 +61,19 @@
 </script>
 
 <Sheet title="Settings" bind:open width={600}>
+  {#snippet tabs()}
+    <div class="sections" role="tablist" aria-label="Settings">
+      {#each sections as name (name)}
+        <button role="tab" id="settings-tab-{name}" aria-controls="settings-panel" aria-selected={section === name} tabindex={section === name ? 0 : -1}
+          onclick={() => (section = name)} onkeydown={moveTab}>{name}</button>
+      {/each}
+    </div>
+  {/snippet}
+
+  <div role="tabpanel" id="settings-panel" aria-labelledby="settings-tab-{section}">
+  {#if section === "AI"}
+  <AiSettings />
+  {:else}
   <h3>Appearance</h3>
   <div class="row">
     <span>Theme</span>
@@ -164,9 +191,14 @@
       <button class="btn" onclick={() => openExternal("https://github.com/hridoy100/TypeToTeX#chrome-extension")}>How to add it</button>
     </div>
   {/if}
+  {/if}
+  </div>
 </Sheet>
 
 <style>
+  .sections { display: flex; gap: 20px; border-bottom: 1px solid var(--rule); padding: 0 22px; }
+  .sections button { color: var(--ink-soft); padding: 6px 2px 9px; border-bottom: 2px solid transparent; margin-bottom: -1px; font-weight: 500; }
+  .sections button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
   h3 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); font-weight: 500; margin: 18px 0 4px; }
   h3:first-child { margin-top: 0; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--rule); }

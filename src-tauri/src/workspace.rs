@@ -106,6 +106,15 @@ impl Workspace {
         Ok(())
     }
 
+    /// Save a new file from base64. Never replaces one that is there.
+    pub fn add_binary(&self, rel: &str, base64: &str) -> Result<()> {
+        use base64::Engine as _;
+        let bytes = base64::engine::general_purpose::STANDARD.decode(base64).map_err(|e| Error::Io(std::io::Error::other(e.to_string())))?;
+        self.create(rel, false)?;
+        fs::write(self.resolve(rel)?, bytes)?;
+        Ok(())
+    }
+
     pub fn rename(&self, from: &str, to: &str) -> Result<()> {
         let src = self.resolve(from)?;
         let dst = self.resolve(to)?;

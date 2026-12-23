@@ -1,6 +1,8 @@
 // App state shared by every component, using Svelte 5 runes.
+import { tick } from "svelte";
 import { api, type GitHubStatus, type SyncReport, type BuildOutcome, type Engine, type Entry, type OpenedProject, type PdfSpot, type ProjectIndex, type Settings } from "./api";
 import { settledText } from "./conflicts";
+import { DEFAULT_AI } from "./ai/settings";
 import { isEditable, isWithin, movedPath, viewKind } from "./paths";
 import { clampSplit, isLayout } from "./layout";
 import { effectiveMode, isCompileMode, type CompileMode } from "./compileModes";
@@ -26,7 +28,7 @@ class AppStore {
   active = $state<string | null>(null);
   openPaths = $state<string[]>([]);
   buffers = $state<Record<string, Buffer>>({});
-  settings = $state<Settings>({ recentProjects: [], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, compileMode: "full", editorTheme: "typetotex", layout: "side", split: 0.5, pdfDark: true, swapPanes: false, soundTyping: false, soundKeyboard: "clicky", soundSuccess: false, soundError: false, soundMilestones: false, soundVolume: 0.6 });
+  settings = $state<Settings>({ recentProjects: [], theme: "system", editorFontSize: 14, wordWrap: true, compileOnSave: true, compileMode: "full", editorTheme: "typetotex", layout: "side", split: 0.5, pdfDark: true, swapPanes: false, soundTyping: false, soundKeyboard: "clicky", soundSuccess: false, soundError: false, soundMilestones: false, soundVolume: 0.6, wordHints: true, ai: DEFAULT_AI });
   /** The document that gets compiled (the one with \documentclass). */
   mainFile = $state<string | null>(null);
   /** Engine chosen for this project; null follows % !TeX program, else pdfLaTeX. */
@@ -45,10 +47,12 @@ class AppStore {
   index = $state.raw<ProjectIndex>({ labels: [], citations: [], macros: [], environments: [] });
   /** The editor's cursor line, kept up to date for SyncTeX and the outline. */
   cursorLine = $state(1);
+  /** The editor's main selection, as offsets into textOf(). */
+  selection = $state.raw({ from: 0, to: 0 });
   private rebuildQueued = false;
   private queuedMode: CompileMode | undefined;
   /** Bumped when an open file is reloaded from disk, so the editor can show the new text. */
-  diskReload = $state<{ path: string; seq: number } | null>(null);
+  diskReload = $state<{ path: string; seq: number; undo?: boolean } | null>(null);
   notices = $state<Notice[]>([]);
   private noticeId = 0;
   /** GitHub account and the open project's repository link. */
@@ -105,7 +109,8 @@ class AppStore {
       const compileMode = isCompileMode(s.compileMode) ? s.compileMode : old.quickCompile ? "draft" : "full";
       this.settings = { ...s, compileMode, layout: isLayout(s.layout) ? s.layout : "side", split: clampSplit(s.split ?? 0.5), pdfDark: s.pdfDark ?? true, swapPanes: !!s.swapPanes,
         soundTyping: !!s.soundTyping, soundKeyboard: keyboardById(s.soundKeyboard ?? "").id, soundSuccess: !!s.soundSuccess, soundError: !!s.soundError, soundMilestones: !!s.soundMilestones,
-        soundVolume: typeof s.soundVolume === "number" ? Math.min(1, Math.max(0, s.soundVolume)) : 0.6 };
+        soundVolume: typeof s.soundVolume === "number" ? Math.min(1, Math.max(0, s.soundVolume)) : 0.6,
+        wordHints: s.wordHints ?? true, ai: { ...DEFAULT_AI, ...s.ai } };
       setVolume(this.settings.soundVolume);
       setKeyboard(this.settings.soundKeyboard);
     }
@@ -473,6 +478,52 @@ class AppStore {
   async revealLine(path: string, line: number) {
     await this.openFile(path);
     if (this.active === path) this.reveal = { path, line, seq: ++this.revealSeq };
+  }
+
+  /** The text of a file as the editor shows it, with plain line breaks: the open one if it is, else what's on disk. */
+  async textOf(path: string): Promise<string> {
+    return this.openText(path) ?? (await api.readFile(path)).replace(/\r\n?/g, "\n");
+  }
+  /** The same for an open file only. */
+  openText(path: string): string | undefined {
+    return this.buffers[path]?.text.replace(/\r\n?/g, "\n");
+  }
+  /** The text of every open file. */
+  openTexts(): Record<string, string> {
+    return Object.fromEntries(Object.keys(this.buffers).map((p) => [p, this.openText(p)!]));
+  }
+
+  /**
+   * Put new text into files from a tool such as AI Fix, then save and compile.
+   * Open editors take the change as an edit, so Undo brings the old text back.
+   */
+  async applyChanges(changes: Record<string, string>, show?: { path: string; line: number }) {
+    if (!this.mayEdit()) return;
+    // Open the file to show first, so its change arrives as an edit and Undo works.
+    if (show) await this.openFile(show.path);
+    for (const [path, text] of Object.entries(changes)) {
+      if (this.buffers[path]) {
+        this.edit(path, text);
+        this.diskReload = { path, seq: ++this.revealSeq, undo: true };
+        await tick();
+        await this.save(path);
+      } else {
+        await this.attempt(async () => {
+          const now = await api.readFile(path);
+          if (!(await api.saveFile(path, now.includes("\r\n") ? text.replace(/\n/g, "\r\n") : text, now))) throw `${path} changed meanwhile. Try again.`;
+        });
+      }
+    }
+    if (show) await this.revealLine(show.path, show.line);
+    this.onEdited?.();
+    this.refreshIndex();
+    await this.compile();
+  }
+
+  /** Bumped to ask the app to show the AI part of Settings. */
+  settingsAsk = $state(0);
+  openSettings() {
+    this.settingsAsk++;
   }
 
   async saveAll() {

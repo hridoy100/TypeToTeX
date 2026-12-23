@@ -3,9 +3,11 @@
   import OutlinePanel from "./OutlinePanel.svelte";
 
   import ReviewPanel from "./ReviewPanel.svelte";
+  import ChatPanel from "./ChatPanel.svelte";
+  import { aiOn } from "../ai/on";
   import { collab } from "../collab.svelte";
 
-  let { onShare, tab = $bindable("files") }: { tab?: "files" | "outline" | "review"; onShare: () => void } = $props();
+  let { onShare, tab = $bindable("files") }: { tab?: "files" | "outline" | "review" | "chat"; onShare: () => void } = $props();
 </script>
 
 <div class="rail">
@@ -13,9 +15,10 @@
     <button role="tab" aria-selected={tab === "files"} class:on={tab === "files"} onclick={() => (tab = "files")}>Files</button>
     <button role="tab" aria-selected={tab === "outline"} class:on={tab === "outline"} onclick={() => (tab = "outline")}>Outline</button>
     <button role="tab" aria-selected={tab === "review"} class:on={tab === "review"} onclick={() => (tab = "review")}>Review{#if collab.openThreads.length}<span class="n">{collab.openThreads.length}</span>{/if}</button>
+    {#if aiOn()}<button role="tab" aria-selected={tab === "chat"} class:on={tab === "chat"} onclick={() => (tab = "chat")}>Chat</button>{/if}
   </div>
   <div class="panel">
-    {#if tab === "files"}<FileTree />{:else if tab === "outline"}<OutlinePanel />{:else}<ReviewPanel {onShare} />{/if}
+    {#if tab === "files"}<FileTree />{:else if tab === "outline"}<OutlinePanel />{:else if tab === "chat"}<ChatPanel />{:else}<ReviewPanel {onShare} />{/if}
   </div>
 </div>
 

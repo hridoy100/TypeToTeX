@@ -23,7 +23,7 @@ pub enum Engine {
 }
 
 impl Engine {
-    fn program(self) -> &'static str {
+    pub(crate) fn program(self) -> &'static str {
         match self {
             Engine::Pdflatex => "pdflatex",
             Engine::Xelatex => "xelatex",
@@ -300,7 +300,7 @@ pub fn build(root: &Path, main_file: &str, engine: Option<Engine>, mode: Mode, h
 /// TeX writes an .aux file per \include'd file next to where it would be in the
 /// output folder, and fails if that subfolder is missing. Recreate the
 /// project's folder layout inside the output folder first.
-fn mirror_folders(src: &Path, dst: &Path) -> Result<()> {
+pub(crate) fn mirror_folders(src: &Path, dst: &Path) -> Result<()> {
     for entry in std::fs::read_dir(src)?.flatten() {
         let name = entry.file_name();
         let name_str = name.to_string_lossy();

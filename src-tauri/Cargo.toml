@@ -30,6 +30,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 similar = "2"
+tokio = { version = "1", features = ["macros", "sync"] }
 
 # Helper mode on macOS: keep the background helper out of the Dock and stop the
 # "app is launching" spinning cursor (see host.rs).

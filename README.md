@@ -42,6 +42,8 @@ https://github.com/user-attachments/assets/63062ced-d328-40c8-ba5c-0b421fd2e91a
 - **Jump between them.** Double-click the PDF to land on the source line. Press Ctrl+Alt+J to see the current line in the PDF.
 - **Readable errors.** Problems are listed under the editor in plain words. Click one to go to the line.
 - **Helpful editor.** LaTeX highlighting, autocomplete for about 250 commands (type `\textb` for `\textbf{}`), environments, packages, your own `\newcommand` macros, `\ref` labels, `\cite` keys and file names for `\input` and `\includegraphics`, Ctrl+B / I / M for bold, italic and math, find and replace, an outline of your headings.
+- **AI on your own computer.** Fix errors with changes TeX has checked, chat about your project, improve your writing, and turn pictures into tables and formulas. Your document never leaves your computer. See [AI features](#ai-features).
+- **Word suggestions.** Words from your project and common academic ones appear as you type; Tab takes the first. Needs no AI model.
 - **Command palette.** Ctrl+K finds any action or file.
 - **Your folders, your files.** Open any folder as a project. Nothing is copied or uploaded unless you link it to GitHub. Build output goes in a hidden `.typetotex` folder.
 - **Work together through GitHub.** Link a project to a repository and it keeps itself in sync: your saves go up within seconds, your co-authors' come down. Edits to different lines are combined; if two people change the same lines, you see both versions side by side and choose. No git install needed.
@@ -55,6 +57,30 @@ https://github.com/user-attachments/assets/63062ced-d328-40c8-ba5c-0b421fd2e91a
 - **Checks your TeX setup** and tells you exactly what to install if something is missing.
 - **pdfLaTeX, XeLaTeX or LuaLaTeX**, chosen per project or with a `% !TeX program = xelatex` line.
 - Light and dark app themes, plus 16 editor colour schemes: TextMate, Eclipse, GitHub Light, Solarized, Tomorrow, Xcode, Dracula, Monokai, Cobalt, Nord, One Dark, Gruvbox, Twilight and more. A 3 MB app with no bundled server.
+
+## AI features
+
+Every model runs on your computer, so your document stays there. Nothing is downloaded until you agree, and **Settings › AI** turns it all off.
+
+- **AI Fix.** Press it beside an error to get a proposed change. TypeToTeX first tries it on a copy of your project and tells you whether the error is gone, then you decide. Common mistakes are fixed by built-in rules, with no model.
+- **Chat** (Ctrl+Shift+E). Ask about your project and get answers with links to the places they come from. Ask about a figure, an error or the text you selected, and put suggested LaTeX into the document with one click.
+- **Improve writing** (Ctrl+Shift+G). Fix the grammar of the selected text or the current paragraph, make it clearer or shorten it. Each change can be kept or left out; citations, references and math aren't touched.
+- **Sentence suggestions.** Pause after a space and the rest of the sentence appears in grey. Tab accepts, Ctrl+→ takes one word, Esc dismisses.
+- **Tables and formulas from pictures.** Paste a screenshot into the editor and get LaTeX to compare with the picture and correct before inserting it.
+- **Figure descriptions.** Figures without a description for screen readers are listed with the problems, and Describe drafts one.
+
+### Which model it uses
+
+With **Automatic**, TypeToTeX uses the first of these it finds:
+
+| Model | Where it works | What to do |
+|---|---|---|
+| [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) | Windows, macOS, Linux and the Chrome extension | Start it with a model, such as `ollama pull qwen2.5-coder:7b` for text or `ollama pull qwen2.5vl:7b` for pictures. TypeToTeX finds it by itself |
+| A model TypeToTeX downloads | Where the app's window can use the graphics card (WebGPU): Windows, recent versions of macOS, and the Chrome extension. Not Linux | Agree to the download the first time you use it. Settings › AI lists downloaded models and deletes them |
+
+The Chrome extension can also use Chrome's built-in model. In **Settings › AI** you can choose the model yourself, or enter the address of another server on this computer that speaks OpenAI's protocol. Addresses on other computers and Ollama's cloud models are never used.
+
+Models make mistakes: read what they suggest before you keep it.
 
 ## Screenshots
 
@@ -211,6 +237,9 @@ If the tab says TypeToTeX isn't connected, open the app once more (for example a
 | Ctrl/⌘ Shift Enter | Draft compile once (images as boxes) |
 | Ctrl/⌘ S | Save, and compile if that's on (Shift saves all) |
 | Ctrl/⌘ K | Command palette |
+| Ctrl/⌘ Shift E | Chat with the AI, about the selected text if there is some |
+| Ctrl/⌘ Shift G | Improve writing |
+| Alt \\ | Suggest the rest of the sentence now |
 | Ctrl/⌘ B / I / M | Bold, italic, inline math (press again to undo) |
 | Ctrl/⌘ Alt J | Show the current line in the PDF |
 | Ctrl/⌘ Alt 1 / 2 / 3 / 4 | Layout: editor only, side by side, stacked, PDF only |
