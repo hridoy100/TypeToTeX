@@ -15,14 +15,14 @@
   },
   {
     "id": "gemma-4-e2b", "name": "Gemma 4 E2B", "memory": 8,
-    "note": "Google's small model, made for laptops.",
+    "note": "The quickest. Less sure with tables and formulas in pictures.",
     "repo": "unsloth/gemma-4-E2B-it-GGUF", "revision": "0314792d7f1f7e229411f620751375812bb9faf2",
     "weights": { "file": "gemma-4-E2B-it-Q4_K_M.gguf", "size": 3106738272, "sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8" },
     "vision": { "file": "mmproj-F16.gguf", "size": 985654080, "sha256": "140be8d7849741f88c50757d529b84373ee8e27052cc2236855b537f4a8215fa" }
   },
   {
     "id": "gemma-4-e4b", "name": "Gemma 4 E4B", "memory": 16,
-    "note": "A step up from E2B.",
+    "note": "Quick for its size, and better with pictures than E2B.",
     "repo": "unsloth/gemma-4-E4B-it-GGUF", "revision": "bfc15c382204943c3a8fff0c750b94ae2364d7a3",
     "weights": { "file": "gemma-4-E4B-it-Q4_K_M.gguf", "size": 4977171584, "sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87" },
     "vision": { "file": "mmproj-F16.gguf", "size": 990372672, "sha256": "ddf46c21d7078e95338cfc22306b19b276a29a5ad089023449dd54d4b6170a51" }
@@ -36,7 +36,7 @@
   },
   {
     "id": "gemma-4-12b", "name": "Gemma 4 12B", "memory": 24,
-    "note": "The largest here. Slow, or too big, on smaller computers.",
+    "note": "The most accurate here, and the slowest.",
     "repo": "unsloth/gemma-4-12b-it-GGUF", "revision": "fc034cfff751157913579611efad8462ac1be606",
     "weights": { "file": "gemma-4-12b-it-Q4_K_M.gguf", "size": 7121861440, "sha256": "0a270ec9fe6b34f4a0d33992b6135117b484ebc4766ab76b51d4ae8c457e4c42" },
     "vision": { "file": "mmproj-F16.gguf", "size": 175115840, "sha256": "91f086971e56d7a7d8d39e271873fccdb49541bd259d6e02c401a4f1cb7a219e" }
