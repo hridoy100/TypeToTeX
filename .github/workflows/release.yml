@@ -27,7 +27,7 @@ on:
     paths:
       - ".github/workflows/release.yml"
       - "src-tauri/**"
-      - "scripts/engine.mjs"
+      - "scripts/engine*.mjs"
       - "package.json"
       - "package-lock.json"
   workflow_dispatch:
@@ -167,6 +167,18 @@ jobs:
       - name: Build installers
         shell: bash
         run: npx tauri build ${{ matrix.args }} --config src-tauri/tauri.engine.json ${NO_UPDATER:+--config '{"bundle":{"createUpdaterArtifacts":false}}'}
+      - name: Ask a built-in model a question with the built app
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            macOS) app=$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app)/Contents/MacOS/typetotex ;;
+            Windows) app=src-tauri/target/release/typetotex.exe ;;
+            Linux)
+              image=$(realpath src-tauri/target/release/bundle/appimage/*.AppImage)
+              (cd "$RUNNER_TEMP" && "$image" --appimage-extract > /dev/null)
+              app=$RUNNER_TEMP/squashfs-root/AppRun ;;
+          esac
+          node scripts/engine-test.mjs "$app"
       - name: Keep installers as workflow artifacts
         uses: actions/upload-artifact@v4
         with:
