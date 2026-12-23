@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>TypeToTeX demo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; }
+  body { font-family: Inter, system-ui, sans-serif; color: #fff; background: radial-gradient(1500px 900px at 18% 0%, #4c46c9 0%, #2a2670 45%, #15123a 100%); }
+  /* The app, laid out at 1344 x 720 and drawn larger; close-ups move it inside this window. */
+  #window { position: absolute; left: 120px; top: 34px; width: 1680px; height: 900px; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 30px 90px rgb(5 3 30 / .55), 0 0 0 1px rgb(255 255 255 / .12); }
+  #app { position: absolute; left: 0; top: 0; width: 1344px; height: 720px; border: 0; transform-origin: 0 0; }
+  #cursor { position: absolute; left: 0; top: 0; width: 34px; height: 34px; z-index: 5; pointer-events: none; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .35)); }
+  .ripple { position: absolute; width: 60px; height: 60px; margin: -30px; border-radius: 50%; border: 4px solid #6366f1; z-index: 4; pointer-events: none; animation: ripple .5s ease-out forwards; }
+  @keyframes ripple { from { transform: scale(.25); opacity: 1 } to { transform: scale(1.2); opacity: 0 } }
+  #band { position: absolute; left: 120px; right: 120px; top: 934px; height: 146px; display: flex; align-items: center; gap: 28px; }
+  #badge { flex: none; padding: 10px 20px; border-radius: 99px; font: 700 23px/1.2 Inter; background: linear-gradient(120deg, #a5b4fc, #c4b5fd); color: #1e1b4b; }
+  #badge:empty { display: none; }
+  #words { flex: 1; min-width: 0; }
+  #words b { display: block; font: 700 42px/1.15 "Inter Display", Inter; letter-spacing: -.02em; }
+  #words span { display: block; margin-top: 7px; font: 500 25px/1.25 Inter; color: #c7d2fe; }
+  #caption { display: contents; }
+  .in { animation: in .4s cubic-bezier(.2, .8, .3, 1) both; }
+  @keyframes in { from { opacity: 0; transform: translateY(16px) } }
+  #keys { flex: none; display: flex; gap: 10px; }
+  #keys kbd { font: 600 27px Inter; color: #1e1b4b; background: #fff; border-radius: 11px; padding: 10px 19px; box-shadow: 0 5px 0 #a5a8d8; animation: in .2s both; }
+  #paste { position: absolute; z-index: 3; left: 660px; top: 260px; width: 600px; border-radius: 12px; border: 8px solid #fff; box-shadow: 0 30px 80px rgb(0 0 0 / .45); display: none; }
+  #card { position: absolute; inset: 0; z-index: 9; display: none; place-items: center; text-align: center; background: radial-gradient(1500px 900px at 30% 10%, #4f46e5 0%, #2a2670 48%, #100d30 100%); }
+  #card svg { width: 168px; height: 168px; filter: drop-shadow(0 24px 50px rgb(0 0 0 / .4)); }
+  #card h1 { font: 800 104px/1.05 "Inter Display", Inter; letter-spacing: -.035em; margin: 34px 0 18px; }
+  #card p { font: 500 38px/1.35 Inter; color: #dfe3ff; }
+  #card .chips { display: flex; justify-content: center; gap: 16px; margin-top: 50px; }
+  #card .chips span { font: 600 27px Inter; padding: 14px 28px; border-radius: 99px; background: rgb(255 255 255 / .13); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .22); }
+  #card p b { color: #fff; }
+  #card .a { animation: up .7s cubic-bezier(.2, .8, .2, 1) both; }
+  @keyframes up { from { opacity: 0; transform: translateY(40px) } }
+</style>
+<div id="window"><iframe id="app" name="app"></iframe></div>
+<img id="paste" alt="">
+<div id="band"><div id="caption"><div id="badge"></div><div id="words"></div></div><div id="keys"></div></div>
+<svg id="cursor" viewBox="0 0 26 26"><path d="M4 2.5v18.2l4.6-4.4 3 6.9 3.2-1.4-3-6.7h6.4z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
+<div id="card"></div>

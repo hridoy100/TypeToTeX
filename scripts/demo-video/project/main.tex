@@ -1,0 +1,29 @@
+\documentclass[11pt]{article}
+\usepackage[margin=2.7cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+
+\title{How Glass Splits White Light}
+\author{Maya Chen}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Introduction}\label{sec:intro}
+White light is a mix of colours~\cite{newton1704}. It splits apart when it passes through glass.
+
+\section{Theory}\label{sec:theory}
+Each colour bends by a slightly different angle, set by the refractive index $n$ of the glass:
+\begin{equation}\label{eq:snell}
+  n_1 \sin\theta_1 = n_2 \sin\theta_2
+\end{equation}
+Blue light has a larger $n$ than red light, so it bends more.
+
+\input{sections/method}
+\input{sections/results}
+
+\bibliographystyle{plain}
+\bibliography{refs}
+\end{document}
