@@ -13,6 +13,8 @@
   <a href="#chrome-extension"><img src="docs/download/chrome.svg" alt="Get TypeToTeX for Chrome (extension)" width="154"></a>
 </p>
 
+<p align="center"><a href="https://hridoy100.github.io/TypeToTeX/"><b>Website</b></a> · <a href="https://hridoy100.github.io/TypeToTeX/install/"><b>Install guide</b></a></p>
+
 <p align="center"><sub>Free for non-commercial use · No account · Works offline · <a href="#download">All downloads</a> · <a href="https://github.com/hridoy100/TypeToTeX/releases/latest">Release notes</a></sub></p>
 
 <p align="center">

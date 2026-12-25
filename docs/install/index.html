@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install TypeToTeX and LaTeX on Windows, Mac or Linux</title>
+<meta name="description" content="How to install the TypeToTeX LaTeX editor and a TeX distribution (MiKTeX, TinyTeX, MacTeX or TeX Live), with the commands for Windows, macOS and Linux.">
+<link rel="canonical" href="https://hridoy100.github.io/TypeToTeX/install/">
+<link rel="icon" href="../site/icon.svg" type="image/svg+xml">
+<link rel="icon" href="../site/icon.png" type="image/png" sizes="256x256">
+<link rel="apple-touch-icon" href="../site/icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TypeToTeX">
+<meta property="og:title" content="Install TypeToTeX and LaTeX on Windows, Mac or Linux">
+<meta property="og:description" content="How to install the TypeToTeX LaTeX editor and a TeX distribution (MiKTeX, TinyTeX, MacTeX or TeX Live), with the commands for Windows, macOS and Linux.">
+<meta property="og:url" content="https://hridoy100.github.io/TypeToTeX/install/">
+<meta property="og:image" content="https://hridoy100.github.io/TypeToTeX/site/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="TypeToTeX, with LaTeX source on the left and the PDF on the right">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../site/style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "TypeToTeX",
+      "item": "https://hridoy100.github.io/TypeToTeX/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Install guide",
+      "item": "https://hridoy100.github.io/TypeToTeX/install/"
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header class="band night">
+<nav class="in" aria-label="Main">
+<a class="brand" href="../"><img src="../site/icon.svg" alt="" width="34" height="34">TypeToTeX</a>
+<a href="../#features">Features</a>
+<a href="../#download">Download</a>
+<a href="../install/">Install guide</a>
+<a href="https://github.com/hridoy100/TypeToTeX">GitHub</a>
+</nav>
+<div class="in hero" style="padding-bottom:clamp(36px,5vw,64px)">
+<h1>Install TypeToTeX and LaTeX</h1>
+<p>There are two things to install: the TypeToTeX app, and a TeX distribution, the free program that turns LaTeX into PDF. You do each of them once.</p>
+<div class="toc"><a href="#windows">Windows</a><a href="#mac">Mac</a><a href="#linux">Linux</a><a href="#chrome">Chrome extension</a></div>
+</div>
+</header>
+<main class="band doc"><div class="in">
+<h2 id="windows" style="margin-top:0">Windows</h2>
+<h3>Install the app</h3>
+<ol class="steps"><li>Download and run <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.exe">TypeToTeX.exe</a>.</li><li>If you see “Windows protected your PC”, click <strong>More info</strong>, then <strong>Run anyway</strong>. The installer isn’t code-signed yet, so Windows may ask the first time.</li></ol>
+<img loading="lazy" src="../windows-install.png" width="2400" height="780" alt="Run TypeToTeX.exe, click More info in the SmartScreen message, then click Run anyway">
+<h3>Install TeX</h3>
+<p>In PowerShell, install MiKTeX and Perl. The build tool latexmk needs Perl.</p>
+<pre><code>winget install --id MiKTeX.MiKTeX --exact
+winget install --id StrawberryPerl.StrawberryPerl --exact</code></pre>
+<p>Then open MiKTeX Console and set <strong>Install missing packages</strong> to <strong>Always</strong>, so packages your documents use are fetched for you.</p>
+
+<h2 id="mac">Mac</h2>
+<h3>Install the app</h3>
+<ol class="steps"><li>Open <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.dmg">TypeToTeX.dmg</a> and drag TypeToTeX onto Applications.</li><li>Open TypeToTeX. When macOS says it could not verify the app, click <strong>Done</strong>. TypeToTeX isn’t signed with an Apple developer certificate yet.</li><li>Open <strong>System Settings › Privacy &amp; Security</strong>, scroll to Security, and click <strong>Open Anyway</strong>. From then on it opens normally.</li></ol>
+<img loading="lazy" src="../mac-install.png" width="2400" height="900" alt="Drag TypeToTeX to Applications, click Done on the Not Opened message, then click Open Anyway in Privacy and Security">
+<p>On macOS 14 or older, you can instead right-click the app, choose Open, then Open again. If macOS says TypeToTeX is damaged, run this in Terminal and open it again:</p>
+<pre><code>xattr -cr /Applications/TypeToTeX.app</code></pre>
+<h3>Install TeX</h3>
+<p>TinyTeX is a small TeX Live that goes into your home folder and needs no password:</p>
+<pre><code>curl -sL "https://tinytex.yihui.org/install-bin-unix.sh" | sh -s -- "" --no-path</code></pre>
+<p>If a document asks for another package later, add it with:</p>
+<pre><code>~/Library/TinyTeX/bin/*/tlmgr install &lt;package&gt;</code></pre>
+<p>If you use Homebrew and have about 5 GB free, you can install the full MacTeX instead:</p>
+<pre><code>brew install --cask mactex-no-gui</code></pre>
+
+<h2 id="linux">Linux</h2>
+<h3>Install the app</h3>
+<p>Pick one. On Debian and Ubuntu, download <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.deb">TypeToTeX.deb</a> and install it:</p>
+<pre><code>sudo apt install ./TypeToTeX.deb</code></pre>
+<p>On any other distribution, download <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.AppImage">TypeToTeX.AppImage</a>, make it executable and run it:</p>
+<pre><code>chmod +x TypeToTeX.AppImage
+./TypeToTeX.AppImage</code></pre>
+<p>If the AppImage mentions libfuse.so.2 or FUSE, install <code>libfuse2t64</code> on Ubuntu 24.04 and newer, or <code>libfuse2</code> on Ubuntu 22.04 and Debian.</p>
+<h3>Install TeX</h3>
+<pre><code># Debian and Ubuntu
+sudo apt install texlive-latex-extra texlive-fonts-recommended latexmk
+# Fedora
+sudo dnf install texlive-scheme-medium latexmk
+# Arch
+sudo pacman -S texlive-basic texlive-latexextra texlive-binextra</code></pre>
+
+<h2 id="chrome">Chrome extension</h2>
+<p>TypeToTeX can also run in a tab in Chrome, Brave or Edge. It compiles with your local TeX through the app, so install the app and TeX first.</p>
+<ol class="steps"><li>Open the TypeToTeX app once, so it can register itself with your browsers.</li><li>Download <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX-Chrome.zip">TypeToTeX-Chrome.zip</a> and unzip it.</li><li>Open <code>chrome://extensions</code>, turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong> and pick the unzipped folder.</li><li>Click the TypeToTeX button in the toolbar.</li></ol>
+<img loading="lazy" src="../chrome-install.png" width="2400" height="782" alt="Open the app once, unzip TypeToTeX-Chrome.zip, load the folder at chrome://extensions, then click the toolbar button">
+
+<h2 id="help">Something not working?</h2>
+<p>Restart TypeToTeX after installing TeX. If it still can’t find it, the TeX setup screen in the app shows what is missing. You can also <a href="https://github.com/hridoy100/TypeToTeX/issues">report a problem on GitHub</a>.</p>
+</div></main>
+<footer class="band night"><div class="in">
+<a href="https://github.com/hridoy100/TypeToTeX">Source on GitHub</a><a href="https://github.com/hridoy100/TypeToTeX/releases">Release notes</a><a href="../install/">Install guide</a><a href="https://github.com/hridoy100/TypeToTeX/issues">Report a problem</a><a href="https://github.com/hridoy100/TypeToTeX/blob/main/CONTRIBUTING.md">Contribute</a>
+<p>TypeToTeX is made by <a href="https://github.com/hridoy100">Raihanul Alam Hridoy</a>. Free for non-commercial use under the <a href="https://github.com/hridoy100/TypeToTeX/blob/main/LICENSE">PolyForm Noncommercial License</a>.</p>
+</div></footer>
+</body>
+</html>
