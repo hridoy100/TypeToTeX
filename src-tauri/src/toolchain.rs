@@ -109,6 +109,18 @@ pub fn child_path() -> std::ffi::OsString {
 use serde::Serialize;
 use std::process::Command;
 
+/// Windows opens a console window for each TeX program; not for ones that run while the user types.
+pub fn no_window(command: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(not(windows))]
+    let _ = command;
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Tool {

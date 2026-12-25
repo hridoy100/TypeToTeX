@@ -7,6 +7,7 @@ use std::process::Command;
 
 use crate::compile::OUT_DIR;
 use crate::error::{Error, Result};
+use crate::live::{BODY, LIVE_DIR, REST, REST_OF};
 use crate::toolchain;
 
 /// A highlighted area in the PDF, in PDF points from the page's top-left corner.
@@ -28,13 +29,16 @@ pub struct SourceSpot {
 
 fn run(root: &Path, args: &[String]) -> Result<String> {
     let exe = toolchain::find("synctex").ok_or(Error::NoTex("synctex".into()))?;
-    let out = Command::new(exe).args(args).current_dir(root).env("PATH", toolchain::child_path()).output()?;
+    let mut command = Command::new(exe);
+    command.args(args).current_dir(root).env("PATH", toolchain::child_path());
+    toolchain::no_window(&mut command);
+    let out = command.output()?;
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-/// The PDF being shown: the one the frontend names (inside the build folder), else the main document's.
+/// The PDF being shown: the one the frontend names (a build or a live preview), else the main document's.
 fn pdf_for(root: &Path, main_file: &str, shown: Option<&str>) -> PathBuf {
-    if let Some(p) = shown.filter(|p| p.starts_with(OUT_DIR) && !p.contains("..")) {
+    if let Some(p) = shown.filter(|p| (p.starts_with(OUT_DIR) || p.starts_with(LIVE_DIR)) && !p.contains("..")) {
         return root.join(p);
     }
     let stem = Path::new(main_file).file_stem().unwrap_or_default().to_string_lossy().into_owned();
@@ -44,8 +48,12 @@ fn pdf_for(root: &Path, main_file: &str, shown: Option<&str>) -> PathBuf {
 /// Source line to PDF position.
 pub fn forward(root: &Path, main_file: &str, file: &str, line: u32, shown: Option<&str>) -> Result<Option<PdfSpot>> {
     let pdf = pdf_for(root, main_file, shown);
-    // TeX records input names as it saw them, usually "./chapters/x.tex" or "chapters/x.tex".
-    for name in [format!("./{file}"), file.to_string(), root.join(file).display().to_string()] {
+    let names = match pdf.parent().filter(|_| is_live(shown)) {
+        Some(run) => live_names(root, run, main_file, file, line),
+        // TeX records input names as it saw them, usually "./chapters/x.tex" or "chapters/x.tex".
+        None => vec![format!("./{file}"), file.to_string(), root.join(file).display().to_string()],
+    };
+    for name in names {
         let args = vec!["view".into(), "-i".into(), format!("{line}:0:{name}"), "-o".into(), pdf.display().to_string()];
         if let Some(spot) = parse_view(&run(root, &args)?) {
             return Ok(Some(spot));
@@ -58,7 +66,40 @@ pub fn forward(root: &Path, main_file: &str, file: &str, line: u32, shown: Optio
 pub fn inverse(root: &Path, main_file: &str, page: u32, x: f64, y: f64, shown: Option<&str>) -> Result<Option<SourceSpot>> {
     let pdf = pdf_for(root, main_file, shown);
     let args = vec!["edit".into(), "-o".into(), format!("{page}:{x:.2}:{y:.2}:{}", pdf.display())];
-    Ok(parse_edit(&run(root, &args)?, root))
+    let spot = parse_edit(&run(root, &args)?, root);
+    Ok(spot.map(|s| if is_live(shown) { SourceSpot { file: from_live(root, main_file, &s.file), ..s } } else { s }))
+}
+
+fn is_live(shown: Option<&str>) -> bool {
+    shown.is_some_and(|p| p.starts_with(LIVE_DIR))
+}
+
+/// The file and line after which a live run read the user's text from another file.
+fn rest_of(run: &Path) -> Option<(String, u32)> {
+    let text = std::fs::read_to_string(run.join(REST_OF)).ok()?;
+    let (file, line) = text.split_once('\n')?;
+    Some((file.to_string(), line.parse().ok()?))
+}
+
+/// What a line of the user's file may be called in a live preview, which reads a mirror of
+/// the project and files made for the run.
+fn live_names(root: &Path, run: &Path, main_file: &str, file: &str, line: u32) -> Vec<String> {
+    let made = match rest_of(run) {
+        Some((f, from)) if f == file && line >= from => format!("{REST}.tex"),
+        _ if file == main_file => format!("{BODY}.tex"),
+        _ => file.to_string(),
+    };
+    let src = root.join(LIVE_DIR).join("src");
+    vec![run.join(&made).display().to_string(), format!("./{made}"), src.join(&made).display().to_string(), made]
+}
+
+/// The user's file behind one that a live preview read.
+fn from_live(root: &Path, main_file: &str, file: &str) -> String {
+    let Some((run, name)) = file.strip_prefix(LIVE_DIR).and_then(|f| f.strip_prefix('/')).and_then(|f| f.split_once('/')) else { return file.into() };
+    if name == format!("{REST}.tex") {
+        return rest_of(&root.join(LIVE_DIR).join(run)).map_or(main_file.into(), |(f, _)| f);
+    }
+    if name == format!("{BODY}.tex") { main_file.into() } else { name.into() }
 }
 
 fn field<'a>(block: &'a str, key: &str) -> Option<&'a str> {

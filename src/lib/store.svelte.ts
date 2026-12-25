@@ -1,6 +1,6 @@
 // App state shared by every component, using Svelte 5 runes.
 import { tick } from "svelte";
-import { api, type GitHubStatus, type SyncReport, type BuildOutcome, type Engine, type Entry, type OpenedProject, type PdfSpot, type ProjectIndex, type Settings } from "./api";
+import { api, type GitHubStatus, type SyncReport, type BuildOutcome, type Engine, type Entry, type OpenedProject, type PdfSpot, type ProjectIndex, type LiveOutcome, type LiveSlice, type Settings } from "./api";
 import { settledText } from "./conflicts";
 import { DEFAULT_AI } from "./ai/settings";
 import { isEditable, isWithin, movedPath, viewKind } from "./paths";
@@ -8,6 +8,7 @@ import { clampSplit, isLayout } from "./layout";
 import { effectiveMode, isCompileMode, type CompileMode } from "./compileModes";
 import { keySound, play, setKeyboard, setVolume, WordCounter } from "./sounds";
 import { keyboardById } from "./keyboards";
+import { arrange, shownAt } from "./pdf/pages";
 
 interface Buffer {
   text: string;
@@ -22,13 +23,16 @@ export type Notice = { id: number; kind: "info" | "error"; text: string };
  */
 export interface Conflict { path: string; source: "github" | "disk" }
 
+/** A chapter from the live preview, shown in place of its pages of the document. */
+export type ShownSlice = LiveSlice & { bytes: Uint8Array };
+
 class AppStore {
   project = $state<OpenedProject | null>(null);
   tree = $state<Entry[]>([]);
   active = $state<string | null>(null);
   openPaths = $state<string[]>([]);
   buffers = $state<Record<string, Buffer>>({});
-  settings = $state<Settings>({ recentProjects: [], theme: "white", editorFontSize: 14, wordWrap: true, compileOnSave: true, compileMode: "full", editorTheme: "typetotex", layout: "side", split: 0.5, pdfDark: true, swapPanes: false, soundTyping: false, soundKeyboard: "clicky", soundSuccess: false, soundError: false, soundMilestones: false, soundVolume: 0.6, wordHints: true, ai: DEFAULT_AI });
+  settings = $state<Settings>({ recentProjects: [], theme: "white", editorFontSize: 14, wordWrap: true, compileOnSave: true, livePreview: false, compileMode: "full", editorTheme: "typetotex", layout: "side", split: 0.5, pdfDark: true, swapPanes: false, soundTyping: false, soundKeyboard: "clicky", soundSuccess: false, soundError: false, soundMilestones: false, soundVolume: 0.6, wordHints: true, ai: DEFAULT_AI });
   /** The document that gets compiled (the one with \documentclass). */
   mainFile = $state<string | null>(null);
   /** Engine chosen for this project; null follows % !TeX program, else pdfLaTeX. */
@@ -39,6 +43,16 @@ class AppStore {
   outcome = $state<BuildOutcome | null>(null);
   /** Latest PDF bytes; replaced (not mutated) on every successful build. */
   pdf = $state.raw<Uint8Array | null>(null);
+  /** Newer chapters in it, from the live preview. */
+  pdfSlices = $state.raw<ShownSlice[]>([]);
+  /** The file `pdf` is from. */
+  private pdfPath: string | null = null;
+  /** Where the line being typed is in a live preview, for the viewer to keep in sight. */
+  pdfFollow = $state.raw<(PdfSpot & { path: string; line: number }) | null>(null);
+  /** Called when the user types, and when something else means the live preview is out of date. */
+  onTyped: (() => void) | null = null;
+  onStale: (() => void) | null = null;
+  private typedCount = 0;
   /** Ask the editor to show a line; `seq` makes repeated requests for the same line fire. */
   reveal = $state<{ path: string; line: number; seq: number } | null>(null);
   private revealSeq = 0;
@@ -47,6 +61,8 @@ class AppStore {
   index = $state.raw<ProjectIndex>({ labels: [], citations: [], macros: [], environments: [] });
   /** The editor's cursor line, kept up to date for SyncTeX and the outline. */
   cursorLine = $state(1);
+  /** The cursor's place in that line, from 0. */
+  cursorColumn = 0;
   /** The editor's main selection, as offsets into textOf(). */
   selection = $state.raw({ from: 0, to: 0 });
   private rebuildQueued = false;
@@ -107,7 +123,7 @@ class AppStore {
     if (s) {
       const old = s as Settings & { quickCompile?: boolean };
       const compileMode = isCompileMode(s.compileMode) ? s.compileMode : old.quickCompile ? "draft" : "full";
-      this.settings = { ...s, compileMode, layout: isLayout(s.layout) ? s.layout : "side", split: clampSplit(s.split ?? 0.5), pdfDark: s.pdfDark ?? true, swapPanes: !!s.swapPanes,
+      this.settings = { ...s, compileMode, layout: isLayout(s.layout) ? s.layout : "side", split: clampSplit(s.split ?? 0.5), pdfDark: s.pdfDark ?? true, swapPanes: !!s.swapPanes, livePreview: !!s.livePreview,
         soundTyping: !!s.soundTyping, soundKeyboard: keyboardById(s.soundKeyboard ?? "").id, soundSuccess: !!s.soundSuccess, soundError: !!s.soundError, soundMilestones: !!s.soundMilestones,
         soundVolume: typeof s.soundVolume === "number" ? Math.min(1, Math.max(0, s.soundVolume)) : 0.6,
         wordHints: s.wordHints ?? true, ai: { ...DEFAULT_AI, ...s.ai } };
@@ -136,6 +152,9 @@ class AppStore {
     this.active = null;
     this.outcome = null;
     this.pdf = null;
+    this.pdfSlices = [];
+    this.pdfPath = null;
+    this.pdfFollow = null;
     const configured = opened.config.mainFile;
     this.mainFile = configured && treeHas(opened.tree, configured) ? configured : findMainFile(opened.tree);
     this.engine = opened.config.engine;
@@ -198,6 +217,9 @@ class AppStore {
     this.mainFile = null;
     this.outcome = null;
     this.pdf = null;
+    this.pdfSlices = [];
+    this.pdfPath = null;
+    this.pdfFollow = null;
     this.tree = [];
     this.buffers = {};
     this.openPaths = [];
@@ -242,6 +264,8 @@ class AppStore {
     const b = this.buffers[path];
     // The editor works with plain line breaks; keep Windows ones if the file has them.
     if (b) b.text = b.saved.includes("\r\n") ? text.replace(/\r?\n/g, "\r\n") : text;
+    this.typedCount++;
+    this.onTyped?.();
   }
 
   async save(path = this.active) {
@@ -287,6 +311,7 @@ class AppStore {
     if (mode === "part" && run.mode !== "part") this.notify("Open a chapter file to compile just that file. Compiling the whole document fast instead.");
     await this.saveAll();
     this.building = true;
+    const typed = this.typedCount;
     try {
       let outcome: BuildOutcome | undefined;
       try {
@@ -302,15 +327,35 @@ class AppStore {
       if (!outcome.cancelled) this.compileSound(outcome.ok);
       if (outcome.pdf && !outcome.cancelled) {
         const bytes = await this.attempt(() => api.readBinary(outcome.pdf!));
-        if (bytes) this.pdf = bytes;
+        // A live preview of what was typed meanwhile is newer than this.
+        if (bytes && !(this.settings.livePreview && this.pdf && typed !== this.typedCount)) this.showPdf(bytes, outcome.pdf, []);
       }
     } finally {
       this.building = false;
     }
+    this.onStale?.();
     if (this.rebuildQueued) {
       this.rebuildQueued = false;
       this.compile(this.queuedMode);
     }
+  }
+
+  showPdf(bytes: Uint8Array, path: string, slices: ShownSlice[]) {
+    this.pdf = bytes;
+    this.pdfPath = path;
+    this.pdfSlices = slices;
+  }
+
+  /** List the problems a live preview found. No sounds, and the drawer stays as it is. */
+  async liveProblems(o: LiveOutcome) {
+    const project = this.project;
+    const typed = this.typedCount;
+    const diagnostics = await api.liveProblems(o, this.mainFile!, this.openTexts()).catch(() => null);
+    if (!diagnostics || this.project !== project || typed !== this.typedCount || this.building) return;
+    const now = this.outcome;
+    const same = now && JSON.stringify(now.diagnostics) === JSON.stringify(diagnostics);
+    // The same objects as before, so an AI Fix that is open stays with its problem.
+    this.outcome = { ok: !diagnostics.some((d) => d.severity === "error"), engine: o.engine, pdf: o.pdf, diagnostics: same ? now.diagnostics : diagnostics, log: o.log, durationMs: o.durationMs, cancelled: false, mode: "live" };
   }
 
   private lastBuildFailed = false;
@@ -356,6 +401,8 @@ class AppStore {
       await this.takeDiskVersion(path);
     }
     if (changed.some((c) => c.endsWith(".tex") || c.endsWith(".bib"))) this.refreshIndex();
+    // Open files reach the live preview as they are typed.
+    if (changed.some((c) => !this.buffers[c])) this.onStale?.();
   }
 
   private diskQueue: Promise<void> = Promise.resolve();
@@ -434,9 +481,19 @@ class AppStore {
   /** Source to PDF: show where the given line ended up. */
   async syncToPdf(path = this.active, line = this.cursorLine) {
     if (!path || !this.mainFile || !this.pdf) return;
-    const spot = await this.attempt(() => api.syncToPdf(this.mainFile!, path, line, this.outcome?.pdf ?? null));
+    const spot = await this.attempt(() => this.locate(path, line));
     if (spot) this.pdfTarget = { ...spot, seq: ++this.revealSeq };
     else if (spot === null) this.notify("That line isn't in the PDF yet. Try compiling first.");
+  }
+
+  /** Where a source line is in the PDF, counting the pages as they are shown. */
+  async locate(path: string, line: number): Promise<PdfSpot | null> {
+    const slices = this.pdfSlices;
+    const i = slices.findIndex((s) => (path === this.mainFile ? line >= s.from && line < s.to : s.files.includes(path)));
+    const spot = await api.syncToPdf(this.mainFile!, path, line, i < 0 ? this.pdfPath : slices[i].pdf);
+    if (!spot || !slices.length) return spot;
+    const page = shownAt(slices, { slice: i < 0 ? null : i, page: spot.page - 1 });
+    return page < 0 ? null : { ...spot, page: page + 1 };
   }
 
   /** Bumped to ask the PDF viewer for the source of what it is showing. */
@@ -448,7 +505,13 @@ class AppStore {
   /** PDF to source: open the file and line that produced this spot. */
   async syncToSource(page: number, x: number, y: number) {
     if (!this.mainFile) return;
-    const spot = await this.attempt(() => api.syncToSource(this.mainFile!, page, x, y, this.outcome?.pdf ?? null));
+    let pdf = this.pdfPath;
+    if (this.pdfSlices.length) {
+      const from = arrange(page, this.pdfSlices)[page - 1];
+      if (from.slice !== null) pdf = this.pdfSlices[from.slice].pdf;
+      page = from.page + 1;
+    }
+    const spot = await this.attempt(() => api.syncToSource(this.mainFile!, page, x, y, pdf));
     if (spot) await this.revealLine(spot.file, spot.line);
   }
 

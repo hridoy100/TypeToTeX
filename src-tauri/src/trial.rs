@@ -141,7 +141,7 @@ fn mirror(src: &Path, dst: &Path, inside: &mut Vec<PathBuf>) -> Result<()> {
 
 /// Put `text` in a file of the mirror. The link there goes first: writing through it
 /// would change the user's file.
-fn replace(src: &Path, path: &str, text: &str) -> Result<()> {
+pub(crate) fn replace(src: &Path, path: &str, text: &str) -> Result<()> {
     if !Path::new(path).components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir)) {
         return Err(Error::OutsideProject(path.into()));
     }
@@ -157,7 +157,7 @@ fn replace(src: &Path, path: &str, text: &str) -> Result<()> {
 }
 
 /// Copy what a pass reads from the one before: references, bibliography and contents.
-fn carry(from: &Path, to: &Path) -> Result<()> {
+pub(crate) fn carry(from: &Path, to: &Path) -> Result<()> {
     let Ok(entries) = fs::read_dir(from) else { return Ok(()) };
     for entry in entries.flatten() {
         let (path, target) = (entry.path(), to.join(entry.file_name()));

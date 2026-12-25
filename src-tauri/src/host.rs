@@ -137,6 +137,7 @@ pub fn run() {
     let out: Out = Arc::new(Mutex::new(io::stdout()));
     let (main_tx, main_rx) = mpsc::channel::<Option<MainJob>>();
 
+    let live = state.live.clone();
     let reader_tx = main_tx.clone();
     std::thread::spawn(move || {
         let mut input = io::stdin().lock();
@@ -167,6 +168,7 @@ pub fn run() {
         job();
     }
     // Chrome closed the connection: stop any build and leave.
+    live.stop();
     std::process::exit(0);
 }
 
@@ -273,6 +275,11 @@ fn dispatch(state: &AppState, out: &Out, cmd: &str, a: Value) -> Result<Value> {
         "model_delete" => to_json(crate::delete_model(&arg::<String>(&a, "id")?)?),
         "cancel_compile" => {
             state.build.cancel();
+            Ok(Value::Null)
+        }
+        "live_preview" => to_json(state.live.run(&root(state)?, &arg(&a, "request")?)?),
+        "live_stop" => {
+            state.live.stop();
             Ok(Value::Null)
         }
         "clean_build" => to_json(compile::clean(&root(state)?)?),

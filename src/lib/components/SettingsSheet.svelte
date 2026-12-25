@@ -144,6 +144,10 @@
     <span>Compile when saving</span>
     <input type="checkbox" checked={app.settings.compileOnSave} onchange={(e) => app.updateSettings({ compileOnSave: e.currentTarget.checked })} />
   </label>
+  <label class="row">
+    <span>Live preview <small>The PDF follows while you type, before you save. Uses more battery</small></span>
+    <input type="checkbox" checked={app.settings.livePreview} onchange={(e) => app.updateSettings({ livePreview: e.currentTarget.checked })} />
+  </label>
 
   <label class="row">
     <span>Compile mode <small>{COMPILE_MODES.find((m) => m.id === app.settings.compileMode)?.detail}</small></span>

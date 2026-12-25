@@ -16,9 +16,10 @@
   const warnings = $derived(all.filter((d) => d.severity === "warning").length);
   const listed = $derived(showInfo ? all : all.filter((d) => d.severity !== "info"));
 
-  // Open the drawer by itself when a build fails, so errors are never hidden.
+  // Open the drawer by itself when a build fails, so errors are never hidden. The live
+  // preview only counts them: the user is still writing.
   $effect(() => {
-    if (app.outcome && !app.outcome.ok && !app.outcome.cancelled) open = true;
+    if (app.outcome && !app.outcome.ok && !app.outcome.cancelled && app.outcome.mode !== "live") open = true;
   });
 
   $effect(() => {
@@ -41,6 +42,9 @@
         <span class="spinner"></span><span>Typesetting…</span>
       {:else if app.outcome?.cancelled}
         <span>Compile stopped</span>
+      {:else if app.outcome?.mode === "live"}
+        <span class="state" class:bad={!app.outcome.ok}>Live preview</span>
+        <span class="muted">{app.outcome.engine} · {seconds(app.outcome.durationMs)}s</span>
       {:else if app.outcome}
         <span class="state" class:bad={!app.outcome.ok}>{app.outcome.ok ? "Compiled" : "Compile failed"}</span>
         <span class="muted">{app.outcome.engine}{app.outcome.mode === "part" ? ` · ${app.outcome.part} only` : app.outcome.mode !== "full" ? ` · ${app.outcome.mode}` : ""} · {seconds(app.outcome.durationMs)}s</span>

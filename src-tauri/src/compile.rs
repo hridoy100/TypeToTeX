@@ -316,7 +316,7 @@ pub(crate) fn mirror_folders(src: &Path, dst: &Path) -> Result<()> {
 
 /// Make file paths project-relative. Problems inside system files (packages)
 /// keep the file name in the message but are not clickable.
-fn localize(diagnostics: Vec<Diagnostic>, root: &Path) -> Vec<Diagnostic> {
+pub(crate) fn localize(diagnostics: Vec<Diagnostic>, root: &Path) -> Vec<Diagnostic> {
     let root_str = root.display().to_string().replace('\\', "/");
     diagnostics
         .into_iter()

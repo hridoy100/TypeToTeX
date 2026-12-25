@@ -38,6 +38,7 @@ https://github.com/user-attachments/assets/27c093e2-bcb9-430c-bc94-0a071b557c6e
 ## What it does
 
 - **Source and PDF side by side.** Compile with Ctrl+Enter or on every save; the preview keeps your place.
+- **Live preview.** Turn on **Live** above the PDF and it follows while you type, before you save. Half-typed commands don't break it.
 - **Your layout.** The Layout menu in the top bar puts the editor and PDF side by side or one above the other, or shows just one of them. Drag the divider to resize; double-click it to split evenly.
 - **Jump between them.** Double-click the PDF to land on the source line. Press Ctrl+Alt+J to see the current line in the PDF.
 - **Readable errors.** Problems are listed under the editor in plain words. Click one to go to the line.
@@ -293,6 +294,8 @@ src-tauri/src/          backend
   workspace.rs          project folder access, confined to the project root
   watcher.rs            notices outside changes to the project folder
   compile.rs            runs latexmk (or the engine) into .typetotex/build
+  live.rs               live preview: typesets unsaved text with TeX processes that wait for it
+  mend.rs               closes half-typed LaTeX for the live preview
   diagnostics.rs        turns the TeX log into errors and warnings with file:line
   synctex.rs            source to PDF and PDF to source
   toolchain.rs          finds TeX programs and reports what is installed
