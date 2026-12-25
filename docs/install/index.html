@@ -46,14 +46,15 @@
 <nav class="in" aria-label="Main">
 <a class="brand" href="../"><img src="../site/icon.svg" alt="" width="34" height="34">TypeToTeX</a>
 <a href="../#features">Features</a>
+<a href="../#browser">Browser extension</a>
 <a href="../#download">Download</a>
 <a href="../install/">Install guide</a>
 <a href="https://github.com/hridoy100/TypeToTeX">GitHub</a>
 </nav>
 <div class="in hero" style="padding-bottom:clamp(36px,5vw,64px)">
 <h1>Install TypeToTeX and LaTeX</h1>
-<p>There are two things to install: the TypeToTeX app, and a TeX distribution, the free program that turns LaTeX into PDF. You do each of them once.</p>
-<div class="toc"><a href="#windows">Windows</a><a href="#mac">Mac</a><a href="#linux">Linux</a><a href="#chrome">Chrome extension</a></div>
+<p>There are two things to install: the TypeToTeX app, and a TeX distribution, the free program that turns LaTeX into PDF. You do each of them once. The browser extension has TeX built in and needs neither.</p>
+<div class="toc"><a href="#windows">Windows</a><a href="#mac">Mac</a><a href="#linux">Linux</a><a href="#browser">Browser extension</a><a href="#chrome">Chrome companion</a></div>
 </div>
 </header>
 <main class="band doc"><div class="in">
@@ -97,8 +98,13 @@ sudo dnf install texlive-scheme-medium latexmk
 # Arch
 sudo pacman -S texlive-basic texlive-latexextra texlive-binextra</code></pre>
 
-<h2 id="chrome">Chrome extension</h2>
-<p>TypeToTeX can also run in a tab in Chrome, Brave or Edge. It compiles with your local TeX through the app, so install the app and TeX first.</p>
+<h2 id="browser">Browser extension</h2>
+<p>TypeToTeX for Browser comes with TeX, so you don’t need the app or a TeX distribution. It works in Chrome, Edge, Brave and other Chromium browsers, version 122 or later. The download is about 150 MB and takes about 270 MB unzipped.</p>
+<ol class="steps"><li>Download <a href="https://github.com/hridoy100/TypeToTex-Web-Extension/releases/latest/download/TypeToTeX-Extension.zip">TypeToTeX-Extension.zip</a> and unzip it. Keep the folder where it is, because the browser runs the extension from there.</li><li>Open <code>chrome://extensions</code>, <code>edge://extensions</code> or <code>brave://extensions</code> and turn on <strong>Developer mode</strong>.</li><li>Click <strong>Load unpacked</strong> and pick the unzipped folder.</li><li>Click the TypeToTeX button in the toolbar. If you don’t see it in Chrome, click the puzzle piece, then the pin next to TypeToTeX.</li></ol>
+<img loading="lazy" src="../extension-install.png" width="2400" height="900" alt="Unzip the download, turn on Developer mode, click Load unpacked and pick the folder, then click the toolbar button">
+
+<h2 id="chrome">Chrome companion for the app</h2>
+<p>If you already have the app, this smaller extension runs its editor in a tab in Chrome, Brave or Edge. It compiles with your local TeX through the app, so install the app and TeX first.</p>
 <ol class="steps"><li>Open the TypeToTeX app once, so it can register itself with your browsers.</li><li>Download <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX-Chrome.zip">TypeToTeX-Chrome.zip</a> and unzip it.</li><li>Open <code>chrome://extensions</code>, turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong> and pick the unzipped folder.</li><li>Click the TypeToTeX button in the toolbar.</li></ol>
 <img loading="lazy" src="../chrome-install.png" width="2400" height="782" alt="Open the app once, unzip TypeToTeX-Chrome.zip, load the folder at chrome://extensions, then click the toolbar button">
 
@@ -106,7 +112,7 @@ sudo pacman -S texlive-basic texlive-latexextra texlive-binextra</code></pre>
 <p>Restart TypeToTeX after installing TeX. If it still can’t find it, the TeX setup screen in the app shows what is missing. You can also <a href="https://github.com/hridoy100/TypeToTeX/issues">report a problem on GitHub</a>.</p>
 </div></main>
 <footer class="band night"><div class="in">
-<a href="https://github.com/hridoy100/TypeToTeX">Source on GitHub</a><a href="https://github.com/hridoy100/TypeToTeX/releases">Release notes</a><a href="../install/">Install guide</a><a href="https://github.com/hridoy100/TypeToTeX/issues">Report a problem</a><a href="https://github.com/hridoy100/TypeToTeX/blob/main/CONTRIBUTING.md">Contribute</a>
+<a href="https://github.com/hridoy100/TypeToTeX">App on GitHub</a><a href="https://github.com/hridoy100/TypeToTex-Web-Extension">Extension on GitHub</a><a href="https://github.com/hridoy100/TypeToTeX/releases">Release notes</a><a href="../install/">Install guide</a><a href="https://github.com/hridoy100/TypeToTeX/issues">Report a problem</a><a href="https://github.com/hridoy100/TypeToTeX/blob/main/CONTRIBUTING.md">Contribute</a>
 <p>TypeToTeX is made by <a href="https://github.com/hridoy100">Raihanul Alam Hridoy</a>. Free for non-commercial use under the <a href="https://github.com/hridoy100/TypeToTeX/blob/main/LICENSE">PolyForm Noncommercial License</a>.</p>
 </div></footer>
 </body>
