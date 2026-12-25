@@ -7,7 +7,7 @@
 //
 // It is the real app: its own backend, real LaTeX and a real built-in model (Gemma 4 E4B,
 // downloaded in the app before). Only GitHub is a stand-in, from scripts/collab-test.
-// assemble.py then puts the scenes together with sound.
+// assemble.py then puts the scenes together with sound, and narrate.py speaks narration.json.
 const fs = require("node:fs");
 const path = require("node:path");
 const { Studio } = require("./studio.cjs");
@@ -37,6 +37,7 @@ async function record(name) {
     host.onEvent = (event, payload) => studio.app.evaluate(([e, p]) => window.__emit(e, p), [event, payload]).catch(() => {});
     Object.assign(studio, { host, project, world });
     if (!scene.closed) {
+      await studio.until(() => document.querySelector(".welcome li button"));
       await studio.app.evaluate(() => [...document.querySelectorAll(".welcome li button")][0].click());
       await ready(studio);
       if (scene.open) {

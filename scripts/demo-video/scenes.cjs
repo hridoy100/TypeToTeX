@@ -75,6 +75,7 @@ async function choose(s, css, value) {
 }
 
 const AI = "AI";
+const NEW = "New";
 const LOGO = fs.readFileSync(path.join(__dirname, "../../public/favicon.svg"), "utf8");
 const chips = (list, delay) => `<div class="chips a" style="animation-delay:${delay}s">${list.map((c) => `<span>${c}</span>`).join("")}</div>`;
 const scenes = {};
@@ -117,6 +118,31 @@ scenes.basics = {
     await s.wait(900);
     await s.click(await inPdf(s, "lamp"), { clicks: 2 });
     await s.wait(2000);
+  },
+};
+
+scenes.live = {
+  rail: false,
+  settings: { ai: { enabled: false } },
+  async film(s) {
+    await s.caption("New: live preview", "The PDF follows while you type, before you save", NEW);
+    await s.wait(500);
+    void s.zoom(1.5, { x: 960, y: 200 });
+    await s.click(".btn.live");
+    await s.watch(there, ".btn.live.on");
+    await s.wait(900);
+    void s.zoom(1.12, { x: 672, y: 399 }, 1100);
+    await lineEnd(s, "White light is a mix", "glass.");
+    await s.type(" Red comes out on one side and violet on the other.", 50);
+    await s.wait(1300);
+    await s.caption("Half-typed LaTeX doesn't break it", "Open braces and formulas are closed for you in the preview", NEW);
+    await s.wait(200);
+    await lineEnd(s, "Blue light has a larger", "bends more.");
+    await s.type(" Here $n = \\frac{c}{v}", 150);
+    await s.wait(500);
+    await s.key("End");
+    await s.type(" is the \\textbf{speed ratio}.", 80);
+    await s.wait(1700);
   },
 };
 
@@ -293,7 +319,6 @@ scenes.describe = {
   },
 };
 
-const NEW = "New";
 /** Maya's project on the stand-in GitHub, and Sam, who will join it. */
 async function together({ home, project, answers, settings }, joined = false) {
   const { FakeGitHub } = await import("../collab-test/fake-github.mjs");

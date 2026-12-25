@@ -13,7 +13,7 @@ const VIEW = { left: 120, top: 34, width: 1680, height: 900 };
 const APP = { width: 1344, height: 720 };
 const FIT = VIEW.width / APP.width;
 /** How long backend calls seem to take, in ms. */
-const HOLD = { compile: 500, trial: 500, engine_start: 100, github_sync: 500, ai: { think: 900, stream: 2200 } };
+const HOLD = { compile: 500, live_preview: 250, trial: 500, engine_start: 100, github_sync: 500, ai: { think: 900, stream: 2200 } };
 
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));

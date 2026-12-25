@@ -1,8 +1,9 @@
 """Puts the recorded scenes together, with captions' sounds and music:
 
-    python3 scripts/demo-video/assemble.py <work-dir> <out.mp4> [--draft]
+    python3 scripts/demo-video/assemble.py <work-dir> <out.mp4> [--draft] [--silent]
 
-Needs ffmpeg, numpy and scipy. Beside the video it writes a -small one that stays under
+Needs ffmpeg, numpy and scipy, and for the narration what narrate.py says (--silent leaves the
+narration out). Beside the video it writes a -small one that stays under
 GitHub's 10 MB for videos.
 """
 import json
@@ -10,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ORDER = ["title", "basics", "models", "fix", "chat", "writing", "suggest", "table", "formula",
+ORDER = ["title", "basics", "live", "models", "fix", "chat", "writing", "suggest", "table", "formula",
          "describe", "share", "conflict", "looks", "layouts", "end"]
 FADE = 0.3
 MAX_BYTES = 9.6e6
@@ -24,13 +25,17 @@ for name in ORDER:
     scene = json.loads((folder / f"{name}.json").read_text())
     starts.append(at)
     lengths.append(scene["length"])
-    if name in ("basics", "models", "share", "looks", "end"):
+    if name in ("basics", "live", "models", "share", "looks", "end"):
         events.append({"t": at + FADE / 2, "type": "whoosh"})
     events += [{**e, "t": e["t"] + at} for e in scene["events"]]
     at += scene["length"] - FADE
 total = at + FADE
 events.sort(key=lambda e: e["t"])
 (work / "events.json").write_text(json.dumps(events))
+(work / "starts.json").write_text(json.dumps({"starts": dict(zip(ORDER, starts)), "length": total}))
+(work / "narration.wav").unlink(missing_ok=True)
+if "--silent" not in sys.argv:
+    subprocess.run([sys.executable, Path(__file__).with_name("narrate.py"), work], check=True)
 subprocess.run([sys.executable, Path(__file__).with_name("soundtrack.py"), work, "0", f"{total:.3f}"], check=True)
 
 chain, last = [], "0:v"

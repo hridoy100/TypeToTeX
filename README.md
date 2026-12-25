@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="TypeToTeX: write LaTeX and see it typeset. LaTeX source appears in an editor and becomes a typeset PDF page, offline" width="900">
+    <img src="docs/hero-light.svg" alt="TypeToTeX: write LaTeX and see it typeset. With Live preview, the typeset PDF page grows while LaTeX is typed in the editor" width="900">
   </picture>
 </p>
 
@@ -33,7 +33,7 @@
 
 https://github.com/user-attachments/assets/27c093e2-bcb9-430c-bc94-0a071b557c6e
 
-<p align="center"><sub>Autocomplete and Ctrl+S to compile, then the AI features on your own computer (AI Fix, chat, better writing, sentence suggestions, tables and formulas from pictures, figure descriptions), writing together through GitHub, themes, keyboard sounds and layouts. Waiting times are shortened.</sub></p>
+<p align="center"><sub>With narration: autocomplete and Ctrl+S to compile, Live preview while you type, then the AI features on your own computer (AI Fix, chat, better writing, sentence suggestions, tables and formulas from pictures, figure descriptions), writing together through GitHub, themes, keyboard sounds and layouts. Waiting times are shortened.</sub></p>
 
 ## What it does
 
