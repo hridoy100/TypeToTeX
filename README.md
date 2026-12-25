@@ -31,7 +31,10 @@
 
 ## See TypeToTeX in action
 
-https://github.com/user-attachments/assets/27c093e2-bcb9-430c-bc94-0a071b557c6e
+<!-- https://github.com/user-attachments/assets/27c093e2-bcb9-430c-bc94-0a071b557c6e -->
+
+https://github.com/user-attachments/assets/ca43a917-0dc4-4a48-bbcd-b6b9952029ea
+
 
 <p align="center"><sub>With narration: autocomplete and Ctrl+S to compile, Live preview while you type, then the AI features on your own computer (AI Fix, chat, better writing, sentence suggestions, tables and formulas from pictures, figure descriptions), writing together through GitHub, themes, keyboard sounds and layouts. Waiting times are shortened.</sub></p>
 
