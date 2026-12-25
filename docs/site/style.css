@@ -45,6 +45,14 @@ nav img{width:34px;height:34px;border-radius:8px;box-shadow:0 0 0 1px #ffffff33}
 .get a{display:inline-flex;align-items:center;min-height:48px;padding:8px 20px;border-radius:8px;background:#fff;color:#1e1b4b;font-weight:650;text-decoration:none}
 .get a:hover{background:#c7d2fe}
 
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.ways>div{display:flex;flex-direction:column;padding:clamp(18px,2vw,26px);border-radius:12px;background:#2d2968}
+.ways>.ext{background:#6b1118}
+.ways h2{font-size:25px;margin:0}
+.ways p{font-size:16px;margin:8px 0 18px;color:#e4e1fb}
+.ways .ext p{color:#ffdedb}
+.ways .get{margin-top:auto}
+.ways .get a{padding-inline:16px}
 .red{background:#2a0509;color:#fff5f3}
 .red p{max-width:72ch;color:#f3cfcd}
 .red .get{margin-top:24px}
@@ -81,6 +89,7 @@ footer p{margin:14px 0 0;font-size:15px;color:#d3d0f3;max-width:none}
 footer.band{padding-block:40px}
 
 @media(max-width:800px){
+  .ways{grid-template-columns:minmax(0,1fr)}
   .row,.row.flip{grid-template-columns:minmax(0,1fr)}
   .row.flip>:first-child{order:0}
   .list{grid-template-columns:repeat(2,minmax(0,1fr))}
