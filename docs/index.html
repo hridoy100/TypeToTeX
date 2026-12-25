@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TypeToTeX: offline LaTeX editor for Windows, Mac and Linux</title>
-<meta name="description" content="TypeToTeX is a free LaTeX editor that runs on your own computer. See the PDF beside your source, write together through GitHub, and fix errors with private AI.">
+<meta name="description" content="TypeToTeX is a free LaTeX editor that runs on your own computer, as an app or a browser extension. See the PDF beside your source and fix errors with private AI.">
 <link rel="canonical" href="https://hridoy100.github.io/TypeToTeX/">
 <link rel="icon" href="site/icon.svg" type="image/svg+xml">
 <link rel="icon" href="site/icon.png" type="image/png" sizes="256x256">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="TypeToTeX">
 <meta property="og:title" content="TypeToTeX: offline LaTeX editor for Windows, Mac and Linux">
-<meta property="og:description" content="TypeToTeX is a free LaTeX editor that runs on your own computer. See the PDF beside your source, write together through GitHub, and fix errors with private AI.">
+<meta property="og:description" content="TypeToTeX is a free LaTeX editor that runs on your own computer, as an app or a browser extension. See the PDF beside your source and fix errors with private AI.">
 <meta property="og:url" content="https://hridoy100.github.io/TypeToTeX/">
 <meta property="og:image" content="https://hridoy100.github.io/TypeToTeX/site/card.png">
 <meta property="og:image:width" content="1200">
@@ -59,6 +59,30 @@
         "name": "Raihanul Alam Hridoy",
         "url": "https://github.com/hridoy100"
       }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://hridoy100.github.io/TypeToTeX/#extension",
+      "name": "TypeToTeX for Browser",
+      "url": "https://hridoy100.github.io/TypeToTeX/#browser",
+      "description": "A browser extension for writing LaTeX with TeX built in. It compiles on your own computer, with nothing else to install.",
+      "applicationCategory": "BrowserApplication",
+      "operatingSystem": "Chrome, Edge, Brave and other Chromium browsers, version 122 or later",
+      "offers": {
+        "@type": "Offer",
+        "price": 0,
+        "priceCurrency": "USD"
+      },
+      "downloadUrl": "https://github.com/hridoy100/TypeToTex-Web-Extension/releases/latest/download/TypeToTeX-Extension.zip",
+      "sameAs": [
+        "https://github.com/hridoy100/TypeToTex-Web-Extension"
+      ],
+      "license": "https://github.com/hridoy100/TypeToTex-Web-Extension/blob/main/LICENSE",
+      "author": {
+        "@type": "Person",
+        "name": "Raihanul Alam Hridoy",
+        "url": "https://github.com/hridoy100"
+      }
     }
   ]
 }
@@ -69,6 +93,7 @@
 <nav class="in" aria-label="Main">
 <a class="brand" href="./"><img src="site/icon.svg" alt="" width="34" height="34">TypeToTeX</a>
 <a href="#features">Features</a>
+<a href="#browser">Browser extension</a>
 <a href="#download">Download</a>
 <a href="install/">Install guide</a>
 <a href="https://github.com/hridoy100/TypeToTeX">GitHub</a>
@@ -81,6 +106,7 @@
 <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.dmg">Download for Mac</a>
 <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.AppImage">Linux AppImage</a>
 <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.deb">Linux .deb</a>
+<a href="https://github.com/hridoy100/TypeToTex-Web-Extension/releases/latest/download/TypeToTeX-Extension.zip">Browser extension</a>
 </div>
 <p class="fine">Free for non-commercial use. <a href="#download">All downloads</a></p>
 <div class="shot"><img src="site/editor.webp" width="1680" height="894" fetchpriority="high" alt="TypeToTeX with a project’s files, the LaTeX source of a paper and its PDF side by side"></div>
@@ -96,6 +122,13 @@
 <img loading="lazy" src="site/table.webp" width="1680" height="894" alt="A picture of a table converted into cells that can be corrected before inserting as LaTeX"></div>
 <div class="row flip"><div><h2>Write together through GitHub</h2><p>Link a project to a repository and everyone’s edits sync by themselves. Invite co-authors to edit, comment or view, and discuss the text in the Review panel. If two people change the same line, you see both versions and choose. You don’t need to install git.</p></div>
 <img loading="lazy" src="site/review.webp" width="1680" height="894" alt="A comment from a co-author on a highlighted sentence, with a reply being written"></div>
+</div></section>
+<section class="band red" id="browser"><div class="in">
+<h2>Or use it in your browser</h2>
+<p>TypeToTeX for Browser is an extension with TeX built in, so there is no app or TeX to install. Open a folder on your computer and write in a tab, or press the TypeToTeX button in a supported online LaTeX editor to compile there with no time limit and see the PDF as you type. Your text isn’t uploaded to be compiled.</p>
+<div class="get"><a href="https://github.com/hridoy100/TypeToTex-Web-Extension/releases/latest/download/TypeToTeX-Extension.zip">Download the extension</a><a class="quiet" href="install/#browser">How to install it</a></div>
+<p class="fine">For Chrome, Edge, Brave and other Chromium browsers, version 122 or later. The download is about 150 MB.</p>
+<img loading="lazy" src="site/web-extension.svg" width="1280" height="560" alt="In an online LaTeX project, a sentence is typed and the PDF beside it follows">
 </div></section>
 <section class="band tint"><div class="in">
 <h2>Everything a long document needs</h2>
@@ -114,28 +147,29 @@
 </div></section>
 <section class="band tint" id="download"><div class="in">
 <h2>Download TypeToTeX</h2>
-<p>Install the app for your system, then install TeX once. The <a href="install/">install guide</a> covers both.</p>
+<p>Install the app for your system, then install TeX once. Or get the browser extension, which has TeX built in. The <a href="install/">install guide</a> covers both.</p>
 <div class="dl">
 <div><strong>Windows 10 and 11</strong><a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.exe">TypeToTeX.exe</a><span>If SmartScreen appears, choose More info, then Run anyway.</span></div>
 <div><strong>Mac, Apple silicon or Intel</strong><a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.dmg">TypeToTeX.dmg</a><span>macOS 11 or later. The first launch needs one extra step.</span></div>
 <div><strong>Linux x64, any distribution</strong><a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.AppImage">TypeToTeX.AppImage</a><span>Make it executable, then run it.</span></div>
 <div><strong>Debian and Ubuntu x64</strong><a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.deb">TypeToTeX.deb</a><span>Adds TypeToTeX to your app menu.</span></div>
-<div><strong>Chrome, Brave and Edge</strong><a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX-Chrome.zip">TypeToTeX-Chrome.zip</a><span>An extension that works together with the app.</span></div>
+<div><strong>Browser extension</strong><a href="https://github.com/hridoy100/TypeToTex-Web-Extension/releases/latest/download/TypeToTeX-Extension.zip">TypeToTeX-Extension.zip</a><span>For Chrome, Edge and Brave. Nothing else to install.</span></div>
+<div><strong>Chrome companion for the app</strong><a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX-Chrome.zip">TypeToTeX-Chrome.zip</a><span>Runs the app’s editor in a tab. Needs the app and TeX.</span></div>
 </div>
-<p>Older versions are on the <a href="https://github.com/hridoy100/TypeToTeX/releases">releases page</a>.</p>
+<p>Older versions are on the releases pages for <a href="https://github.com/hridoy100/TypeToTeX/releases">the app</a> and <a href="https://github.com/hridoy100/TypeToTex-Web-Extension/releases">the extension</a>.</p>
 </div></section>
 <section class="band" id="questions"><div class="in">
 <h2>Questions</h2>
 <details><summary>Is TypeToTeX free?</summary><p>Yes, for non-commercial use: personal projects, study, research, teaching, and work at charities, schools and government bodies. Using it inside a company or in a paid product needs a separate licence.</p></details>
-<details><summary>Can I use it instead of Overleaf?</summary><p>If you want to write and compile on your own computer, yes. TypeToTeX shows source and PDF side by side, and lets you share a project, comment and work with co-authors through GitHub. Unlike a web editor, it needs an app and a TeX distribution installed.</p></details>
+<details><summary>Can I use it instead of Overleaf?</summary><p>If you want to write and compile on your own computer, yes. TypeToTeX shows source and PDF side by side, and lets you share a project, comment and work with co-authors through GitHub. The app needs a TeX distribution installed; the browser extension doesn’t, but it can’t sync with GitHub yet.</p></details>
 <details><summary>Does it work without internet?</summary><p>Yes. Writing and compiling happen on your computer, and so do the AI features once you have downloaded a model. You need a connection to download things and to sync with GitHub.</p></details>
-<details><summary>Do I need to install LaTeX separately?</summary><p>Yes, once. TypeToTeX uses MiKTeX, TeX Live, MacTeX or TinyTeX. If it can’t find one, its TeX setup screen shows what to install. The <a href="install/">install guide</a> has the commands.</p></details>
+<details><summary>Do I need to install LaTeX separately?</summary><p>For the app, yes, once. It uses MiKTeX, TeX Live, MacTeX or TinyTeX. If it can’t find one, its TeX setup screen shows what to install. The <a href="install/">install guide</a> has the commands. The browser extension has TeX built in, so it needs nothing else.</p></details>
 <details><summary>Does the AI send my document anywhere?</summary><p>No. The models run on your computer, nothing is downloaded until you agree, and you can turn all of it off in Settings.</p></details>
-<details><summary>Which TeX engines does it support?</summary><p>pdfLaTeX, XeLaTeX and LuaLaTeX. Choose one for each project, or name it in the first line of your file.</p></details>
+<details><summary>Which TeX engines does it support?</summary><p>The app supports pdfLaTeX, XeLaTeX and LuaLaTeX. Choose one for each project, or name it in the first line of your file. The browser extension supports pdfLaTeX and XeLaTeX.</p></details>
 </div></section>
 </main>
 <footer class="band night"><div class="in">
-<a href="https://github.com/hridoy100/TypeToTeX">Source on GitHub</a><a href="https://github.com/hridoy100/TypeToTeX/releases">Release notes</a><a href="install/">Install guide</a><a href="https://github.com/hridoy100/TypeToTeX/issues">Report a problem</a><a href="https://github.com/hridoy100/TypeToTeX/blob/main/CONTRIBUTING.md">Contribute</a>
+<a href="https://github.com/hridoy100/TypeToTeX">App on GitHub</a><a href="https://github.com/hridoy100/TypeToTex-Web-Extension">Extension on GitHub</a><a href="https://github.com/hridoy100/TypeToTeX/releases">Release notes</a><a href="install/">Install guide</a><a href="https://github.com/hridoy100/TypeToTeX/issues">Report a problem</a><a href="https://github.com/hridoy100/TypeToTeX/blob/main/CONTRIBUTING.md">Contribute</a>
 <p>TypeToTeX is made by <a href="https://github.com/hridoy100">Raihanul Alam Hridoy</a>. Free for non-commercial use under the <a href="https://github.com/hridoy100/TypeToTeX/blob/main/LICENSE">PolyForm Noncommercial License</a>.</p>
 </div></footer>
 </body>
