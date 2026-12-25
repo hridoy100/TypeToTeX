@@ -51,7 +51,7 @@ function buildTree(prefix = ""): Entry[] {
   return out.sort((a, b) => Number(b.isDir) - Number(a.isDir) || a.name.localeCompare(b.name));
 }
 
-let settings = { recentProjects: ["/demo/thesis", "/demo/paper-draft"], theme: "white", editorFontSize: 14, wordWrap: true, compileOnSave: true, compileMode: "full", editorTheme: "typetotex", layout: "side", split: 0.5, pdfDark: true, swapPanes: false, soundTyping: false, soundKeyboard: "clicky", soundSuccess: false, soundError: false, soundMilestones: false, soundVolume: 0.6, wordHints: true, ai: {} };
+let settings = { recentProjects: ["/demo/thesis", "/demo/paper-draft"], theme: "white", editorFontSize: 14, wordWrap: true, compileOnSave: true, livePreview: false, compileMode: "full", editorTheme: "typetotex", layout: "side", split: 0.5, pdfDark: true, swapPanes: false, soundTyping: false, soundKeyboard: "clicky", soundSuccess: false, soundError: false, soundMilestones: false, soundVolume: 0.6, wordHints: true, ai: {} };
 
 type Hook = (cmd: string, args: Record<string, any>, files: Map<string, string>) => Promise<unknown>;
 
@@ -179,7 +179,14 @@ export async function demoBackend<T>(cmd: string, a: Record<string, any>): Promi
       return r({ labels, citations: [{ key: "knuth1984", title: "The TeXbook" }], macros, environments: [] });
     }
     case "import_files": throw "Dropping files works in the desktop app";
-    case "cancel_compile": return r(undefined);
+    case "cancel_compile": case "live_stop": return r(undefined);
+    // Knows one mistake, \nosuch, as "compile" does.
+    case "live_preview": {
+      await new Promise((ok) => setTimeout(ok, 120));
+      const { mainFile, texts } = a.request;
+      const line = ((texts[mainFile] ?? files.get(mainFile) ?? "") as string).split("\n").findIndex((l) => l.includes("\\nosuch")) + 1;
+      return r({ shown: true, held: line > 0, stopped: false, pdf: ".typetotex/live/1/main.pdf", slices: [], unsettled: false, log: line ? `./${mainFile}:${line}: Undefined control sequence.\nl.${line} \\nosuch\n` : "", dir: "/demo", engine: "pdflatex", durationMs: 120 });
+    }
     case "tex_sources": return r({ files: [...files.keys()], texts: Object.fromEntries([...files].filter(([f]) => f.endsWith(".tex"))) });
     case "write_binary": files.set(a.path, ""); return r(undefined);
     // Knows one mistake, \nosuch, as "compile" does.

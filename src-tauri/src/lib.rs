@@ -10,6 +10,8 @@ mod error;
 mod github;
 pub mod host;
 mod index;
+mod live;
+mod mend;
 mod merge;
 mod models;
 mod project_config;
@@ -24,7 +26,7 @@ mod watcher;
 mod workspace;
 
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tauri::{ipc::Response, Manager, State};
 
 use compile::{BuildHandle, BuildOutcome, Engine};
@@ -39,6 +41,7 @@ struct AppState {
     /// Where the GitHub sign-in is kept.
     account_path: PathBuf,
     build: BuildHandle,
+    live: Arc<live::Live>,
     /// Dropped (and so stopped) when another project opens.
     watcher: Mutex<Option<watcher::ProjectWatcher>>,
 }
@@ -54,6 +57,7 @@ impl AppState {
             settings_path,
             account_path: github::account_file(&config_dir),
             build: BuildHandle::default(),
+            live: Arc::default(),
             watcher: Mutex::new(None),
         }
     }
@@ -61,6 +65,7 @@ impl AppState {
     /// Open a project folder and start watching it; `on_change` gets changed paths.
     fn open(&self, path: &str, on_change: impl Fn(Vec<String>) + Send + 'static) -> Result<OpenedProject> {
         let ws = Workspace::open(path)?;
+        self.live.stop();
         let opened = OpenedProject {
             root: ws.root().display().to_string(),
             name: ws
@@ -183,6 +188,24 @@ async fn compile(main_file: String, engine: Option<Engine>, mode: Option<String>
     tauri::async_runtime::spawn_blocking(move || compile::build(&root, &main_file, engine, mode, &handle))
         .await
         .map_err(|e| Error::Io(std::io::Error::other(e.to_string())))?
+}
+
+/// Typeset unsaved text for the live preview.
+#[tauri::command]
+async fn live_preview(request: live::Request, state: State<'_, AppState>) -> Result<live::Outcome> {
+    let root = project_root(&state)?;
+    let live = state.live.clone();
+    blocking(move || live.run(&root, &request)).await
+}
+
+#[tauri::command]
+async fn live_stop(state: State<'_, AppState>) -> Result<()> {
+    let live = state.live.clone();
+    blocking(move || {
+        live.stop();
+        Ok(())
+    })
+    .await
 }
 
 /// Typeset once with some files replaced, or a made-up `document`, writing nothing the user sees.
@@ -479,6 +502,8 @@ pub fn run() {
             read_binary,
             compile,
             cancel_compile,
+            live_preview,
+            live_stop,
             trial,
             tex_sources,
             write_binary,
@@ -515,8 +540,9 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("TypeToTeX failed to start")
-        .run(|_, event| {
+        .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
+                app.state::<AppState>().live.stop();
                 engine::stop();
             }
         });

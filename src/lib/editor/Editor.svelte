@@ -148,19 +148,21 @@
       // Observe keys even when the keymap handles them, including Enter and Backspace.
       EditorView.domEventObservers({ keydown: (e) => { if (!e.repeat) app.typed(e); } }),
       EditorView.updateListener.of((u) => {
-        if (u.docChanged) app.edit(path, u.state.doc.toString());
         if (u.docChanged && tex) {
           clearTimeout(learnTimer);
           learnTimer = setTimeout(() => learn(path), 1200);
         }
         if (u.selectionSet || u.docChanged) noteCursor(u.state);
+        if (u.docChanged) app.edit(path, u.state.doc.toString());
       }),
     ];
   }
 
   function noteCursor(state: EditorState) {
     const { from, to, head } = state.selection.main;
-    app.cursorLine = state.doc.lineAt(head).number;
+    const line = state.doc.lineAt(head);
+    app.cursorLine = line.number;
+    app.cursorColumn = head - line.from;
     app.selection = { from, to };
   }
 

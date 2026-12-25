@@ -7,7 +7,9 @@
   import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
   import type { PDFDocumentLoadingTask, PDFPageProxy, RenderTask } from "pdfjs-dist";
   import Icon from "./Icon.svelte";
-  import { app } from "../store.svelte";
+  import { arrange } from "../pdf/pages";
+  import { live } from "../live.svelte";
+  import { app, type ShownSlice } from "../store.svelte";
 
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -15,7 +17,8 @@
 
   let scroller: HTMLDivElement;
   let pagesEl: HTMLDivElement;
-  let loading: PDFDocumentLoadingTask | null = null;
+  /** The open PDFs: the document, and chapters of it from the live preview. */
+  let opened = new Map<Uint8Array, { task: PDFDocumentLoadingTask; pages: PDFPageProxy[] }>();
   let pages: PDFPageProxy[] = [];
   let pageCount = $state(0);
   let currentPage = $state(1);
@@ -25,7 +28,7 @@
   /** Bumped on every layout, so anything placed over the pages is recomputed. */
   let layoutSeq = $state(0);
   const tasks = new Map<number, RenderTask>();
-  const drawnAt = new Map<number, number>(); // page index -> scale it was drawn at
+  const drawn = new Map<number, { page: PDFPageProxy; scale: number }>(); // by page index: what its canvas shows
   let observer: IntersectionObserver;
   const visible = new Set<number>();
   let loadSeq = 0;
@@ -43,24 +46,36 @@
     return fit === "width" ? width / base.width : Math.min(width / base.width, height / base.height);
   }
 
-  async function load(bytes: Uint8Array) {
+  async function openPdf(bytes: Uint8Array) {
+    // pdf.js takes ownership of the buffer it is given, so pass a copy.
+    const task = pdfjs.getDocument({ data: bytes.slice() });
+    const pdf = await task.promise;
+    return { task, pages: await Promise.all(Array.from({ length: pdf.numPages }, (_, i) => pdf.getPage(i + 1))) };
+  }
+
+  async function load(bytes: Uint8Array, slices: ShownSlice[]) {
     const seq = ++loadSeq;
     // Keep the reader's place across recompiles, as a fraction of total height.
     const ratio = scroller.scrollHeight > 0 ? scroller.scrollTop / scroller.scrollHeight : 0;
     try {
-      // pdf.js takes ownership of the buffer it is given, so pass a copy.
-      const task = pdfjs.getDocument({ data: bytes.slice() });
-      const next = await task.promise;
-      const nextPages = await Promise.all(Array.from({ length: next.numPages }, (_, i) => next.getPage(i + 1)));
-      if (seq !== loadSeq) return void task.destroy();
-      const old = loading;
-      loading = task;
-      pages = nextPages;
-      pageCount = next.numPages;
+      const wanted = [bytes, ...slices.map((s) => s.bytes)];
+      const found = await Promise.all(wanted.map(async (b) => [b, opened.get(b) ?? (await openPdf(b))] as const));
+      if (seq !== loadSeq) {
+        for (const [b, pdf] of found) if (opened.get(b) !== pdf) pdf.task.destroy();
+        return;
+      }
+      const old = opened;
+      opened = new Map(found);
+      const docs = found.map(([, pdf]) => pdf.pages);
+      const before = pages.length;
+      pages = arrange(docs[0].length, slices).map((p) => docs[p.slice === null ? 0 : p.slice + 1][p.page]);
+      pageCount = pages.length;
       loadError = null;
+      const top = scroller.scrollTop;
       layout();
-      scroller.scrollTop = ratio * scroller.scrollHeight;
-      old?.destroy();
+      // While typing, what is on screen stays put even when the document grows.
+      scroller.scrollTop = before && app.settings.livePreview ? top : ratio * scroller.scrollHeight;
+      for (const [b, pdf] of old) if (opened.get(b) !== pdf) pdf.task.destroy();
     } catch (e) {
       loadError = String(e);
     }
@@ -71,10 +86,12 @@
     scale = computeScale();
     for (const t of tasks.values()) t.cancel();
     tasks.clear();
-    drawnAt.clear();
     visible.clear();
     observer.disconnect();
-    while (pagesEl.children.length > pages.length) pagesEl.lastElementChild!.remove();
+    while (pagesEl.children.length > pages.length) {
+      pagesEl.lastElementChild!.remove();
+      drawn.delete(pagesEl.children.length);
+    }
     pages.forEach((page, i) => {
       let box = pagesEl.children[i] as HTMLDivElement | undefined;
       if (!box) {
@@ -92,11 +109,25 @@
     layoutSeq++;
   }
 
-  function draw(i: number) {
+  /** Draw the pages in view first; the ones just outside wait, as all share one thread. */
+  function drawSoon(indexes: number[]) {
+    const from = scroller.scrollTop;
+    const inView = (i: number) => {
+      const el = pagesEl.children[i] as HTMLElement | undefined;
+      return !!el && el.offsetTop < from + scroller.clientHeight && el.offsetTop + el.offsetHeight > from;
+    };
+    const first = indexes.filter(inView);
+    const later = () => indexes.forEach((i) => !first.includes(i) && visible.has(i) && draw(i));
+    void Promise.all(first.map(draw)).then(later);
+  }
+
+  function draw(i: number): Promise<void> | undefined {
     const page = pages[i];
     const box = pagesEl.children[i] as HTMLDivElement | undefined;
-    if (!page || !box || drawnAt.get(i) === scale) return;
+    const now = drawn.get(i);
+    if (!page || !box || (now?.page === page && now.scale === scale)) return;
     tasks.get(i)?.cancel();
+    const at = scale;
     const vp = page.getViewport({ scale: scale * dpr() });
     // Draw into a fresh canvas and swap it in, so the old image stays until the new one is ready.
     const canvas = document.createElement("canvas");
@@ -104,13 +135,13 @@
     canvas.height = Math.floor(vp.height);
     const task = page.render({ canvas, viewport: vp });
     tasks.set(i, task);
-    task.promise
+    return task.promise
       .then(() => {
         box.replaceChildren(canvas);
-        drawnAt.set(i, scale);
+        drawn.set(i, { page, scale: at });
       })
       .catch(() => {})
-      .finally(() => tasks.get(i) === task && tasks.delete(i));
+      .finally(() => { if (tasks.get(i) === task) tasks.delete(i); });
   }
 
   function onScroll() {
@@ -226,7 +257,7 @@
   }
 
   function onWheel(e: WheelEvent) {
-    if (!(e.ctrlKey || e.metaKey)) return;
+    if (!(e.ctrlKey || e.metaKey)) return lookAround();
     e.preventDefault();
     zoomTo(scale * wheelZoomFactor(e.deltaY, e.deltaMode), [e.clientX, e.clientY]);
   }
@@ -234,10 +265,12 @@
   onMount(() => {
     observer = new IntersectionObserver(
       (entries) => {
+        const near: number[] = [];
         for (const en of entries) {
           const i = Number((en.target as HTMLElement).dataset.index);
-          if (en.isIntersecting) { visible.add(i); draw(i); } else visible.delete(i);
+          if (en.isIntersecting) { visible.add(i); near.push(i); } else visible.delete(i);
         }
+        drawSoon(near);
       },
       { root: scroller, rootMargin: "600px 0px" },
     );
@@ -248,19 +281,45 @@
     return () => {
       resize.disconnect();
       observer.disconnect();
-      loading?.destroy();
+      for (const pdf of opened.values()) pdf.task.destroy();
     };
   });
 
   $effect(() => {
     const bytes = app.pdf;
-    if (bytes) load(bytes);
+    const slices = app.pdfSlices;
+    if (bytes) load(bytes, slices);
+  });
+
+  // Keep the line being typed in view, unless the user is reading elsewhere in the
+  // PDF; then only once they go on in another part of the text.
+  let reading: { path: string | null; line: number } | null = null;
+  function lookAround() {
+    reading = { path: app.active, line: app.cursorLine };
+  }
+  $effect(() => {
+    const spot = app.pdfFollow;
+    if (!spot) return;
+    untrack(() => {
+      if (reading && reading.path === spot.path && Math.abs(reading.line - spot.line) < 25) return;
+      reading = null;
+      const area = placed({ ...spot, key: 0 });
+      if (!area || scroller.clientHeight < 80) return;
+      const inView = area.top + area.height > scroller.scrollTop + 8 && area.top < scroller.scrollTop + scroller.clientHeight - 8;
+      if (!inView) scroller.scrollTo({ ...scrollFor(area, { width: scroller.clientWidth, height: scroller.clientHeight, scrollLeft: scroller.scrollLeft }), behavior: "smooth" });
+    });
   });
 </script>
 
 <div class="viewer">
   <div class="tools">
-    <span class="pages">{pageCount ? `${currentPage} / ${pageCount}` : ""}</span>
+    <div class="left">
+      <span class="pages">{pageCount ? `${currentPage} / ${pageCount}` : ""}</span>
+      <button class="btn live" class:on={app.settings.livePreview} aria-pressed={app.settings.livePreview} aria-label="Live preview"
+        title={!app.settings.livePreview ? "Live preview: let the PDF follow while you type" : live.waiting ? "Something isn't finished yet. The PDF shows it as it last worked. Click to turn off live preview" : "The PDF follows while you type. Click to turn off live preview"}
+        onclick={() => app.updateSettings({ livePreview: !app.settings.livePreview })}><span class="dot" class:wait={live.waiting}></span>Live</button>
+      {#if app.settings.livePreview && live.waiting}<span class="hint">Waiting for you to finish</span>{/if}
+    </div>
     <div class="zoom">
       <button class="btn" title="Zoom out" onclick={() => zoom(-0.1)}>−</button>
       <span class="pct">{Math.round(scale * 100)}%</span>
@@ -274,7 +333,7 @@
     </div>
   </div>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="scroller" bind:this={scroller} onscroll={onScroll} onwheel={onWheel} ondblclick={onDblClick} title="Double-click to jump to the source">
+  <div class="scroller" bind:this={scroller} onscroll={onScroll} onwheel={onWheel} onpointerdown={lookAround} ondblclick={onDblClick} title="Double-click to jump to the source">
     <div class="pages-wrap" class:dark-pages={app.settings.pdfDark} bind:this={pagesEl}></div>
     {#if flash}
       {#key target?.key}
@@ -305,6 +364,13 @@
     padding: 0 10px; border-bottom: 1px solid var(--rule); background: var(--paper);
   }
   .pages { color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+  .left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .live { height: 24px; padding: 0 8px; gap: 6px; color: var(--ink-faint); }
+  .live.on { color: var(--ink); }
+  .live .dot { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; }
+  .live.on .dot { border: 0; background: #16a34a; }
+  .live.on .dot.wait { background: #f59e0b; }
+  .hint { font-size: 12px; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .zoom { display: flex; align-items: center; gap: 2px; }
   .zoom .btn { height: 24px; padding: 0 8px; }
   .zoom .btn.on { color: var(--accent); background: var(--accent-soft); }

@@ -47,6 +47,8 @@ export interface Settings {
   editorFontSize: number;
   wordWrap: boolean;
   compileOnSave: boolean;
+  /** Typeset unsaved text while typing. */
+  livePreview: boolean;
   /** What the Compile button runs: full, fast, draft or part (current file only). */
   compileMode: "full" | "fast" | "draft" | "part";
   /** Editor colour theme id; "typetotex" follows the app's light or dark look. */
@@ -94,9 +96,40 @@ export interface BuildOutcome {
   log: string;
   durationMs: number;
   cancelled: boolean;
-  mode: "full" | "fast" | "draft" | "part";
+  /** "live": the live preview, not a compile. */
+  mode: "full" | "fast" | "draft" | "part" | "live";
   /** For a "part" build, the file that was typeset. */
   part?: string | null;
+}
+
+export interface LiveRequest {
+  mainFile: string;
+  engine: Engine | null;
+  /** The text of every open file. */
+  texts: Record<string, string>;
+  active: string | null;
+  line: number;
+  column: number;
+  /** The user has paused: typeset everything as it stands and report the mistakes. */
+  settle: boolean;
+}
+/** A newer version of a chapter: its `pages` take the place of `count` pages from `at` (0-based). */
+export interface LiveSlice { pdf: string; at: number; count: number; pages: number; from: number; to: number; files: string[] }
+export interface LiveOutcome {
+  /** Whether there is something new to show. */
+  shown: boolean;
+  /** Part of the text doesn't work yet, and was closed or left as it was. */
+  held: boolean;
+  /** Given up for a newer request. */
+  stopped: boolean;
+  pdf: string | null;
+  slices: LiveSlice[];
+  /** Another run would come out different: references or contents changed. */
+  unsettled: boolean;
+  log: string;
+  dir: string;
+  engine: Engine;
+  durationMs: number;
 }
 
 export interface PdfSpot { page: number; x: number; y: number; width: number; height: number }
@@ -335,6 +368,14 @@ export const api = {
   /** Save a new file, such as a pasted picture. Never replaces one that's there. */
   writeBinary: async (path: string, contents: Blob) => call<void>("write_binary", { path, contents: await toBase64(contents) }),
   compile: (mainFile: string, engine: Engine | null = null, mode = "full", file: string | null = null) => compile(mainFile, engine, mode, file),
+  livePreview: (request: LiveRequest) => call<LiveOutcome>("live_preview", { request }),
+  liveStop: () => call<void>("live_stop"),
+  /** The problems in a live preview's log, placed in the text it was made from. */
+  liveProblems: async (o: LiveOutcome, mainFile: string, open: Record<string, string>): Promise<Diagnostic[]> => {
+    const { files, texts } = await call<Sources>("tex_sources");
+    const changed = Object.fromEntries(Object.entries(open).filter(([path]) => path.endsWith(".tex")));
+    return problemsIn(o.log, o.dir, { files, texts: { ...texts, ...changed } }, mainFile);
+  },
   /** Typeset once with files replaced; the project is left as it is. Returns TeX's problems. */
   checkFix: (mainFile: string, engine: Engine | null, overrides: Record<string, string>): Promise<Diagnostic[]> =>
     trial(mainFile, engine, overrides, null, async (t) => {

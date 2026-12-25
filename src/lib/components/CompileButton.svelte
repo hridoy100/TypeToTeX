@@ -66,6 +66,10 @@
         <span class="box">{app.settings.compileOnSave ? "✓" : ""}</span>
         <span class="text"><strong>Compile when saving</strong><small>Ctrl+S saves and compiles</small></span>
       </button>
+      <button role="menuitemcheckbox" aria-checked={app.settings.livePreview} onclick={() => app.updateSettings({ livePreview: !app.settings.livePreview })}>
+        <span class="box">{app.settings.livePreview ? "✓" : ""}</span>
+        <span class="text"><strong>Live preview</strong><small>The PDF follows while you type, before you save</small></span>
+      </button>
       <button role="menuitem" onclick={() => { open = false; app.recompileFromScratch(); }}>
         <Icon name="refresh" />
         <span class="text"><strong>Recompile from scratch</strong><small>Clear build files, for errors that won't go away</small></span>

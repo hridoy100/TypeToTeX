@@ -1,0 +1,58 @@
+{
+  "title": [[0.35, "This is TypeToTeX. LaTeX, on your own computer."]],
+  "basics": [
+    [0.5, "The source is on the left, the PDF on the right."],
+    [3.5, "Autocomplete knows your own labels and references."],
+    [6.7, "Save to compile, and double-click the PDF to jump to its source."]
+  ],
+  "live": [
+    [0.75, "New: live preview. Turn it on, and the PDF follows while you type, before you even save."],
+    [7.7, "Half-typed LaTeX doesn't break it. Open braces and formulas are closed for you in the preview."]
+  ],
+  "models": [[0.3, "The AI runs on your own computer too. Pick a model in Settings. Your document is never uploaded."]],
+  "fix": [
+    [0.6, "When LaTeX reports an error, AI Fix can repair it."],
+    [6.0, "It tries each change with TeX, before showing it to you."],
+    [11.7, "Click Apply, and the error is gone."]
+  ],
+  "chat": [
+    [0.5, "You can also chat about your whole project."],
+    [6.8, "Every answer links to the lines it comes from."]
+  ],
+  "writing": [
+    [0.4, "Select some text to fix the grammar, make it clearer, or shorten it."],
+    [5.4, "Citations and math stay as they are."]
+  ],
+  "suggest": [
+    [0.5, "Pause while you write, and a suggestion appears in grey."],
+    [5.8, "Press Tab to take it."]
+  ],
+  "table": [
+    [0.5, "Have a table in a picture? Paste the screenshot,"],
+    [5.8, "and it becomes a LaTeX table, shown next to the original so you can compare."],
+    [12.0, "Correct any cell, add a caption, and insert it."]
+  ],
+  "formula": [
+    [0.5, "Formulas work the same way."],
+    [6.0, "A photo or a screenshot becomes LaTeX you can edit."]
+  ],
+  "describe": [
+    [0.4, "For screen readers, the model looks at your figure and drafts a description."],
+    [6.0, "Read it, change it if you like, and apply it."]
+  ],
+  "share": [
+    [0.4, "Write together through GitHub. Invite people, and choose what each of them can do."],
+    [6.3, "Their edits and comments arrive by themselves."],
+    [12.3, "Reply right beside the text."]
+  ],
+  "conflict": [
+    [0.4, "Changes to different lines are combined for you."],
+    [4.6, "And if you both changed the same line, you choose what to keep."]
+  ],
+  "looks": [
+    [0.5, "Pick a white, paper or dark theme, and sixteen more color schemes for the editor."],
+    [6.9, "You can even hear a real keyboard as you type."]
+  ],
+  "layouts": [[0.4, "And put the PDF on either side, above, below, or on its own."]],
+  "end": [[0.5, "TypeToTeX is free for non-commercial use. Get it on GitHub."]]
+}

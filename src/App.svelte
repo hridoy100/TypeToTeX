@@ -42,6 +42,7 @@
   import { editorThemes, TYPETOTEX_THEME } from "./lib/editor/themes";
   import { LAYOUTS, layoutName, nudge, splitAt, type Layout } from "./lib/layout";
   import { COMPILE_MODES } from "./lib/compileModes";
+  import { live } from "./lib/live.svelte";
 
   // The side panel's open state and width are remembered between launches.
   let railOpen = $state(localStorage.getItem("typetotex.rail") !== "closed");
@@ -147,6 +148,11 @@
           title: app.settings.compileOnSave ? "Stop compiling on save" : "Compile on save",
           run: () => app.updateSettings({ compileOnSave: !app.settings.compileOnSave }),
         },
+        {
+          id: "live",
+          title: app.settings.livePreview ? "Turn off live preview" : "Turn on live preview (the PDF follows while you type)",
+          run: () => app.updateSettings({ livePreview: !app.settings.livePreview }),
+        },
         { id: "wrap", title: app.settings.wordWrap ? "Turn off word wrap" : "Turn on word wrap", run: () => app.updateSettings({ wordWrap: !app.settings.wordWrap }) },
         { id: "bigger", title: "Larger editor text", run: () => app.updateSettings({ editorFontSize: Math.min(24, app.settings.editorFontSize + 1) }) },
         { id: "smaller", title: "Smaller editor text", run: () => app.updateSettings({ editorFontSize: Math.max(10, app.settings.editorFontSize - 1) }) },
@@ -245,6 +251,13 @@
       mq.removeEventListener("change", onChange);
       unlisten();
     };
+  });
+
+  app.onTyped = () => live.typed();
+  app.onStale = () => live.refresh();
+  $effect(() => {
+    void [app.project, app.mainFile, app.engine, app.settings.livePreview];
+    untrack(() => live.restart());
   });
 
   // The moon/sun button goes back to whichever light theme (White or Paper) was used last.

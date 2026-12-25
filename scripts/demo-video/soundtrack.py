@@ -3,7 +3,8 @@ plus a sound for every key, click, compile and scene change in events.json.
 
     python3 scripts/demo-video/soundtrack.py <work-dir> <start-seconds> <length-seconds>
 
-Writes <work-dir>/soundtrack.wav (48 kHz stereo). Needs numpy and scipy.
+Writes <work-dir>/soundtrack.wav (48 kHz stereo). Needs numpy and scipy. If narrate.py has
+made <work-dir>/narration.wav, it is mixed in, and the music and effects step back for it.
 Everything is generated here except the keys, which are the app's own recorded keyboards
 (public/sounds/typing, CC0; see SOURCE.txt there).
 """
@@ -13,7 +14,8 @@ import wave
 from pathlib import Path
 
 import numpy as np
-from scipy.signal import butter, sosfilt
+from scipy.ndimage import maximum_filter1d, uniform_filter1d
+from scipy.signal import butter, sosfilt, sosfiltfilt
 
 SR = 48000
 rng = np.random.default_rng(7)
@@ -262,9 +264,28 @@ if heard:
 music *= 10 ** (-22 / 20) / rms(music)
 fx *= 10 ** (-22 / 20) / 0.05  # effect gains above are tuned relative to this
 print(f"music rms {20*np.log10(rms(music)):.1f} dB, effects peak {20*np.log10(np.abs(fx).max()):.1f} dB")
+voice = None
+if Path(f"{work}/narration.wav").exists():
+    with wave.open(f"{work}/narration.wav", "rb") as w:
+        voice = np.frombuffer(w.readframes(w.getnframes()), "<i2") / 32768
+    first = int(start * SR)
+    voice = np.pad(voice[first: first + N], (0, max(0, N - len(voice[first: first + N]))))
+    said = np.abs(voice) > 0.01
+    voice = voice * 10 ** (-17 / 20) / rms(voice[said])
+    # 1 while a line is spoken, with soft edges.
+    talk = np.convolve(said[::480], np.ones(50), "same") > 0
+    talk = sosfiltfilt(butter(1, 1.5, "low", fs=SR / 480, output="sos"), talk.astype(float))
+    talk = np.interp(np.arange(N), np.arange(len(talk)) * 480, talk.clip(0, 1))[:, None]
+    music *= 1 - 0.55 * talk
+    fx *= 1 - 0.4 * talk
 mix = music + fx
 mix = np.tanh(mix * 1.1) / 1.1  # gentle limiting
 mix /= max(1e-9, np.abs(mix).max()) / 0.89
+if voice is not None:
+    # As loud as people expect of speech online (about -16 LUFS), with its peaks held down.
+    mix = (mix * 10 ** (-5 / 20) + voice[:, None]) * 1.2
+    peak = maximum_filter1d(np.abs(mix).max(axis=1), int(0.012 * SR))
+    mix *= uniform_filter1d(np.minimum(1, 0.85 / np.maximum(peak, 1e-9)), int(0.012 * SR))[:, None]
 pcm = (mix * 32767).astype("<i2")
 with wave.open(f"{work}/soundtrack.wav", "wb") as w:
     w.setnchannels(2)

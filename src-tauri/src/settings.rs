@@ -17,6 +17,8 @@ pub struct Settings {
     pub editor_font_size: u32,
     pub word_wrap: bool,
     pub compile_on_save: bool,
+    /// Typeset unsaved text while typing.
+    pub live_preview: bool,
     /// Kept only to carry the old quick-compile switch over to `compile_mode`.
     pub quick_compile: bool,
     /// "full", "fast", "draft" or "part": what the Compile button runs.
@@ -56,6 +58,7 @@ impl Default for Settings {
             editor_font_size: 14,
             word_wrap: true,
             compile_on_save: true,
+            live_preview: false,
             quick_compile: false,
             compile_mode: "full".into(),
             editor_theme: "typetotex".into(),
