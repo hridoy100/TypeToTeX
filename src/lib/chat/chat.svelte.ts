@@ -9,7 +9,7 @@ import { namesColour } from "../project/figureLook";
 import { canSee, pickAnswerer, pickVisionModel, pickWriter } from "../ai/models";
 import { ASK_SYSTEM, aboutHere, askPrompt, checkAnswer, sourceOf, type Source } from "../project/answer";
 import {
-  DOUBTED, FIGURE_SYSTEM, NO_TABLE, SHOWN_SYSTEM, TABLE_SYSTEM, TELL_SYSTEM, asMarkdown, declines, figureAsked, figureNamed, figurePrompt, followsUp, isShown, leansOn,
+  DOUBTED, FIGURE_SYSTEM, NO_TABLE, SHOWN_SYSTEM, TABLE_SYSTEM, TELL_SYSTEM, asMarkdown, asksOfFigure, declines, figureAsked, figureNamed, figurePrompt, followsUp, isShown, leansOn,
   extremes, lookReport, lookSystem, markdownTable, mixedUp, spoken, taskOf, unprinted, type Exchange, type FigureFacts,
 } from "../project/figureAsk";
 import { readProject, type Passage, type ProjectMap } from "../project/map";
@@ -152,7 +152,7 @@ class Chat {
     // "And the blue line?" goes on about the figure of the question before.
     const last = this.messages.filter((m) => m.role === "user").at(-1)?.figure;
     const follows = scope === "auto" && !context?.selected && !!last && followsUp(question);
-    const here = !follows && (scope === "here" || scope === "none" || (scope === "auto" && (context?.selected || aboutHere(question, this.errors.length > 0))));
+    const here = !follows && (scope === "here" || scope === "none" || (scope === "auto" && (context?.selected || (!asksOfFigure(question) && aboutHere(question, this.errors.length > 0)))));
     if (here) {
       this.plan = { kind: "here", request: withContext(question, context, context ? app.openText(context.path)! : "", this.errors) };
       this.messages.push({ role: "user", text: question, about: context?.label, target: context?.target });
