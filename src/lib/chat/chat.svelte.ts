@@ -2,13 +2,19 @@
 // until the project is closed. LaTeX in an answer can go into the document, once TeX agrees.
 import { app } from "../store.svelte";
 import { loadedPackages, packagesUsed, preambleInputs } from "../ai/fix";
-import { mentions } from "../ai/describe";
-import { imageOf } from "../ai/figureFiles";
+import { mentions, plainText } from "../ai/describe";
+import { drawnPicture, fileOf, picturesOf, wordsIn } from "../ai/figureFiles";
+import { pictureColours } from "../ai/images";
+import { namesColour } from "../project/figureLook";
 import { canSee, pickAnswerer, pickVisionModel, pickWriter } from "../ai/models";
 import { ASK_SYSTEM, aboutHere, askPrompt, checkAnswer, sourceOf, type Source } from "../project/answer";
-import { DOUBTED, FIGURE_SYSTEM, SHOWN_SYSTEM, declines, figureAsked, figurePrompt, isShown, spoken, unprinted, type FigureFacts } from "../project/figureAsk";
+import {
+  DOUBTED, FIGURE_SYSTEM, NO_TABLE, SHOWN_SYSTEM, TABLE_SYSTEM, TELL_SYSTEM, asMarkdown, declines, figureAsked, figureNamed, figurePrompt, followsUp, isShown, leansOn,
+  extremes, lookReport, lookSystem, markdownTable, mixedUp, spoken, taskOf, unprinted, type Exchange, type FigureFacts,
+} from "../project/figureAsk";
 import { readProject, type Passage, type ProjectMap } from "../project/map";
 import { Search } from "../project/search";
+import { viewKind } from "../paths";
 import { ModelRun } from "../ai/run.svelte";
 import { ENDLESS } from "../tex/problems";
 import { newErrors } from "../newErrors";
@@ -27,16 +33,27 @@ export interface Message {
   sources?: Source[];
   /** What to be careful about in an answer. */
   care?: string;
+  /** The figure a question is about, for the ones that follow it. */
+  figure?: string;
 }
 
 /** What a question is about: chosen by its words, the project, the text at the cursor, nothing, or a figure by its place. */
 export type Scope = "auto" | "project" | "here" | "none" | `figure:${string}`;
 const placeOf = (p: Passage) => `figure:${p.file}:${p.line}` as const;
 
+/** A picture file of the project by itself, to ask about like a figure. */
+const pictureFile = (file: string): Passage => ({
+  kind: "figure", file, line: 1, end: 1, name: `Picture ${file}`, section: "", text: "", refers: [], label: null,
+  figure: { env: "", begin: 1, end: 1, caption: null, captionEnd: null, label: null, described: true, graphics: [{ line: 1, path: file, alt: true, caption: null }], inputs: [], tikz: null },
+});
+
 type Plan =
   | { kind: "here"; request: string }
   | { kind: "project"; question: string; given: Passage[]; request: string }
   | { kind: "figure"; question: string; figure: Passage; texts: Record<string, string> };
+
+/** Where a source is, in words. */
+export const placeIn = (s: Source) => (viewKind(s.file) ? s.file : `${s.file}, line ${s.line}`);
 
 class Chat {
   messages = $state<Message[]>([]);
@@ -54,12 +71,18 @@ class Chat {
   run = new ModelRun();
   /** The answer is there, and the model is taking a second look at the figure. */
   checking = $state(false);
+  /** TeX is typesetting a drawing for the model to look at. */
+  drawing = $state(false);
   private project = "";
 
   constructor() {
     this.run.onRetry((download) => void this.answer(download));
   }
 
+  /** The figure chosen to ask about, by name. */
+  get aboutFigure(): string {
+    return this.figures.find((f) => f.scope === this.scope)?.name ?? "";
+  }
   get errors() {
     return app.outcome?.diagnostics.filter((d) => d.severity === "error") ?? [];
   }
@@ -88,6 +111,9 @@ class Chat {
     const texts: Record<string, string> = {};
     for (const f of app.filePaths()) if (/\.(?:tex|bib|tikz)$/i.test(f)) texts[f] = await app.textOf(f).catch(() => "");
     const map = readProject(texts, app.mainFile);
+    // A picture opened from the file tree may not be in the document at all.
+    const picture = /^figure:(.+):1$/.exec(this.scope)?.[1];
+    if (picture && viewKind(picture) && app.filePaths().includes(picture)) map.passages.push(pictureFile(picture));
     this.figures = map.passages.filter((p) => p.kind === "figure").map((p) => ({ scope: placeOf(p), name: p.name, described: !!p.figure?.described }));
     if (this.scope.startsWith("figure:") && !this.figures.some((f) => f.scope === this.scope)) this.scope = "auto";
     return { map, texts };
@@ -95,9 +121,16 @@ class Chat {
   async refresh() {
     if (this.project) await this.read().catch(() => {});
   }
-  /** Ask about the figure the cursor is in, or the first one. */
+  /** Ask about the picture that's open, the figure the cursor is in, or the first one. */
   async openFigure() {
-    const { map } = await this.read();
+    const open = app.active && viewKind(app.active) ? app.active : null;
+    const { map, texts } = await this.read();
+    if (open) {
+      const main = app.mainFile ?? "";
+      const files = app.filePaths();
+      const used = map.passages.find((p) => p.figure?.graphics.some((g) => fileOf(g, main, texts[main] ?? "", files) === open));
+      return this.open(placeOf(used ?? pictureFile(open)));
+    }
     const own = map.passages.filter((p) => p.kind === "figure");
     const line = app.active ? (app.openText(app.active) ?? "").slice(0, app.selection.from).split("\n").length : 0;
     const here = own.find((p) => p.file === app.active && p.line <= line && p.end >= line) ?? own[0];
@@ -113,7 +146,10 @@ class Chat {
     const { context, scope } = this;
     this.draft = this.announced = "";
     this.trouble = null;
-    const here = scope === "here" || scope === "none" || (scope === "auto" && (context?.selected || aboutHere(question, this.errors.length > 0)));
+    // "And the blue line?" goes on about the figure of the question before.
+    const last = this.messages.filter((m) => m.role === "user").at(-1)?.figure;
+    const follows = scope === "auto" && !context?.selected && !!last && followsUp(question);
+    const here = !follows && (scope === "here" || scope === "none" || (scope === "auto" && (context?.selected || aboutHere(question, this.errors.length > 0))));
     if (here) {
       this.plan = { kind: "here", request: withContext(question, context, context ? app.openText(context.path)! : "", this.errors) };
       this.messages.push({ role: "user", text: question, about: context?.label, target: context?.target });
@@ -123,10 +159,10 @@ class Chat {
     const search = new Search(map);
     const earlier = this.messages.filter((m) => m.role === "user").at(-1)?.text ?? "";
     const figures = map.passages.filter((p) => p.kind === "figure");
-    const figure = figures.find((p) => placeOf(p) === scope) ?? (scope === "auto" ? figureAsked(question, search.find(question), figures) : null);
+    const figure = figures.find((p) => placeOf(p) === scope) ?? (follows ? figureNamed(question, figures) ?? figures.find((p) => placeOf(p) === last) : null) ?? (scope === "auto" ? figureAsked(question, search.find(question), figures) : null);
     if (figure) {
       this.plan = { kind: "figure", question, figure, texts };
-      this.messages.push({ role: "user", text: question, about: figure.name.slice(0, 90), sources: [sourceOf(figure, 1)] });
+      this.messages.push({ role: "user", text: question, about: figure.name.slice(0, 90), sources: [sourceOf(figure, 1)], figure: placeOf(figure) });
       return this.answer(false);
     }
     const given = search.gather(question, earlier);
@@ -154,49 +190,103 @@ class Chat {
       if (checked.unbacked.length) message.care = `${checked.unbacked.join(", ")} ${checked.unbacked.length === 1 ? "isn't" : "aren't"} in the places this answer comes from, so it may be calculated or wrong. Check it.`;
       else if (!checked.absent && !checked.sources.length) message.care = "This answer couldn't be matched to a place in your project. Check it.";
     } else message.text = reply;
-    const links = message.sources?.length ? ` From ${message.sources.map((s) => `${s.name}, ${s.file} line ${s.line}`).join("; ")}.` : "";
+    const links = message.sources?.length ? ` From ${message.sources.map((s) => `${s.name}, ${placeIn(s)}`).join("; ")}.` : "";
     this.announced = `Answer: ${spoken(message.text)}${links}${message.care ? ` Note: ${message.care}` : ""}`;
+  }
+
+  /** What was said about the same figure just before, for a question that goes on from it. */
+  private earlier(figure: string): Exchange[] {
+    const out: Exchange[] = [];
+    // The question being answered is the last message.
+    for (let i = this.messages.length - 3; i >= 0 && out.length < 3; i -= 2) {
+      const [q, a] = [this.messages[i], this.messages[i + 1]];
+      if (q.role !== "user" || a.role !== "assistant" || q.figure !== figure) break;
+      out.unshift({ question: q.text.slice(0, 300), answer: a.text.slice(0, markdownTable(a.text) ? 1200 : 400) });
+    }
+    return out;
   }
 
   private async answerFigure(plan: Extract<Plan, { kind: "figure" }>, download: boolean) {
     const { figure, question, texts } = plan;
+    const task = taskOf(question);
     const main = app.mainFile ?? figure.file;
-    const { image, words, unreadable } = figure.figure?.graphics.length ? await imageOf(figure.figure, main, texts[main] ?? "", app.filePaths()) : { image: null, words: null, unreadable: null };
+    const mainText = texts[main] ?? "";
+    const { pictures, more, unreadable } = await picturesOf(figure.figure?.graphics ?? [], main, mainText, app.filePaths());
     const said = mentions(Object.values(texts), figure.label, 4);
+    const earlier = this.earlier(placeOf(figure));
+    // Without a model that can see at hand, printed words or the drawing's code may still
+    // answer it; the download is offered otherwise.
     const settings = $state.snapshot(app.settings.ai);
-    let look = image !== null;
-    if (image) {
-      // Without a model that can see at hand, printed words may still answer it; the download is offered otherwise.
-      const eyes = await pickVisionModel(settings);
-      const ready = !!eyes && (await canSee(settings, eyes));
-      if (!ready && !download && (words || figure.drawing)) look = false;
-    }
-    const facts: FigureFacts = { image: look, words, said };
+    const eyes = await pickVisionModel(settings);
+    const sighted = !!eyes && (await canSee(settings, eyes));
+    const source = pictures.length ? null : figure.drawing ?? (unreadable && `\\includegraphics{${unreadable}}`);
+    const look = sighted || (pictures.length > 0 && (download || task === "looks" || !(wordsIn(pictures) || figure.drawing)));
     const show = this.shower();
-    const user = figurePrompt(figure, question, facts);
     await this.run.use(look ? pickVisionModel : pickAnswerer, async (model, signal) => {
-      const reply = await model.chat({ system: FIGURE_SYSTEM, user, images: look && image ? [image] : undefined, temperature: 0, exact: true, maxTokens: 350, signal, onText: (text) => !signal.aborted && text.trim() && show(text) });
-      if (signal.aborted) return;
-      if (!reply.trim()) throw "The model gave no answer. Try asking in another way.";
-      const message = show(reply);
-      message.sources = [sourceOf(figure, 1)];
-      const read = unprinted(reply, figure, question, facts);
-      const notes = [
-        !look && !figure.drawing ? `Answered without seeing the picture${unreadable ? ` (${unreadable} can't be opened here)` : ""}, from its caption, the text about it${words ? " and the words printed in it" : ""}.` : "",
-        read.length ? `${read.join(", ")} ${read.length === 1 ? "isn't" : "aren't"} printed in the figure or in the text about it: ${look ? "read off the picture, so only approximate" : "check it"}.` : "",
-      ].filter(Boolean);
-      const finish = (...first: string[]) => {
-        message.care = [...first, ...notes].join(" ") || undefined;
+      // A drawing, or a file the browser can't open, is shown to the model as TeX prints it.
+      let shown = look ? pictures : [];
+      if (look && source) {
+        this.drawing = true;
+        const drawn = await drawnPicture(source, main, mainText).finally(() => (this.drawing = false));
+        if (signal.aborted) return;
+        if (drawn) shown = [drawn];
+      }
+      const seen = shown.length > 0;
+      const words = wordsIn(seen ? shown : pictures);
+      const checked = (seen ? shown : pictures).filter((p) => p.problems);
+      const several = shown.length > 1;
+      const problems = checked.length ? checked.flatMap((p) => p.problems!.map((x) => (several ? `In picture ${shown.indexOf(p) + 1}: ${x}` : x))) : null;
+      // Only when each picture could be measured is there nothing left to ask about that.
+      const measured = problems !== null && checked.length === shown.length;
+      // Small models take a colour for missing when only the name of its line is printed.
+      const colours = seen && (task === "looks" || namesColour(question)) ? [...new Set((await Promise.all(shown.map((p) => pictureColours(p.image).catch(() => [])))).flat())] : undefined;
+      const facts: FigureFacts = { image: seen, words, said, earlier, parts: several ? shown.map((p) => `${p.path}${p.caption ? `: ${plainText(p.caption)}` : ""}`) : undefined, problems: task === "looks" ? problems : null, colours };
+      const user = figurePrompt(figure, question, facts);
+      // An answer given before would sway the second look, and so does a question that isn't needed to understand this one.
+      const again = figurePrompt(figure, question, { ...facts, earlier: leansOn(question) ? earlier.map((e) => ({ question: e.question })) : [] });
+      const images = seen ? shown.map((p) => p.image) : undefined;
+      const system = { table: TABLE_SYSTEM, looks: lookSystem(measured), describe: TELL_SYSTEM, answer: FIGURE_SYSTEM }[task];
+
+      const unseen = !seen && !figure.drawing ? `Answered without seeing the picture${unreadable ? ` (${unreadable} can't be opened here)` : ""}, from its caption, the text about it${words ? " and the words printed in it" : ""}.` : "";
+      const left = seen && more ? `This figure has ${shown.length + more} pictures, and only the first ${shown.length} were looked at.` : "";
+      const finish = (reply: string, ...notes: string[]) => {
+        const message = show(reply);
+        message.sources = [sourceOf(figure, 1)];
+        message.care = [...notes, unseen, left].filter(Boolean).join(" ") || undefined;
         this.finish(message, reply);
       };
-      if (!look || !image || declines(reply)) return finish();
+
+      if (task === "looks" && !seen) return finish(problems === null ? "The model can't see this figure, so it can't check how it looks." : lookReport(problems, "- Nothing: it can't see this figure."));
+
+      const reply = await model.chat({ system, user, images, temperature: 0, exact: true, maxTokens: { table: 900, looks: 350, describe: 450, answer: 350 }[task], signal, onText: (text) => !signal.aborted && text.trim() && show(text) });
+      if (signal.aborted) return;
+      if (!reply.trim()) throw "The model gave no answer. Try asking in another way.";
+      const read = (text: string) => unprinted(text, figure, question, facts);
+      const place = seen ? "read off the picture, so only approximate" : "check them";
+
+      if (task === "looks") return finish(lookReport(problems, reply), "The model can miss problems, or see some that aren't there. Before you submit the figure, ask someone who can see it.");
+      if (task === "table") {
+        const table = markdownTable(reply);
+        if (!table) return finish(NO_TABLE);
+        const worked = extremes(table);
+        const text = `${asMarkdown(table)}${worked.length ? `\n\nWorked out from this table:\n${worked.map((f) => `- ${f}`).join("\n")}` : ""}`;
+        return finish(text,
+          mixedUp(table) ? "Some rows have the same name, so the model may have mixed up the lines of the chart." : "",
+          read(reply).length ? `Values that aren't printed in the figure were ${seen ? "read off the picture, so take them as approximate" : "worked out by the model: check them"}.` : "");
+      }
+
+      const numbers = read(reply);
+      const note = numbers.length ? `${numbers.join(", ")} ${numbers.length === 1 ? "isn't" : "aren't"} printed in the figure or in the text about it: ${place}.` : "";
+      if (!seen || task === "describe" || declines(reply)) return finish(reply, note);
       // Asked whether the figure has the answer at all, a small model admits what it doesn't when it answers.
-      message.care = ["Not checked yet: the model is taking a second look at the figure.", ...notes].join(" ");
+      const message = show(reply);
+      message.sources = [sourceOf(figure, 1)];
+      message.care = ["Not checked yet: the model is taking a second look at the figure.", note, left].filter(Boolean).join(" ");
       this.checking = true;
-      const said = await model.chat({ system: SHOWN_SYSTEM, user, images: [image], temperature: 0, exact: true, maxTokens: 60, signal }).catch(() => null).finally(() => (this.checking = false));
-      if (said !== null && !signal.aborted) return finish(...(isShown(said) ? [] : [DOUBTED]));
+      const verdict = await model.chat({ system: SHOWN_SYSTEM, user: again, images, temperature: 0, exact: true, maxTokens: 60, signal }).catch(() => null).finally(() => (this.checking = false));
+      if (verdict !== null && !signal.aborted) return finish(reply, isShown(verdict) ? "" : DOUBTED, note);
       // Stopped or failed: the answer stays, unless the conversation has moved on.
-      if (this.messages.at(-1) === message) finish("This answer wasn't checked against the figure a second time.");
+      if (this.messages.at(-1) === message) finish(reply, "This answer wasn't checked against the figure a second time.", note);
     }, download);
     if (this.run.phase === "failed" && this.messages.at(-1)?.role === "assistant") this.messages.pop();
   }

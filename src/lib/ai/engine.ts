@@ -127,8 +127,10 @@ export async function modelStep(job: FixJob, model: Pick<Model, "chat">): Promis
 // ---- Describing a figure ------------------------------------------------
 
 export interface DescribeJob extends FixJob {
-  /** The figure's image, for a model that can see; null to describe a TikZ drawing. */
-  image: Blob | null;
+  /** The figure's images, for a model that can see; none to describe a TikZ drawing. */
+  images: Blob[];
+  /** What the one image shown is, when the figure has others with descriptions of their own. */
+  part?: string | null;
   /** The TikZ code that draws the figure, when it's a drawing. */
   drawing: string | null;
   /** The words printed in the figure, from its PDF. */
@@ -157,8 +159,8 @@ export async function describeStep(job: DescribeJob, model: Pick<Model, "chat">)
     const reply = await oneAtATime(() =>
       model.chat({
         system: DESCRIBE_SYSTEM,
-        user: describePrompt(figure, said, { drawing: job.drawing, image: job.image !== null, words: job.words }, previous),
-        images: job.image ? [job.image] : undefined,
+        user: describePrompt(figure, said, { drawing: job.drawing, image: job.images.length > 0, pictures: job.images.length, part: job.part, words: job.words }, previous),
+        images: job.images.length ? job.images : undefined,
         // Low, so the model keeps to what it's shown; a second try may vary more.
         temperature: attempt === 1 ? 0.1 : 0.5,
         signal: job.signal,
@@ -168,12 +170,12 @@ export async function describeStep(job: DescribeJob, model: Pick<Model, "chat">)
     let text = cleanDescription(reply);
     // Written without seeing the figure: on the last try, sentences guessing its axes go and the
     // rest may stay; before that, the model is asked again.
-    if (job.words && !job.image && attempt === ATTEMPTS && guessedLayout(text)) text = withoutLayout(text);
+    if (job.words && !job.images.length && attempt === ATTEMPTS && guessedLayout(text)) text = withoutLayout(text);
     // With the figure's own words to check against, what it states must come from somewhere.
     const evidence = [figure.caption ?? "", ...said, job.words ?? "", ...Object.values(job.texts)].join("\n");
     const why = unusable(text, figure)
       ?? (job.words || job.drawing ? unsupported(text, `${job.words ?? ""}\n${job.drawing ?? ""}\n${evidence}`) : null)
-      ?? (job.words && !job.image ? guessedLayout(text) : null);
+      ?? (job.words && !job.images.length ? guessedLayout(text) : null);
     if (why) {
       previous = why;
       job.onRejected?.(why);

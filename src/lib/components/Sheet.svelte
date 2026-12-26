@@ -5,6 +5,34 @@
 
   let { title, open = $bindable(false), width = 560, tabs, children }: { title: string; open?: boolean; width?: number; tabs?: Snippet; children: Snippet } = $props();
 
+  let sheet = $state<HTMLDivElement>();
+  let before: Element | null = null;
+  $effect.pre(() => {
+    if (open) before = document.activeElement;
+  });
+  // The keyboard and screen readers start in the dialog and return to where they were.
+  $effect(() => {
+    if (!open || !sheet) return;
+    if (!sheet.contains(document.activeElement)) sheet.focus();
+    return () => {
+      const now = document.activeElement;
+      if ((!now || now === document.body || !now.isConnected) && before instanceof HTMLElement && before.isConnected) before.focus();
+    };
+  });
+
+  const REACHED = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+  /** Tab goes round inside the dialog, not to what's behind it. */
+  function onTab(e: KeyboardEvent) {
+    if (e.key !== "Tab" || e.defaultPrevented || !sheet) return;
+    const all = [...sheet.querySelectorAll<HTMLElement>(REACHED)].filter((x) => x.tabIndex >= 0 && x.checkVisibility());
+    const [first, last] = [all[0], all.at(-1)];
+    const now = document.activeElement;
+    if (e.shiftKey ? now === first || now === sheet : now === last) {
+      e.preventDefault();
+      (e.shiftKey ? last : first)?.focus();
+    }
+  }
+
   function onKey(e: KeyboardEvent) {
     if (open && e.key === "Escape") open = false;
   }
@@ -15,8 +43,7 @@
 {#if open}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div class="scrim" role="presentation" onclick={() => (open = false)}>
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <div class={["sheet", { tabbed: !!tabs }]} role="dialog" aria-modal="true" aria-label={title} tabindex="-1" style:width="min({width}px, 94vw)" onclick={(e) => e.stopPropagation()}>
+    <div bind:this={sheet} onkeydown={onTab} class={["sheet", { tabbed: !!tabs }]} role="dialog" aria-modal="true" aria-label={title} tabindex="-1" style:width="min({width}px, 94vw)" onclick={(e) => e.stopPropagation()}>
       <header>
         <h2>{title}</h2>
         <button class="btn" aria-label="Close" onclick={() => (open = false)}><Icon name="close" /></button>
@@ -34,6 +61,7 @@
     background: var(--paper-raised); border: 1px solid var(--rule); border-radius: 14px;
     box-shadow: 0 30px 80px rgb(0 0 0 / 0.25);
   }
+  .sheet:focus { outline: none; }
   .tabbed { height: 560px; }
   header { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 10px 22px; }
   h2 { margin-right: auto; font: 600 20px var(--font-display); margin-block: 0; }

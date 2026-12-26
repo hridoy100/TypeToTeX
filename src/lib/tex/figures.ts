@@ -13,6 +13,8 @@ export interface Graphic {
   path: string;
   /** Whether it has an alt={...} key already. */
   alt: boolean;
+  /** Its own caption, as one part of a figure. */
+  caption: string | null;
 }
 
 export interface Figure {
@@ -43,6 +45,27 @@ function argument(text: string, open: number): { text: string; end: number } | n
   return null;
 }
 
+/** Parts of a figure with captions of their own: subfigure, \subfloat and \subcaptionbox. */
+function partsIn(body: string): Array<{ from: number; to: number; caption: string | null }> {
+  const out: Array<{ from: number; to: number; caption: string | null }> = [];
+  const tidy = (text: string | undefined) => text?.replace(/\\label\s*\{[^{}]*\}/g, "").replace(/\s+/g, " ").trim() || null;
+  for (const m of body.matchAll(/\\begin\s*\{subfigure\}[\s\S]*?\\end\s*\{subfigure\}/g)) {
+    const c = /\\caption\s*(\[[^\]]*\])?\s*\{/.exec(m[0]);
+    out.push({ from: m.index, to: m.index + m[0].length, caption: tidy(c ? argument(m[0], c.index + c[0].length - 1)?.text : undefined) });
+  }
+  for (const m of body.matchAll(/\\(?:subfloat|subfigure)\s*(?:\[((?:[^\[\]{}]|\{[^{}]*\})*)\]\s*)?\{/g)) {
+    const inner = argument(body, m.index + m[0].length - 1);
+    if (inner) out.push({ from: m.index, to: inner.end + 1, caption: tidy(m[1]) });
+  }
+  for (const m of body.matchAll(/\\subcaptionbox\s*\{/g)) {
+    const name = argument(body, m.index + m[0].length - 1);
+    const open = name ? /^\s*(?:\[[^\]]*\]\s*)*\{/.exec(body.slice(name.end + 1)) : null;
+    const inner = name && open ? argument(body, name.end + open[0].length) : null;
+    if (name && inner) out.push({ from: m.index, to: inner.end + 1, caption: tidy(name.text) });
+  }
+  return out;
+}
+
 /** Every figure environment in a source, outermost only (subfigures belong to their figure). */
 export function findFigures(source: string): Figure[] {
   const lines = source.split("\n");
@@ -71,9 +94,13 @@ export function findFigures(source: string): Figure[] {
 
     let caption: string | null = null;
     let captionEnd: number | null = null;
-    const c = /\\caption\s*(\[[^\]]*\])?\s*\{/.exec(body);
+    // The figure's own caption and label, not those of a part of it.
+    const parts = partsIn(body);
+    let own = body;
+    for (const p of parts) own = own.slice(0, p.from) + own.slice(p.from, p.to).replace(/[^\n]/g, " ") + own.slice(p.to);
+    const c = /\\caption\s*(\[[^\]]*\])?\s*\{/.exec(own);
     if (c) {
-      const arg = argument(body, c.index + c[0].length - 1);
+      const arg = argument(own, c.index + c[0].length - 1);
       if (arg) {
         caption = arg.text.replace(/\s+/g, " ").trim();
         captionEnd = lineAt(arg.end);
@@ -81,7 +108,7 @@ export function findFigures(source: string): Figure[] {
     }
     const graphics: Graphic[] = [];
     for (const g of body.matchAll(/\\includegraphics\s*(\*)?\s*(\[[^\]]*\])?\s*\{([^}]+)\}/g)) {
-      graphics.push({ line: lineAt(g.index ?? 0), path: g[3].trim(), alt: /(^|[[,\s])alt\s*=/.test(g[2] ?? "") });
+      graphics.push({ line: lineAt(g.index ?? 0), path: g[3].trim(), alt: /(^|[[,\s])alt\s*=/.test(g[2] ?? ""), caption: parts.find((p) => g.index >= p.from && g.index < p.to)?.caption ?? null });
     }
     const inputs = [...body.matchAll(/\\(?:input|include)\s*\{([^}]+)\}/g)].map((x) => x[1].trim());
     const tikz = /\\begin\s*\{tikzpicture\}[\s\S]*?\\end\s*\{tikzpicture\}/.exec(body)?.[0] ?? null;
@@ -91,7 +118,7 @@ export function findFigures(source: string): Figure[] {
       end: end + 1,
       caption,
       captionEnd,
-      label: /\\label\s*\{([^}]+)\}/.exec(body)?.[1] ?? null,
+      label: /\\label\s*\{([^}]+)\}/.exec(own)?.[1] ?? /\\label\s*\{([^}]+)\}/.exec(body)?.[1] ?? null,
       described: /\\Description\s*(\[[^\]]*\])?\s*\{/.test(body) || (graphics.length > 0 && graphics.every((g) => g.alt)),
       graphics,
       inputs,

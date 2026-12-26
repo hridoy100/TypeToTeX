@@ -152,6 +152,7 @@
       fontSize.of(EditorView.theme({ ".cm-scroller": { fontSize: `${app.settings.editorFontSize}px` } })),
       // Ahead of the Mac's own Ctrl+Shift+E, which selects to the end of the line.
       Prec.high(keymap.of(["Mod-Shift-e", "Ctrl-Shift-e"].map((key) => ({ key, run: () => aiOn() && (chat.open(), true) })))),
+      Prec.high(keymap.of([{ key: "Mod-Shift-f", run: () => aiOn() && (void chat.openFigure(), true) }])),
       keymap.of([
         ...(tex ? [{ key: "Mod-Shift-g", run: () => aiOn() && app.canEdit && (void writing.open(path), true), preventDefault: true }] : []),
         ...(tex ? [{ key: "Mod-Shift-d", run: () => aiOn() && app.canEdit && (void draw.open(path), true), preventDefault: true }] : []),

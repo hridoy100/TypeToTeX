@@ -22,7 +22,7 @@
     {#if run.phase === "preparing" && run.progressText}<p class="fine">{run.progressText}</p>{/if}
   </div>
 {:else if run.phase === "needs-download"}
-  <div class="gate">
+  <div class="gate" role="alert">
     <p>{purpose} uses <b>{run.name}</b>, a model that runs on your computer. It needs a one-time download ({run.message}). Your document never leaves this computer.</p>
     <button class="btn primary" onclick={() => run.retry(true)}>Download and go on</button>
     <button class="btn" onclick={settings}>Choose a model…</button>

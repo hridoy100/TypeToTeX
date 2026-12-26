@@ -78,6 +78,11 @@ Every model runs on your computer, so your document stays there. Nothing is down
 - **Tables and formulas from pictures.** Paste a screenshot into the editor and get LaTeX to compare with the picture and correct before inserting it.
 - **Draw a figure** (Ctrl+Shift+D). Describe a diagram or a chart, or select a paragraph and press Draw it. You see it typeset, can ask for changes, and insert it as LaTeX (TikZ or pgfplots) that you can go on editing. Qwen3.5 4B or larger is best for this. The model decides what is in the figure; TypeToTeX places the parts, and refuses chart values that you didn't give.
 - **Figure descriptions.** Figures without a description for screen readers are listed with the problems, and Describe drafts one.
+- **Figures for blind and low-vision authors** (Ctrl+Shift+F). Ask about the figure at the cursor, or any image you have open, with the keyboard and a screen reader:
+  - *Describe it* goes from the whole to the details. Then ask on: “And the blue line?”
+  - *Make a table of its data* turns a chart into a table you can move through, with the highest and lowest values worked out.
+  - *Check how it looks* finds words that are cut off, printed over each other or too small in PDF figures by measuring them, and tells you what the model sees of labels and colours.
+  - Figures with several pictures and TikZ drawings work too. A second look warns you when the figure may not have the answer, and values read off a chart are marked as approximate.
 
 ### Which model it uses
 
@@ -265,6 +270,7 @@ If the tab says TypeToTeX isn't connected, open the app once more (for example a
 | Ctrl/⌘ S | Save, and compile if that's on (Shift saves all) |
 | Ctrl/⌘ K | Command palette |
 | Ctrl/⌘ Shift E | Chat with the AI, about the selected text if there is some |
+| Ctrl/⌘ Shift F | Ask about the figure at the cursor, or the open image |
 | Ctrl/⌘ Shift G | Improve writing |
 | Alt \\ | Suggest the rest of the sentence now |
 | Ctrl/⌘ B / I / M | Bold, italic, inline math (press again to undo) |

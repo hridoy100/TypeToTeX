@@ -140,7 +140,7 @@
         ...(aiOn() ? [
           { id: "chat", title: "Chat with the AI about the document", hint: "Ctrl ⇧ E", run: () => chat.open() },
           { id: "ask-project", title: "Ask about the whole project", run: () => chat.open("project") },
-          { id: "ask-figure", title: "Ask about a figure (for screen readers too)", run: () => void chat.openFigure() },
+          { id: "ask-figure", title: "Ask about a figure (for screen readers too)", hint: "Ctrl ⇧ F", run: () => void chat.openFigure() },
         ] : []),
         ...LAYOUTS.map((l) => ({
           id: "layout:" + l.id,
@@ -349,6 +349,9 @@
     } else if (aiOn() && e.shiftKey && e.key.toLowerCase() === "e" && app.project) {
       e.preventDefault();
       chat.open();
+    } else if (aiOn() && e.shiftKey && e.key.toLowerCase() === "f" && app.project) {
+      e.preventDefault();
+      void chat.openFigure();
     } else if (e.key.toLowerCase() === "o") {
       e.preventDefault();
       openFolder();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { declines, figureAsked, isShown, markdownTable, spoken, unprinted } from "./figureAsk";
+import { declines, extremes, figureAsked, figurePrompt, followsUp, isShown, leansOn, lookReport, markdownTable, mixedUp, spoken, taskOf, unprinted, withTables } from "./figureAsk";
 import type { Passage } from "./map";
 import { aboutHere, askPrompt, checkAnswer } from "./answer";
 import { readProject } from "./map";
@@ -148,6 +148,41 @@ describe("figure questions", () => {
   it("knows an answer that only says the figure doesn't have it", () => {
     expect(["The figure doesn't show that.", "This chart does not show the memory use."].map(declines)).toEqual([true, true]);
     expect(["The figure doesn't show exact values, but it's about 44.", "The figure doesn't show that. It is 12.", "About 900 ms."].map(declines)).toEqual([false, false, false]);
+  });
+  it("knows what is asked for", () => {
+    expect(["Make a table of its data", "Give me that as a table", "Check how it looks", "Does it look right?", "Are the labels readable?", "Describe it", "Describe Figure 2.", "Describe the trend of Ours", "What does the table say?"].map(taskOf))
+      .toEqual(["table", "table", "looks", "looks", "looks", "describe", "describe", "answer", "answer"]);
+  });
+  it("knows a question that goes on about the same figure", () => {
+    expect(["And the blue line?", "Which bar is highest?", "Why does it drop?", "Make a table of its data"].map(followsUp)).toEqual([true, true, true, true]);
+    expect(["What dataset did we use?", "Shorten this paragraph", "How do I cite it in LaTeX?", "What is the paper about?"].map(followsUp)).toEqual([false, false, false, false]);
+  });
+  it("knows a question that needs the one before it", () => {
+    expect(["And the second?", "Why is that?", "And the green line?", "How does Ours end?"].map(leansOn)).toEqual([true, true, false, false]);
+  });
+  it("tells the model about each picture and what was said before", () => {
+    const text = figurePrompt(figure, "And the second?", { image: true, words: null, said: [], parts: ["a.pdf: Speed", "b.png"], earlier: [{ question: "What is it?", answer: "Two charts." }] });
+    expect(text).toMatch(/2 pictures, attached in this order[\s\S]*Picture 1: a\.pdf: Speed\nPicture 2: b\.png[\s\S]*They asked: What is it\?\nYou answered: Two charts\.[\s\S]*Question: And the second\?$/);
+  });
+  it("finds tables in an answer, also while they're being written", () => {
+    expect(withTables("Here:\n| A | B |\n|---|---|\n| 1 | 2 |\n| 3 |\nDone.")).toEqual(["Here:", { columns: ["A", "B"], rows: [["1", "2"]] }, "Done."]);
+    expect(withTables("| only a line |")).toEqual(["| only a line |"]);
+  });
+  it("works out where each line is highest and lowest", () => {
+    const table = { columns: ["Epoch", "Ours (%)", "Note"], rows: [["10", "42", "a"], ["20", "58%", "b"], ["30", "58", "c"]] };
+    expect(extremes(table)).toEqual(["Ours (%): highest is 58% (Epoch 20 and Epoch 30), lowest is 42 (Epoch 10)"]);
+    expect(extremes({ columns: ["Set", "Time"], rows: [["News", "120"], ["Tweets", "40"]] })).toEqual(["Time: highest is 120 (News), lowest is 40 (Tweets)"]);
+    expect(mixedUp(table)).toBe(false);
+    expect(mixedUp({ columns: ["Epoch", "Accuracy"], rows: [["10", "42"], ["10", "20"]] })).toBe(true);
+  });
+  it("keeps what was measured apart from what the model saw", () => {
+    expect(lookReport(["“Epoch” is cut off."], "Labels: both named.\nSay fine")).toBe("Measured in the file:\n- “Epoch” is cut off.\n\nWhat the model sees:\n- **Labels:** both named.");
+    expect(lookReport([], "All good.")).toMatch(/^Measured in the file: no words[\s\S]*What the model sees:\nAll good\.$/);
+    expect(lookReport(null, "Colours: red.")).toBe("What the model sees:\n- **Colours:** red.");
+  });
+  it("reads percentages and tables aloud", () => {
+    expect(spoken("It ends at 67% at epoch 50.")).toBe("It ends at 67% at epoch 50.");
+    expect(spoken("| Epoch | Ours (%) |\n|---|---|\n| 10 | 42 |\n\n- Ours (%): highest is 42")).toBe("A table with 1 row and these columns: Epoch, Ours (%). Ours (%): highest is 42.");
   });
   it("knows which figure is meant", () => {
     const other = { ...figure, name: "Figure 12: Cost", label: null };

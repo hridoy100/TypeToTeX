@@ -18,6 +18,8 @@
   let query = $state("");
   let selected = $state(0);
   let input: HTMLInputElement | undefined = $state();
+  /** What had the focus before, to give it back. */
+  let before: Element | null = null;
 
   function files(entries: Entry[], out: string[] = []): string[] {
     for (const e of entries) e.children ? files(e.children, out) : out.push(e.path);
@@ -36,6 +38,7 @@
     if (open) {
       query = "";
       selected = 0;
+      before = document.activeElement;
       queueMicrotask(() => input?.focus());
     }
   });
@@ -47,15 +50,25 @@
 
   function choose(a: Action | undefined) {
     if (!a) return;
-    open = false;
+    close();
     a.run();
   }
+
+  function close() {
+    open = false;
+    if (before instanceof HTMLElement && before.isConnected) before.focus();
+  }
+
+  // Keep the chosen one in view as the arrow keys move past the edge.
+  $effect(() => {
+    if (open) document.getElementById(`palette-${selected}`)?.scrollIntoView({ block: "nearest" });
+  });
 
   function onKey(e: KeyboardEvent) {
     if (e.key === "ArrowDown") { e.preventDefault(); selected = Math.min(items.length - 1, selected + 1); }
     else if (e.key === "ArrowUp") { e.preventDefault(); selected = Math.max(0, selected - 1); }
     else if (e.key === "Enter") { e.preventDefault(); choose(items[selected]); }
-    else if (e.key === "Escape") { e.preventDefault(); open = false; }
+    else if (e.key === "Escape") { e.preventDefault(); close(); }
   }
 </script>
 
@@ -63,17 +76,18 @@
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div class="scrim" role="presentation" onclick={() => (open = false)}>
     <div class="palette" role="dialog" tabindex="-1" aria-label="Command palette" onclick={(e) => e.stopPropagation()}>
-      <input bind:this={input} bind:value={query} onkeydown={onKey} placeholder="Type a command or file name…" spellcheck="false" />
-      <ul role="listbox">
+      <input bind:this={input} bind:value={query} onkeydown={onKey} placeholder="Type a command or file name…"
+        role="combobox" aria-label="Command or file name" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" aria-activedescendant={items.length ? `palette-${selected}` : undefined} spellcheck="false" />
+      <ul role="listbox" id="palette-list" aria-label="Commands and files">
         {#each items as item, i (item.id)}
-          <li role="option" aria-selected={i === selected}>
-            <button class:sel={i === selected} onmouseenter={() => (selected = i)} onclick={() => choose(item)}>
+          <li role="option" id="palette-{i}" aria-selected={i === selected}>
+            <button tabindex="-1" class:sel={i === selected} onmouseenter={() => (selected = i)} onclick={() => choose(item)}>
               <span>{item.title}</span>
               {#if item.hint}<kbd>{item.hint}</kbd>{/if}
             </button>
           </li>
         {:else}
-          <li class="none">Nothing matches.</li>
+          <li class="none" role="option" aria-selected="false" aria-disabled="true">Nothing matches.</li>
         {/each}
       </ul>
     </div>
