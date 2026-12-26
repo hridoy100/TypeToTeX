@@ -97,7 +97,7 @@ describe("search", () => {
     expect(top("quantum chemistry")).toBeNull();
   });
   it("says what a short document is about, without an abstract or an introduction", () => {
-    const short = new Search(readProject({ "main.tex": "\\documentclass{article}\\begin{document}\\section{Setup}We grow tomatoes under blue light.\\end{document}" }, "main.tex"));
+    const short = new Search(readProject({ "main.tex": "\\documentclass{article}\n\\begin{document}\n\\section{Setup}\nWe grow tomatoes under blue light.\n\\end{document}\n" }, "main.tex"));
     expect(short.gather("What is this document about?").map((p) => p.text).join()).toContain("tomatoes");
     expect(short.gather("Who won the election?")).toEqual([]);
   });
