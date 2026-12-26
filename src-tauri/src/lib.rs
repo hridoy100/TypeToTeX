@@ -8,6 +8,7 @@ mod diagnostics;
 pub mod engine;
 mod error;
 mod github;
+mod heart;
 pub mod host;
 mod index;
 mod live;
@@ -295,10 +296,25 @@ fn voice_stop() {
 }
 
 #[tauri::command]
+async fn heart_status() -> Result<models::Status> {
+    blocking(|| Ok(heart::status())).await
+}
+
+#[tauri::command]
+async fn heart_file(name: String) -> Result<Response> {
+    blocking(move || Ok(Response::new(heart::file(&name)?))).await
+}
+
+#[tauri::command]
+async fn heart_speak(tokens: Vec<i32>, speed: f32) -> Result<Response> {
+    blocking(move || Ok(Response::new(heart::speak(&tokens, speed)?))).await
+}
+
+#[tauri::command]
 async fn model_download(id: String, app: tauri::AppHandle) -> Result<()> {
     use tauri::Emitter;
     blocking(move || {
-        models::download(&id, |p| {
+        download_model(&id, |p| {
             let _ = app.emit("model-progress", p);
         })
     })
@@ -320,7 +336,18 @@ async fn model_delete(id: String) -> Result<()> {
     blocking(move || delete_model(&id)).await
 }
 
+fn download_model(id: &str, on_progress: impl Fn(models::Progress)) -> Result<()> {
+    if id == heart::id() {
+        heart::download(on_progress)
+    } else {
+        models::download(id, on_progress)
+    }
+}
+
 fn delete_model(id: &str) -> Result<()> {
+    if id == heart::id() {
+        return heart::delete();
+    }
     engine::stop_model(id);
     if own_models::is_own(id) {
         own_models::remove(id)
@@ -573,6 +600,9 @@ pub fn run() {
             voice_list,
             voice_speak,
             voice_stop,
+            heart_status,
+            heart_file,
+            heart_speak,
             model_download,
             model_stop_download,
             model_add,

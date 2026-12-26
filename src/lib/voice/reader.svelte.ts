@@ -4,11 +4,11 @@ import { app } from "../store.svelte";
 import { loadFormulas, type Formula } from "./formula";
 import { answerPieces, readPaper, selected, startAt, type Piece, type Place } from "./paper";
 import { says } from "./speech";
-import { hush, pick, speak, voices, type Voice } from "./speaker";
+import { hush, pick, prepare, speak, voices, type Voice } from "./speaker";
 
 export const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 
-const NO_VOICE = "There's no voice on this computer that can read aloud offline. Add one in your system's speech settings (on Linux, install speech-dispatcher and espeak-ng), then try again.";
+const NO_VOICE = "There's no voice on this computer that can read aloud offline. Download Heart in Settings › Sounds, or add one in your system's speech settings (on Linux, install speech-dispatcher and espeak-ng).";
 
 class Reader {
   phase = $state<"idle" | "loading" | "reading" | "paused">("idle");
@@ -90,6 +90,8 @@ class Reader {
         if (!says(text)) continue;
         this.now = text;
         this.place = piece.place;
+        const next = this.pieces.slice(this.at + 1, this.at + 4).map((p) => p.text(this.formula!)).find(says);
+        if (next) setTimeout(() => turn === this.turn && prepare(next, voice, app.settings.readSpeed), 0);
         const said = await speak(text, voice, app.settings.readSpeed);
         if (turn !== this.turn) return;
         // Something else on the computer took the voice, such as a screen reader: let it speak.

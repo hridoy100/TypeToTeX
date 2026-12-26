@@ -21,6 +21,13 @@ pub struct Part {
     pub sha256: String,
 }
 
+/// A part, where it comes from and where it goes.
+pub struct Wanted<'a> {
+    pub part: &'a Part,
+    pub url: String,
+    pub path: PathBuf,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct Model {
     pub id: String,
@@ -64,17 +71,29 @@ impl Model {
     pub fn path(&self, folder: &Path, part: &Part) -> PathBuf {
         folder.join(&self.id).join(&part.file)
     }
-    /// Files get their name only once they're whole and checked.
+    fn wanted(&self, folder: &Path, site: &str) -> Vec<Wanted<'_>> {
+        self.parts().map(|p| Wanted { part: p, url: format!("{site}/{}/resolve/{}/{}", self.repo, self.revision, p.file), path: self.path(folder, p) }).into()
+    }
     pub fn ready(&self, folder: &Path) -> bool {
-        self.parts().iter().all(|p| fs::metadata(self.path(folder, p)).is_ok_and(|m| m.len() == p.size))
+        ready(&self.wanted(folder, SITE))
     }
-    /// Bytes on disk, unfinished files included.
-    fn stored(&self, folder: &Path) -> u64 {
-        let size = |p: PathBuf| fs::metadata(p).map_or(0, |m| m.len());
-        self.parts().iter().map(|p| size(self.path(folder, p)).max(size(unfinished(&self.path(folder, p))))).sum()
-    }
-    fn total(&self) -> u64 {
-        self.parts().iter().map(|p| p.size).sum()
+}
+
+const SITE: &str = "https://huggingface.co";
+
+/// Files get their name only once they're whole and checked.
+pub fn ready(files: &[Wanted]) -> bool {
+    files.iter().all(|w| fs::metadata(&w.path).is_ok_and(|m| m.len() == w.part.size))
+}
+
+/// How a download stands.
+pub fn status(id: &str, files: &[Wanted]) -> Status {
+    let size = |p: &Path| fs::metadata(p).map_or(0, |m| m.len());
+    Status {
+        id: id.into(),
+        ready: ready(files),
+        stored: files.iter().map(|w| size(&w.path).max(size(&unfinished(&w.path)))).sum(),
+        downloading: DOWNLOADS.lock().unwrap().contains_key(id),
     }
 }
 
@@ -95,11 +114,8 @@ pub struct Status {
 }
 
 pub fn list() -> Vec<Status> {
-    let (folder, running) = (folder(), DOWNLOADS.lock().unwrap());
-    MODELS
-        .iter()
-        .map(|m| Status { id: m.id.clone(), ready: m.ready(&folder), stored: m.stored(&folder), downloading: running.contains_key(&m.id) })
-        .collect()
+    let folder = folder();
+    MODELS.iter().map(|m| status(&m.id, &m.wanted(&folder, SITE))).collect()
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -116,13 +132,17 @@ const STOPPED: &str = "The download was stopped.";
 
 /// Download a model, or the rest of one. Returns once it's ready to use.
 pub fn download(id: &str, on_progress: impl Fn(Progress)) -> Result<()> {
-    let model = find(id)?;
+    get(id, &find(id)?.wanted(&folder(), SITE), on_progress)
+}
+
+/// Download files that belong together, under a name to stop it by.
+pub fn get(id: &str, files: &[Wanted], on_progress: impl Fn(Progress)) -> Result<()> {
     let stop = Arc::new(AtomicBool::new(false));
     match DOWNLOADS.lock().unwrap().entry(id.to_string()) {
         Entry::Occupied(_) => return Err(failed("This model is being downloaded already.")),
         Entry::Vacant(free) => drop(free.insert(stop.clone())),
     }
-    let result = fetch(model, &folder(), "https://huggingface.co", &stop, &on_progress);
+    let result = fetch(id, files, &stop, &on_progress);
     DOWNLOADS.lock().unwrap().remove(id);
     result
 }
@@ -134,37 +154,42 @@ pub fn stop_download(id: &str) {
 }
 
 pub fn delete(id: &str) -> Result<()> {
-    let model = find(id)?;
+    remove(&find(id)?.id)
+}
+
+/// Delete the folder of a download.
+pub fn remove(id: &str) -> Result<()> {
     if DOWNLOADS.lock().unwrap().contains_key(id) {
         return Err(failed("Stop the download first."));
     }
-    match fs::remove_dir_all(folder().join(&model.id)) {
+    match fs::remove_dir_all(folder().join(id)) {
         Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e.into()),
         _ => Ok(()),
     }
 }
 
-fn fetch(model: &Model, folder: &Path, site: &str, stop: &AtomicBool, on_progress: &dyn Fn(Progress)) -> Result<()> {
-    fs::create_dir_all(folder.join(&model.id))?;
+fn fetch(id: &str, files: &[Wanted], stop: &AtomicBool, on_progress: &dyn Fn(Progress)) -> Result<()> {
+    let total = files.iter().map(|w| w.part.size).sum();
     let client = reqwest::blocking::Client::builder()
         .user_agent("TypeToTeX")
-        .https_only(site.starts_with("https:"))
+        .https_only(files.iter().all(|w| w.url.starts_with("https:")))
         .connect_timeout(Duration::from_secs(20))
         // For the answer to begin and for each read, not the whole download.
         .timeout(Duration::from_secs(60))
         .build()
         .map_err(failed)?;
     let mut before = 0;
-    for part in model.parts() {
-        let path = model.path(folder, part);
-        if !fs::metadata(&path).is_ok_and(|m| m.len() == part.size) {
-            let url = format!("{site}/{}/resolve/{}/{}", model.repo, model.revision, part.file);
-            let tell = |done| on_progress(Progress { id: model.id.clone(), done: before + done, total: model.total() });
-            fetch_part(&client, &url, part, &path, stop, &tell)?;
+    for Wanted { part, url, path } in files {
+        if !fs::metadata(path).is_ok_and(|m| m.len() == part.size) {
+            if let Some(folder) = path.parent() {
+                fs::create_dir_all(folder)?;
+            }
+            let tell = |done| on_progress(Progress { id: id.into(), done: before + done, total });
+            fetch_part(&client, url, part, path, stop, &tell)?;
         }
         before += part.size;
     }
-    on_progress(Progress { id: model.id.clone(), done: before, total: before });
+    on_progress(Progress { id: id.into(), done: before, total: before });
     Ok(())
 }
 
@@ -315,7 +340,7 @@ mod tests {
         fs::create_dir_all(dir.path().join("m")).unwrap();
         fs::write(dir.path().join("m/w.gguf.part"), &BODY[..3]).unwrap();
         let last = Mutex::new(0);
-        fetch(&m, dir.path(), &site, &AtomicBool::new(false), &|p| *last.lock().unwrap() = p.done).unwrap();
+        fetch("m", &m.wanted(dir.path(), &site), &AtomicBool::new(false), &|p| *last.lock().unwrap() = p.done).unwrap();
         assert!(m.ready(dir.path()));
         assert_eq!(fs::read(dir.path().join("m/w.gguf")).unwrap(), BODY);
         assert_eq!(*last.lock().unwrap(), 2 * BODY.len() as u64);
@@ -327,7 +352,7 @@ mod tests {
         let (site, _) = serve(BODY, 100);
         let dir = tempfile::tempdir().unwrap();
         let m = model(&"0".repeat(64));
-        let error = fetch(&m, dir.path(), &site, &AtomicBool::new(false), &|_| {}).unwrap_err();
+        let error = fetch("m", &m.wanted(dir.path(), &site), &AtomicBool::new(false), &|_| {}).unwrap_err();
         assert!(error.to_string().contains("checksum"), "{error}");
         assert_eq!(fs::read_dir(dir.path().join("m")).unwrap().count(), 0);
     }
@@ -338,7 +363,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let stop = AtomicBool::new(false);
         // Stops as soon as the first file is asked for.
-        let error = fetch(&model(&right()), dir.path(), &site, &stop, &|_| stop.store(true, Ordering::Relaxed)).unwrap_err();
+        let m = model(&right());
+        let error = fetch("m", &m.wanted(dir.path(), &site), &stop, &|_| stop.store(true, Ordering::Relaxed)).unwrap_err();
         assert!(error.to_string().contains(STOPPED), "{error}");
         assert!(dir.path().join("m/w.gguf.part").exists());
     }

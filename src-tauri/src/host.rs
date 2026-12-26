@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 
 use crate::compile::{self, Engine};
 use crate::error::{Error, Result};
-use crate::{ai, collab, engine, github, index, merge, models, p2p, project_config, settings::Settings, sync, synctex, templates, toolchain, trial, voice, AppState};
+use crate::{ai, collab, engine, github, heart, index, merge, models, p2p, project_config, settings::Settings, sync, synctex, templates, toolchain, trial, voice, AppState};
 
 /// Chrome refuses messages from a host larger than 1 MB, so longer replies are
 /// sent in parts that the extension joins back together.
@@ -276,7 +276,10 @@ fn dispatch(state: &AppState, out: &Out, cmd: &str, a: Value) -> Result<Value> {
             voice::stop();
             Ok(Value::Null)
         }
-        "model_download" => to_json(models::download(&arg::<String>(&a, "id")?, |p| send(out, &json!({ "event": "model-progress", "payload": p })))?),
+        "heart_status" => to_json(heart::status()),
+        "heart_file" => Ok(json!({ "$bytes": base64::engine::general_purpose::STANDARD.encode(heart::file(&arg::<String>(&a, "name")?)?) })),
+        "heart_speak" => Ok(json!({ "$bytes": base64::engine::general_purpose::STANDARD.encode(heart::speak(&arg::<Vec<i32>>(&a, "tokens")?, arg(&a, "speed")?)?) })),
+        "model_download" => to_json(crate::download_model(&arg::<String>(&a, "id")?, |p| send(out, &json!({ "event": "model-progress", "payload": p })))?),
         "model_stop_download" => {
             models::stop_download(&arg::<String>(&a, "id")?);
             Ok(Value::Null)

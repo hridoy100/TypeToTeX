@@ -26,6 +26,7 @@
 - Read aloud (Ctrl+Alt+R): hear the selection, or your paper from the cursor on. Formulas are read in words ("x squared plus y squared"), references by their number, tables row by row and figures with their description. The sentence being read is marked in the editor.
   - Pause, go back or forward by sentence or section, and change the speed in the bar at the bottom. Esc stops.
   - Answers in the chat have a Read aloud button. Settings › Sounds chooses the voice and can read every new answer; this is off by default, so it doesn't talk over a screen reader.
+  - Heart, a natural voice, can be downloaded in Settings › Sounds (183 MB). It runs on your computer too, and you can delete it any time.
   - It uses your computer's own voices and works offline. Voices that would send your text to a website aren't offered. On Linux it uses Speech Dispatcher.
 - Words are suggested while you write, from your project first. Tab takes the first one.
 - Problems point at the line with the mistake more often, such as the `\begin` that is never closed.

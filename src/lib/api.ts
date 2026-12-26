@@ -388,6 +388,11 @@ export const api = {
   /** Says it, and answers when it has: false if it was stopped, or a screen reader spoke instead. */
   voiceSpeak: (text: string, voice: string, language: string, speed: number) => call<boolean>("voice_speak", { text, voice, language, speed }),
   voiceStop: () => (hasBackend ? call<void>("voice_stop") : Promise.resolve()),
+  /** Heart, the voice that can be downloaded; its download goes through modelDownload. */
+  heartStatus: () => (hasBackend ? call<EngineInfo["models"][number]>("heart_status") : Promise.resolve(null)),
+  heartFile: (name: string) => call<ArrayBuffer>("heart_file", { name }),
+  /** 24,000 samples a second, 16 bits each. */
+  heartSpeak: (tokens: number[], speed: number) => call<ArrayBuffer>("heart_speak", { tokens, speed }),
   engineStop: () => (hasBackend ? call<void>("engine_stop") : Promise.resolve()),
   modelDownload: (id: string) => call<void>("model_download", { id }),
   modelStopDownload: (id: string) => call<void>("model_stop_download", { id }),

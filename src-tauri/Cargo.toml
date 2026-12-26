@@ -34,6 +34,8 @@ tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 similar = "2"
 tokio = { version = "1", features = ["macros", "sync", "time"] }
+rten = { version = "0.28", default-features = false, features = ["onnx_format", "contrib", "fft", "random"] }
+rten-tensor = "0.28"
 iroh = { version = "1.7", default-features = false, features = ["tls-ring", "portmapper", "fast-apple-datapath"] }
 
 # Helper mode on macOS: keep the background helper out of the Dock and stop the
@@ -50,3 +52,25 @@ codegen-units = 1
 lto = true
 opt-level = "s"
 strip = true
+
+# The Heart voice is arithmetic from start to end: built for speed, or it can't keep up with speech.
+[profile.release.package.rten]
+opt-level = 3
+[profile.release.package.rten-gemm]
+opt-level = 3
+[profile.release.package.rten-simd]
+opt-level = 3
+[profile.release.package.rten-tensor]
+opt-level = 3
+[profile.release.package.rten-vecmath]
+opt-level = 3
+[profile.dev.package.rten]
+opt-level = 3
+[profile.dev.package.rten-gemm]
+opt-level = 3
+[profile.dev.package.rten-simd]
+opt-level = 3
+[profile.dev.package.rten-tensor]
+opt-level = 3
+[profile.dev.package.rten-vecmath]
+opt-level = 3
