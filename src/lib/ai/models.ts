@@ -13,7 +13,7 @@
 // All of them keep the document on the user's computer.
 import { inExtension } from "../native";
 import { builtin, builtinModel } from "./builtin.svelte";
-import { choose, dataUrl, runningServers, sees, serverModel } from "./server";
+import { choose, dataUrl, runningServers, serverModel } from "./server";
 import type { AiProvider, AiSettings } from "./settings";
 import { gpuProblem } from "./gpu";
 import { VISION_MODELS, browserVisionModel, deleteVisionModel, releaseVisionModel, visionModelDownloaded, visionModelSize } from "./vision";
@@ -61,6 +61,10 @@ export interface Model {
   /** Download or load the model. `progress` gets 0..1 when known. */
   prepare(progress: (fraction: number | null, text?: string) => void): Promise<void>;
   chat(req: ChatRequest): Promise<string>;
+  /** Whether it can look at pictures; without this, it can if pickVisionModel gave it. */
+  sees?(): Promise<boolean>;
+  /** The address of the server that has it. */
+  base?: string;
 }
 
 /** Models offered for running in the browser, smallest first. (0.5B was tried: it ignores the answer format.) */
@@ -280,7 +284,7 @@ const OLLAMA_VISION = "qwen2.5vl:3b";
 /** A model that a server running on this computer has already. */
 async function servedModel(s: AiSettings, pictures: boolean): Promise<Model | null> {
   for (const server of await runningServers(s.serverUrl)) {
-    const name = choose(server.models, pictures ? s.serverVisionModel : s.serverModel, pictures);
+    const name = choose(server, pictures ? s.serverVisionModel : s.serverModel, pictures);
     if (name) return serverModel(server.base, name);
   }
   return null;
@@ -288,7 +292,7 @@ async function servedModel(s: AiSettings, pictures: boolean): Promise<Model | nu
 
 /** With no model at hand, Ollama can download one, if it's running. */
 async function ollamaModel(s: AiSettings, pictures: boolean): Promise<Model | null> {
-  const ollama = (await runningServers(s.serverUrl)).find((server) => server.ollama);
+  const ollama = (await runningServers(s.serverUrl)).find((server) => server.name === "Ollama");
   return ollama ? serverModel(ollama.base, pictures ? s.serverVisionModel || OLLAMA_VISION : s.serverModel) : null;
 }
 
@@ -302,7 +306,7 @@ const isReady = async (m: Model) => (await stateOf(m)) === "ready";
 async function automatic(s: AiSettings, pictures: boolean): Promise<Model> {
   const app = builtinModel(s.builtinModel);
   const inApp = await stateOf(app);
-  if (inApp === "ready") return app;
+  if (inApp === "ready") return pictures ? thatSees(s, app) : app;
   const chrome = pictures ? chromeVisionModel : chromeModel;
   const own = pictures ? browserVisionModel(s.visionModel) : webllmModel(s.model);
   const builtIn = await stateOf(chrome);
@@ -317,16 +321,25 @@ async function automatic(s: AiSettings, pictures: boolean): Promise<Model> {
   return (await ollamaModel(s, pictures)) ?? own;
 }
 
+/** The user's own model for pictures too if it can see, else one that can and is there already. */
+async function thatSees(s: AiSettings, own: Model): Promise<Model> {
+  if ((await own.sees?.()) !== false) return own;
+  const served = await servedModel(s, true);
+  if (served) return served;
+  const app = builtinModel("");
+  return (await isReady(app)) ? app : own;
+}
+
 /**
  * A model that can look at images, for describing figures. With a server, its vision model if
- * one is named or known by its name, else its model, which may or may not see images.
+ * one is named, else the model for text if it sees, else another that's on this computer.
  */
 export async function pickVisionModel(s: AiSettings): Promise<Model | null> {
   if (!s.enabled) return null;
   switch (s.provider) {
-    case "server": return serverModel(s.serverUrl, s.serverVisionModel || s.serverModel);
+    case "server": return s.serverVisionModel ? serverModel(s.serverUrl, s.serverVisionModel) : thatSees(s, serverModel(s.serverUrl, s.serverModel));
     case "chrome": return chromeVisionModel;
-    case "builtin": return builtinModel(s.builtinModel);
+    case "builtin": return thatSees(s, builtinModel(s.builtinModel));
     case "webllm": return browserVisionModel(s.visionModel);
     case "auto": return automatic(s, true);
   }
@@ -334,8 +347,9 @@ export async function pickVisionModel(s: AiSettings): Promise<Model | null> {
 
 /** Whether a model for pictures can be used now and really sees them. */
 export async function canSee(s: AiSettings, m: Model): Promise<boolean> {
-  // A server's model is taken to see when it's named as the vision model, or known to.
-  return (s.provider !== "server" || s.serverVisionModel !== "" || sees(s.serverModel)) && isReady(m);
+  // The one the user named for pictures is taken to see.
+  const named = m.id === "server" && s.serverVisionModel === m.name;
+  return (named || (await m.sees?.()) !== false) && isReady(m);
 }
 
 /** The model to use for text. */

@@ -1,9 +1,10 @@
 // The models that the engine in the app runs: which there are, which suits this computer,
 // their downloads, and talking to one. One model does it all: each can also look at pictures.
-import { api, type EngineInfo } from "../api";
+// It also runs model files (GGUF) that the user has already, of any size.
+import { api, type EngineInfo, type OwnModel } from "../api";
 import catalogue from "./builtinModels.json";
 import type { Model } from "./models";
-import { chatAt } from "./server";
+import { chatAt, gigabytes } from "./server";
 
 export interface BuiltinModel {
   id: string;
@@ -17,8 +18,6 @@ export interface BuiltinModel {
 
 export const BUILTIN_MODELS: readonly BuiltinModel[] = catalogue.map(({ id, name, memory, note, weights, vision }) => ({ id, name, memory, note, size: weights.size + vision.size }));
 
-export const gigabytes = (bytes: number) => `${(bytes / 1e9).toFixed(1)} GB`;
-
 /** The one to suggest: the strongest that the computer has the memory for. */
 const SUGGESTED = ["gemma-4-12b", "qwen3.5-9b", "qwen3.5-4b", "qwen3.5-2b"];
 export function suggested(memory: number): BuiltinModel {
@@ -26,8 +25,13 @@ export function suggested(memory: number): BuiltinModel {
   return fit.find((m) => m.memory <= memory) ?? fit.at(-1)!;
 }
 
+/** What the engine can be asked to run: a built-in model, or a file of the user's own. */
+export type Runnable = Pick<BuiltinModel, "id" | "name" | "size"> & { file?: OwnModel };
+
 /** The model to use: the one chosen, else a downloaded one, the suggested first, else the suggested one. */
-export function chosen(info: EngineInfo, wanted: string): BuiltinModel {
+export function chosen(info: EngineInfo, wanted: string): Runnable {
+  const file = info.own.find((m) => m.id === wanted);
+  if (file) return { ...file, file };
   const own = BUILTIN_MODELS.find((m) => m.id === wanted);
   if (own) return own;
   const best = suggested(info.memory);
@@ -68,6 +72,13 @@ class Builtin {
   stopDownload(id: string) {
     return api.modelStopDownload(id);
   }
+  /** Offer a model file of the user's own. */
+  async add(path: string): Promise<OwnModel> {
+    const model = await api.modelAdd(path);
+    await this.look();
+    return model;
+  }
+  /** Delete a downloaded model, or take the user's own file off the list, which leaves the file. */
   async delete(id: string) {
     await api.modelDelete(id);
     await this.look();
@@ -83,7 +94,7 @@ const NONE = "This copy of TypeToTeX has no built-in models for this computer.";
 
 /** The built-in model that Settings asks for, looked up anew each time it's needed. */
 export function builtinModel(wanted: string): Model {
-  let model: BuiltinModel | null = null;
+  let model: Runnable | null = null;
   const pick = async () => {
     const info = await builtin.look();
     model = chosen(info, wanted);
@@ -92,16 +103,21 @@ export function builtinModel(wanted: string): Model {
   return {
     id: "builtin",
     get name() {
-      return (model ?? chosen(builtin.info ?? { available: false, memory: 0, models: [] }, wanted)).name;
+      return (model ?? chosen(builtin.info ?? { available: false, memory: 0, models: [], own: [] }, wanted)).name;
     },
     async readiness() {
       const { info, model, stored } = await pick();
       if (!info.available) return { state: "unavailable", reason: NONE };
+      if (model.file) return model.file.there ? { state: "ready" } : { state: "unavailable", reason: `${model.file.path} isn't there any more. Add it again in Settings, or choose another model.` };
       return stored?.ready ? { state: "ready" } : { state: "download", size: gigabytes(model.size) };
+    },
+    async sees() {
+      const { model } = await pick();
+      return !model.file || model.file.sees;
     },
     async prepare(progress) {
       const { model, stored } = await pick();
-      if (!stored?.ready) {
+      if (!stored?.ready && !model.file) {
         const tell = setInterval(() => {
           const done = builtin.arriving[model.id];
           if (done !== undefined) progress(done / model.size, `${gigabytes(done)} of ${gigabytes(model.size)}. You can go on writing; Settings shows it too.`);

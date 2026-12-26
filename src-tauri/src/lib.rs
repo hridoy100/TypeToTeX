@@ -14,6 +14,7 @@ mod live;
 mod mend;
 mod merge;
 mod models;
+mod own_models;
 mod p2p;
 mod project_config;
 mod review;
@@ -294,13 +295,22 @@ fn model_stop_download(id: String) {
 }
 
 #[tauri::command]
+async fn model_add(path: PathBuf) -> Result<own_models::Status> {
+    blocking(move || own_models::add(&path)).await
+}
+
+#[tauri::command]
 async fn model_delete(id: String) -> Result<()> {
     blocking(move || delete_model(&id)).await
 }
 
 fn delete_model(id: &str) -> Result<()> {
     engine::stop_model(id);
-    models::delete(id)
+    if own_models::is_own(id) {
+        own_models::remove(id)
+    } else {
+        models::delete(id)
+    }
 }
 
 fn project_root(state: &State<AppState>) -> Result<PathBuf> {
@@ -546,6 +556,7 @@ pub fn run() {
             engine_stop,
             model_download,
             model_stop_download,
+            model_add,
             model_delete,
             clean_build,
             sync_to_pdf,

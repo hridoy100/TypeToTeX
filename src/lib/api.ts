@@ -289,6 +289,20 @@ export interface EngineInfo {
   /** The computer's memory, in GB. */
   memory: number;
   models: Array<{ id: string; ready: boolean; stored: number; downloading: boolean }>;
+  /** Model files of the user's own. */
+  own: OwnModel[];
+}
+
+export interface OwnModel {
+  id: string;
+  name: string;
+  path: string;
+  /** In bytes, all its parts together. */
+  size: number;
+  /** Whether what lets it look at pictures was found beside it. */
+  sees: boolean;
+  /** Whether the file is still there. */
+  there: boolean;
 }
 
 // ---- Model servers on this computer -----------------------------------
@@ -358,13 +372,15 @@ export async function localRequest(url: string, { body, onPiece, signal }: { bod
 
 export const api = {
   /** The built-in model engine and its models. */
-  engineInfo: () => (hasBackend ? call<EngineInfo>("engine_info") : Promise.resolve({ available: false, memory: 0, models: [] } as EngineInfo)),
+  engineInfo: () => (hasBackend ? call<EngineInfo>("engine_info") : Promise.resolve({ available: false, memory: 0, models: [], own: [] } as EngineInfo)),
   /** Run a downloaded model; returns the engine's address once it answers. */
   engineStart: (id: string) => call<string>("engine_start", { id }),
   engineStop: () => (hasBackend ? call<void>("engine_stop") : Promise.resolve()),
   modelDownload: (id: string) => call<void>("model_download", { id }),
   modelStopDownload: (id: string) => call<void>("model_stop_download", { id }),
   modelDelete: (id: string) => call<void>("model_delete", { id }),
+  /** Offer a model file (GGUF) of the user's own; it stays where it is. */
+  modelAdd: (path: string) => call<OwnModel>("model_add", { path }),
   onModelProgress: (take: (p: { id: string; done: number; total: number }) => void) => (hasBackend ? listenTo("model-progress", take) : Promise.resolve()),
   openProject: async (path: string) => {
     const opened = await call<OpenedProject>("open_project", { path });
@@ -479,6 +495,16 @@ export async function pickUploads(folders: boolean): Promise<string[]> {
   const { open } = await import("@tauri-apps/plugin-dialog");
   const picked = await open({ multiple: true, directory: folders, title: folders ? "Upload folders" : "Upload files" });
   return picked === null ? [] : Array.isArray(picked) ? picked : [picked];
+}
+
+/** Ask the user for a model file (GGUF). Returns null if they cancel. */
+export async function pickModelFile(): Promise<string | null> {
+  const title = "Choose a model file";
+  if (inExtension) return (await nativeCall<string[]>("pick_files", { extension: "gguf", title }))[0] ?? null;
+  if (!inDesktopApp) return null;
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({ title, filters: [{ name: "Models (GGUF)", extensions: ["gguf"] }] });
+  return typeof picked === "string" ? picked : null;
 }
 
 /** Show a folder or file in Finder, Explorer or the file manager. */

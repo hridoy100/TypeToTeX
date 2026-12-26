@@ -93,7 +93,16 @@ The desktop app comes with its own model engine, [llama.cpp](https://github.com/
 
 The engine runs on Windows, Linux and Macs with Apple silicon (macOS 13.3 or later). It uses the graphics card where it can, starts when you use an AI feature and frees the memory after five minutes without use. Models come from Hugging Face, are checked when they arrive, and stay on your computer until you delete them.
 
-With **Automatic**, TypeToTeX uses a model you downloaded in Settings, or else [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) if one is running with a model. You can also enter the address of another server on this computer that speaks OpenAI's protocol. On Intel Macs, use one of these or, where the window can use the graphics card (WebGPU), a smaller model that runs in the window. Addresses on other computers and Ollama's cloud models are never used.
+#### Any other open model
+
+With a stronger computer you can use larger models, as large as it can hold. Choose **Use** beside any model in **Settings › AI**:
+
+- **From Ollama or LM Studio.** When [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) is running, its models are listed with their size and whether they can look at pictures. You can also have Ollama download another one from there, by its name.
+- **From a file.** The built-in engine runs model files in the GGUF format, such as the ones on Hugging Face. Pick one with **Choose a file…**. It stays where it is. If the model comes with a vision file (`mmproj`), keep it in the same folder, and the model can look at pictures too. For a model split into parts, pick any of them.
+
+If the model you use for writing can't look at pictures, another one on your computer that can is used for those.
+
+With **Automatic**, TypeToTeX uses a built-in model you downloaded, or else Ollama or LM Studio if one is running with a model. You can also enter the address of another server on this computer that speaks OpenAI's protocol. On Intel Macs, use one of these or, where the window can use the graphics card (WebGPU), a smaller model that runs in the window. Addresses on other computers and Ollama's cloud models are never used.
 
 The Chrome extension uses the same built-in models through the app, and can also use Chrome's own.
 
