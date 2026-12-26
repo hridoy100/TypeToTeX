@@ -93,9 +93,9 @@ export function trackedChanges(app: { picked: (id: string) => void; describe: (i
       },
     }),
     EditorView.baseTheme({
-      ".cm-added": { color: "var(--by)", background: "color-mix(in srgb, var(--by) 13%, transparent)", borderBottom: "1.5px solid var(--by)" },
+      ".cm-added": { color: "color-mix(in srgb, var(--by) 65%, var(--ink))", background: "color-mix(in srgb, var(--by) 13%, transparent)", borderBottom: "1.5px solid var(--by)" },
       ".cm-added *": { color: "inherit !important" },
-      ".cm-removed": { color: "var(--by)", textDecoration: "line-through", opacity: "0.75", cursor: "pointer", background: "color-mix(in srgb, var(--by) 8%, transparent)" },
+      ".cm-removed": { color: "color-mix(in srgb, var(--by) 65%, var(--ink))", textDecoration: "line-through", opacity: "0.75", cursor: "pointer", background: "color-mix(in srgb, var(--by) 8%, transparent)" },
       ".cm-tooltip:has(.cm-change-card), .cm-tooltip.cm-change-card": { padding: "0", boxShadow: "0 3px 12px rgb(0 0 0 / 0.16)" },
       ".cm-change-card": { display: "flex", alignItems: "center", gap: "6px", padding: "5px 6px 5px 10px !important", font: "12px var(--font-ui)" },
       ".cm-change-card span": { marginRight: "6px", color: "var(--ink-soft)" },

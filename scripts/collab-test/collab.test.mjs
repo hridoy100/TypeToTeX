@@ -265,3 +265,47 @@ test("someone who only views follows along without copies of their own", async (
   assert.deepEqual([r.downloaded, r.setAside], [["main.tex"], []]);
   assert.equal(await bob.read("main.tex"), github.read("main.tex"));
 });
+
+const CHANGES = ".typetotex/changes.json";
+const suggestion = (id, author) => ({ id, author, kind: "insert", at: 1, from: 0, to: 1, line: 1, quote: "x", text: "", before: "", after: "", n: 0 });
+const book = (marks, settled = []) => JSON.stringify({ files: { "main.tex": marks }, settled });
+
+test("suggested changes from two people combine, and decisions reach everyone", async (t) => {
+  const { github, ann, bob } = await shared(t);
+  await ann.call("write_file", { path: CHANGES, contents: book([suggestion("a", "ann")]) });
+  await ann.sync();
+  await bob.call("write_file", { path: CHANGES, contents: book([suggestion("b", "bob")]) });
+  assert.deepEqual((await bob.sync()).conflicts, []);
+  await ann.sync();
+  const ids = async (p) => JSON.parse(await p.read(CHANGES)).files["main.tex"].map((m) => m.id).sort();
+  assert.deepEqual([await ids(ann), await ids(bob)], [["a", "b"], ["a", "b"]]);
+  // Ann decides on one while bob adds another.
+  await ann.call("write_file", { path: CHANGES, contents: book([suggestion("b", "bob")], ["a"]) });
+  await ann.sync();
+  await bob.call("write_file", { path: CHANGES, contents: book([suggestion("a", "ann"), suggestion("b", "bob"), suggestion("c", "bob")]) });
+  await bob.sync();
+  await ann.sync();
+  assert.deepEqual([await ids(ann), await ids(bob)], [["b", "c"], ["b", "c"]]);
+  assert.deepEqual(JSON.parse(github.read(CHANGES)).settled, ["a"]);
+});
+
+test("history: who changed what, and a way back", async (t) => {
+  const { ann, bob } = await shared(t);
+  await bob.edit("main.tex", (s) => s.replace("Light", "White light"));
+  await bob.sync();
+  await ann.sync();
+  const [last, first] = await ann.collab("history", { page: 1 });
+  assert.deepEqual([last.title, last.people, last.parent], ["Update main.tex", ["bob"], first.sha]);
+  const [change, ...others] = await ann.collab("version_changes", { sha: last.sha, parent: last.parent });
+  assert.deepEqual([change.path, others], ["main.tex", []]);
+  assert.equal(await ann.collab("blob_text", { id: change.before }), PAPER);
+  assert.match(await ann.collab("blob_text", { id: change.after }), /White light/);
+  assert.deepEqual(await ann.collab("since_version", { sha: last.sha }), []);
+  // Files added here since then count too, before they are synced.
+  await ann.call("write_file", { path: "new.tex", contents: "new" });
+  const since = await ann.collab("since_version", { sha: first.sha });
+  assert.deepEqual(since.map((d) => [d.path, !!d.before, !!d.after]), [["main.tex", true, true], ["new.tex", false, true]]);
+  await ann.collab("restore_file", { path: "main.tex", id: since[0].before });
+  assert.equal(await ann.read("main.tex"), PAPER);
+  await assert.rejects(ann.collab("restore_file", { path: ".git/config", id: since[0].before }), /doesn't sync/);
+});

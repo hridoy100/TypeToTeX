@@ -37,7 +37,7 @@
     try {
       const next = await api.history(page + 1);
       page++;
-      versions = [...versions, ...next];
+      versions = [...versions, ...next.filter((v) => v.title !== "Update suggested changes")];
       more = next.length === 50;
     } catch (e) {
       error = String(e);

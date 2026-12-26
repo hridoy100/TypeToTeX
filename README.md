@@ -52,8 +52,11 @@ https://github.com/user-attachments/assets/ca43a917-0dc4-4a48-bbcd-b6b9952029ea
 - **Word suggestions.** Words from your project and common academic ones appear as you type; Tab takes the first. Needs no AI model.
 - **Command palette.** Ctrl+K finds any action or file.
 - **Your folders, your files.** Open any folder as a project. Nothing is copied or uploaded unless you link it to GitHub. Build output goes in a hidden `.typetotex` folder.
+- **Type together, live.** Open a shared project at the same time as a co-author and you both edit the same file, with their cursor and name in the text. Your computers connect to each other directly, so there is no TypeToTeX server and nothing to set up beyond GitHub.
 - **Work together through GitHub.** Link a project to a repository and it keeps itself in sync: your saves go up within seconds, your co-authors' come down. Edits to different lines are combined; if two people change the same lines, you see both versions side by side and choose. No git install needed.
 - **Review and comment.** Select text and press Comment. Co-authors reply and resolve in the Review panel, or on GitHub, where each thread is an issue.
+- **Track changes.** Switch from Editing to Reviewing and what you type becomes a suggestion in your colour. Accept or reject each one in the text or in the Review panel.
+- **History.** See every version of a shared project, who changed what in it, and bring back a file or the whole project.
 - **Share with roles.** Invite people by GitHub username as *Can edit*, *Can comment* or *Can view*, and see who is in which file.
 - **Drag and drop, or upload.** Drop files or folders from Finder or Explorer onto the file tree, or right-click a folder and pick Upload files or Upload folder. Drag inside the tree to move things. Changes made outside TypeToTeX (another editor, git) show up by themselves.
 - **Also in Chrome.** Prefer a browser tab? The [Chrome extension](#chrome-extension) is the same editor in Chrome, Brave or Edge. It compiles with your local TeX through the TypeToTeX app, so nothing is uploaded.
@@ -294,6 +297,9 @@ src/                    interface
   lib/api.ts            typed calls into the backend
   lib/store.svelte.ts   app state
   lib/editor/           editor setup, LaTeX mode, autocomplete, formatting
+  lib/together/         live editing: shared documents, cursors
+  lib/suggest/          track changes: suggestions, accepting and rejecting them
+  lib/history/          earlier versions of a project
   lib/components/       command bar, file tree, PDF viewer, dialogs
 src-tauri/src/          backend
   workspace.rs          project folder access, confined to the project root
@@ -308,6 +314,8 @@ src-tauri/src/          backend
   sync.rs               two-way GitHub sync plan (no git needed)
   merge.rs              combining two people's edits, line by line
   collab.rs             sharing, roles, who is here
+  p2p.rs                direct, encrypted connections between co-authors
+  suggest.rs            combining two copies of the suggested changes
   review.rs             review comments, kept as GitHub issues
   github.rs             GitHub sign-in and REST client
   templates.rs          starter projects

@@ -284,7 +284,9 @@
       annotations: Transaction.addToHistory.of(app.diskReload.undo === true),
       filter: false,
     });
+    // Their places are those in the new text, and may have been shown on the old one.
     showComments();
+    showMarks();
   });
 
   $effect(() => {

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Live editing: when you and a co-author have the same shared project open, you type in the same file together. You see their words as they type, and their cursor with their name. Click a co-author at the top to go to where they are.
+  - It works for projects linked to GitHub with Sync automatically on. Your computers connect to each other directly and encrypted, or through a public relay that can't read the text. Turn it off with Live editing in the GitHub window.
+  - Undo only takes back your own edits. If someone drops out, their work is combined when they come back.
+  - Everyone needs this version. Co-authors on an older one still sync through GitHub as before.
+- Track changes: switch from Editing to Reviewing above the editor (Ctrl+Shift+A), and what you type and delete becomes a suggestion in your colour. Accept or reject suggestions in the text or in the Review panel, one by one or a whole file. Works in projects without GitHub too.
+- History (the clock at the top): every version of a project on GitHub, who changed what, how it compares with now, and buttons to restore one file or the whole project.
 - Live preview: the PDF follows while you type, before you save. Turn it on with the Live button above the PDF, in the Compile menu or in Settings. It is off by default, and compiling works as before.
   - TeX is started ahead of time and waits at the paragraph you're typing, so only a few pages are typeset for each change. Page numbers, references and the pages after that catch up when you pause.
   - Half-typed commands don't break it: open braces, formulas and environments are closed for the preview only, and a passage that doesn't work yet stays as it last worked. Your file isn't changed or saved. Mistakes are counted under the editor once you pause, without sounds or pop-ups.
