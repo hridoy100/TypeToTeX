@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import Sheet from "./Sheet.svelte";
   import AiSettings from "./AiSettings.svelte";
   import { app } from "../store.svelte";
@@ -10,6 +11,7 @@
   import { preview } from "../sounds";
   import { reader, SPEEDS } from "../voice/reader.svelte";
   import { english, voices, type Voice } from "../voice/speaker";
+  import { heart, HEART } from "../voice/heart.svelte";
   import { KEYBOARDS, keyboardById } from "../keyboards";
 
   const SOUNDS = [
@@ -28,9 +30,33 @@
   // The voices of this computer, looked for when they are first shown.
   let found = $state.raw<Voice[] | null>(null);
   let usual = $state("");
+  const lookForVoices = async () => {
+    found = await voices();
+    usual = (await reader.voice())?.name ?? "";
+  };
   $effect(() => {
-    if (open && section === "Sounds") void voices().then(async (v) => { found = v; usual = (await reader.voice())?.name ?? ""; });
+    if (open && section === "Sounds") void untrack(lookForVoices);
   });
+  let heartTrouble = $state("");
+  async function getHeart() {
+    heartTrouble = "";
+    try {
+      await heart.download();
+      await app.updateSettings({ readVoice: HEART.id });
+    } catch (e) {
+      // Stopped by the user: what arrived is kept, and the button says so.
+      if (!/was stopped/.test(String(e))) heartTrouble = e instanceof Error ? e.message : String(e);
+    }
+    await lookForVoices();
+  }
+  async function deleteHeart() {
+    if (app.settings.readVoice === HEART.id) {
+      reader.stop();
+      await app.updateSettings({ readVoice: "" });
+    }
+    await heart.delete().catch((e) => (heartTrouble = String(e)));
+    await lookForVoices();
+  }
   const groups = $derived([["English", found?.filter(english) ?? []], ["Other languages", found?.filter((v) => !english(v)) ?? []]] as Array<[string, Voice[]]>);
 
   const updateStatus = $derived(
@@ -135,9 +161,20 @@
       onchange={() => preview("success")} />
   </div>
   <h3>Read aloud</h3>
-  <p class="note">Ctrl+Alt+R reads the selection, or your paper from the cursor, with formulas in words. It uses your computer's own voices, so nothing leaves it.</p>
+  <p class="note">Ctrl+Alt+R reads the selection, or your paper from the cursor, with formulas in words. The voices run on your computer, so your text never leaves it.</p>
+  {#if heart.status}
+    <div class="row">
+      <span class="lab">Heart, a natural voice<small>{heart.status.ready ? "Runs on your computer, offline." : `American English. Downloads ${Math.round(heart.size / 1e6)} MB once, then runs on your computer, offline.`}</small>
+        {#if heart.arrived !== null}<span class="load" role="progressbar" aria-label="Downloading Heart" aria-valuenow={Math.round((100 * heart.arrived) / heart.size)} aria-valuemin="0" aria-valuemax="100"><span style:width="{(100 * heart.arrived) / heart.size}%"></span></span><small>{Math.round(heart.arrived / 1e6)} of {Math.round(heart.size / 1e6)} MB</small>{/if}
+        {#if heartTrouble}<small class="bad" role="alert">{heartTrouble}</small>{/if}
+      </span>
+      {#if heart.arrived !== null}<button class="btn" onclick={() => heart.stopDownload()} aria-label="Stop downloading Heart">Stop</button>
+      {:else if heart.status.ready}<button class="btn" onclick={deleteHeart} aria-label="Delete the Heart voice">Delete</button>
+      {:else}<button class="btn" onclick={getHeart} aria-label="Download the Heart voice">{heart.status.stored ? "Go on downloading" : "Download"}</button>{/if}
+    </div>
+  {/if}
   {#if found && !found.length}
-    <p class="note" role="status">No voice was found on this computer. Add one in your system's speech settings. On Linux, install speech-dispatcher and espeak-ng.</p>
+    <p class="note" role="status">No voice was found on this computer. {heart.status ? "Download Heart, or add" : "Add"} one in your system's speech settings. On Linux, install speech-dispatcher and espeak-ng.</p>
   {:else}
     <div class="row">
       <label class="lab" for="readVoice">Voice<small>Formulas are said in English.</small></label>
@@ -263,6 +300,9 @@
   .try { font-size: 11px; padding: 3px 8px; color: var(--ink-faint); }
   .try:hover { color: var(--accent); }
   input[type="range"] { accent-color: var(--accent); width: 160px; }
+  .load { display: block; height: 4px; margin-top: 6px; border-radius: 2px; background: var(--rule); overflow: hidden; }
+  .load span { display: block; height: 100%; background: var(--accent); }
+  .bad { color: var(--danger); }
   .note { font-size: 12px; color: var(--ink-faint); margin: 2px 0 8px; }
   .note code { font: 11px var(--font-mono); }
 </style>

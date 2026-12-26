@@ -1,13 +1,14 @@
 // The computer's own voices: free, and they work offline. The window's speech synthesis has
 // them on Windows and macOS; on Linux the app asks the system's speech service.
 import { api } from "../api";
+import { heart, HEART } from "./heart.svelte";
 
 export interface Voice {
   id: string;
   name: string;
   language: string;
-  /** Whether the window speaks it, or the app. */
-  by: "window" | "app";
+  /** Whether the window speaks it, the system's speech service, or the voice that was downloaded. */
+  by: "window" | "system" | "heart";
   usual: boolean;
 }
 
@@ -52,19 +53,21 @@ async function windowVoices(): Promise<SpeechSynthesisVoice[]> {
 
 let found: Promise<Voice[]> | null = null;
 
-export function voices(): Promise<Voice[]> {
-  return (found ??= look().then((list) => {
+export async function voices(): Promise<Voice[]> {
+  const own = (found ??= look().then((list) => {
     // None: look again next time, after one is installed.
     if (!list.length) found = null;
     return list;
   }));
+  const ready = await heart.look().catch(() => false);
+  return [...(ready ? [HEART] : []), ...(await own)];
 }
 
 async function look(): Promise<Voice[]> {
   const own = offered(await windowVoices());
   if (own.length) return own;
   const system = await api.voiceList().catch(() => []);
-  const list = system.map((v): Voice => ({ id: v.name, name: v.name, language: v.language, by: "app", usual: false }));
+  const list = system.map((v): Voice => ({ id: v.name, name: v.name, language: v.language, by: "system", usual: false }));
   return list.sort((a, b) => Number(english(b)) - Number(english(a)));
 }
 
@@ -75,7 +78,8 @@ let hushed = 0;
 
 /** Say it, and answer when it's said: false if it was stopped on the way. */
 export async function speak(text: string, voice: Voice, speed: number): Promise<boolean> {
-  if (voice.by === "app") return api.voiceSpeak(text, voice.id, voice.language, speed);
+  if (voice.by === "system") return api.voiceSpeak(text, voice.id, voice.language, speed);
+  if (voice.by === "heart") return heart.speak(text, speed);
   const s = synth()!;
   // Speaking right after a cancel is lost in some browsers.
   const wait = 60 - (Date.now() - hushed);
@@ -112,7 +116,13 @@ export async function speak(text: string, voice: Voice, speed: number): Promise<
   });
 }
 
+/** What comes next, for a voice that needs a moment to work it out. */
+export function prepare(text: string, voice: Voice, speed: number) {
+  if (voice.by === "heart") heart.prepare(text, speed);
+}
+
 export function hush() {
+  heart.hush();
   const was = current;
   current = null;
   if (was) {

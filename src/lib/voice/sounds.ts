@@ -1,0 +1,42 @@
+// Text as the sounds Heart is made to say. misaki-js does the work: the dictionaries and
+// rules that Heart's makers wrote for it, in JavaScript.
+import { createEnglishG2P } from "misaki-js";
+
+/** Names that no dictionary has, spelled as words that sound like them. */
+const NAMES: Record<string, string> = { TypeToTeX: "type to tech", LaTeX: "lay tech", BibTeX: "bib tech", TeX: "tech" };
+const NAMED = /\b(?:TypeToTeX|LaTeX|BibTeX|TeX)\b/g;
+
+/** The variable, not the article: "a plus b". */
+const LETTER_A = /\b[Aa](?= (?:sub|squared|cubed|plus|minus|equals|times|over|prime|transpose|superscript|hat|bar|raised|to the \S+ power|is (?:less|greater))\b)/g;
+
+export type Sounds = (text: string) => string;
+
+export async function loadSounds(file: (name: string) => Promise<ArrayBuffer>): Promise<Sounds> {
+  const json = async (name: string) => JSON.parse(new TextDecoder().decode(await file(name)));
+  const sounds = await createEnglishG2P({ json, binary: file })("us");
+  return (text) => sounds(text.replace(NAMED, (n) => NAMES[n]).replace(LETTER_A, "eh"));
+}
+
+/** About ten seconds: said in one go, and quick enough to work out. */
+const PIECE = 160;
+const LONGEST = 500;
+
+/** Sounds in pieces, cut where a speaker would breathe. The first comes soonest, so it's the shortest. */
+export function pieces(sounds: string): string[] {
+  const out: string[] = [];
+  let rest = sounds.trim();
+  while (rest.length > PIECE * 1.5) {
+    // After a mark near the wanted length, else between words.
+    const marks = [...rest.slice(0, LONGEST).matchAll(/[;:,.!?—…]\s/g)].map((m) => m.index + 1).filter((i) => i > 40 && rest.length - i > 25);
+    const near = (list: number[]) => list.reduce<number | null>((best, i) => (best === null || Math.abs(i - PIECE) < Math.abs(best - PIECE) ? i : best), null);
+    let cut = near(marks);
+    if (cut === null || cut > PIECE * 2) cut = near([...rest.slice(0, PIECE * 2).matchAll(/\s/g)].map((m) => m.index)) ?? PIECE * 2;
+    out.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) out.push(rest);
+  return out;
+}
+
+/** The numbers the model knows sounds by, with a silence at each end. */
+export const tokens = (sounds: string, known: Record<string, number>) => [0, ...[...sounds].map((c) => known[c]).filter((n) => n !== undefined), 0];

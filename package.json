@@ -41,6 +41,7 @@
     "@tauri-apps/plugin-opener": "^2.7.3",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
+    "misaki-js": "^0.2.0",
     "pdfjs-dist": "^6.5.438",
     "speech-rule-engine": "^4.1.6",
     "temml": "^0.14.1",
