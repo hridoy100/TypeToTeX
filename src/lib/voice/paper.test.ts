@@ -125,5 +125,16 @@ describe("the paper", () => {
 
 it("reads an answer without its Markdown", () => {
   expect(answerPieces("**Yes**, it's 95% [1]. The loss is $\\hat{y} - y$.\n\n- First\n- `b`\n\n```latex\nx\n```\n\n| A | B |\n|---|---|\n| q | 5 |").map((p) => p.text(formula)))
-    .toEqual(["Yes, it's 95%.", "The loss is y hat minus y.", "First", "b", "A block of LaTeX, not read.", "1 row and 2 columns.", "q. B: 5."]);
+    .toEqual(["Yes, it's 95%.", "The loss is y hat minus y.", "First", "b", "x", "1 row and 2 columns.", "q. B: 5."]);
 });
+
+it.each([
+  ["Add `\\usepackage{booktabs}` first, then `x_i`.", ["Add backslash usepackage booktabs first, then x underscore i."]],
+  ["The loss is\n\\[\n E = mc^2\n\\]\nand\n$$\nx^2\n$$", ["The loss is", "E equals m c squared", "and", "x squared"]],
+  ["$$\\begin{aligned} a &= b \\\\ c &= d \\end{aligned}$$", ["2 lines. Line 1: a equals b. Line 2: c equals d"]],
+  ["It costs $5 and $10, or 50% of $x$.", ["It costs 5 dollars and 10 dollars, or 50% of x."]],
+  ["1. **Load** it.\n2) _Compile_ again 🙂", ["1: Load it.", "2: Compile again"]],
+  ["See [the docs](https://ctan.org/pkg/x) or https://ctan.org/pkg/a_b.", ["See the docs or a link to ctan.org."]],
+  ["From 10^-3, with α = 0.5 and 5 μs.", ["From 10 to the negative 3 power, with alpha equals 0.5 and 5 microseconds."]],
+  ["```latex\n\\usepackage{a}\n\\usepackage{b}\n```", ["A block of LaTeX, not read."]],
+])("reads all that an answer says: %j", (markdown, said) => expect(answerPieces(markdown).map((p) => p.text(formula))).toEqual(said));

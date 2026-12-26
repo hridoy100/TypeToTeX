@@ -1,8 +1,8 @@
 <script lang="ts">
   // Chat: questions about the document, and answers whose LaTeX can be put into it.
-  import { tick, untrack } from "svelte";
+  import { tick } from "svelte";
   import { app } from "../store.svelte";
-  import { chat, placeIn, type Message, type Scope } from "../chat/chat.svelte";
+  import { chat, placeIn, withCare, type Message, type Scope } from "../chat/chat.svelte";
   import type { TableData } from "../project/map";
   import { fits, inline, partsOf } from "../chat/chat";
   import { reader } from "../voice/reader.svelte";
@@ -42,15 +42,6 @@
   $effect(() => {
     void [chat.messages.length, chat.messages.at(-1)?.text, chat.run.phase];
     if (follow) void tick().then(() => list?.scrollTo({ top: list.scrollHeight }));
-  });
-
-  // Read each new answer aloud, for those who asked for it in Settings.
-  let heard = chat.announced;
-  $effect(() => {
-    if (chat.announced === heard) return;
-    heard = chat.announced;
-    const text = chat.messages.at(-1)?.text;
-    if (heard && text && untrack(() => app.settings.readAnswers)) void untrack(() => reader.answer(text));
   });
 
   function send(question?: string) {
@@ -130,7 +121,7 @@
             {/if}
           {/each}
           {#if m.text.trim() && !(answering && i === chat.messages.length - 1)}
-            <button class="listen" onclick={() => reader.answer(m.care ? `${m.text}\n\nNote: ${m.care}` : m.text)}><Icon name="speaker" size={14} />Read aloud</button>
+            <button class="listen" onclick={() => reader.answer(withCare(m))}><Icon name="speaker" size={14} />Read aloud</button>
           {/if}
           {#if m.care}<p class="care">{m.care}</p>{/if}
           {#if m.sources?.length}{@render places(m)}{/if}

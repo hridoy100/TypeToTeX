@@ -143,14 +143,41 @@ export function selected(pieces: Piece[], files: Record<string, string>, main: s
   return [...cut(from, whole[0].place!.from), ...inside.filter((p) => whole.includes(p)), ...cut(whole.at(-1)!.place!.to, to)];
 }
 
+const SIGNS: Record<string, string> = { "\\": "backslash", _: "underscore", $: "dollar", "^": "caret", "&": "ampersand", "%": "percent", "#": "hash", "~": "tilde" };
+/** Code as someone would tell it to you: "backslash usepackage booktabs". */
+const codeSpeech = (code: string) => code.replace(/[\\_$^&%#~]/g, (c) => ` ${SIGNS[c]} `).replace(/[{}[\]]+/g, " ").replace(/\s+/g, " ").trim();
+
+/** Code and formulas in a line of Markdown. Prices such as $5 and $10 are no formula. */
+const HELD = /(`[^`]+`|\$\$.*?\$\$|\\\[.*?\\\]|\\\(.*?\\\)|(?<!\\)\$(?=[^\s$])(?:\\.|[^$\\])*?(?<=\S)\$(?!\d))/;
+const RAISED = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+
+/** A line of Markdown as LaTeX. */
+function fromMarkdown(line: string): string {
+  return line.replace(/^\s*(?:>\s*)*(?:(?:#+|[-*•])\s+)?/, "").replace(/^(\d+)[.)]\s+/, "$1: ").split(HELD).map((t, i) => {
+    if (i % 2) return t[0] === "`" ? codeSpeech(t.slice(1, -1)) : t;
+    return t
+      .replace(/!?\[([^\]]+)\]\((?:https?:|\/|#)[^)\s]*\)/g, "$1")
+      .replace(/\s*\[\d+\]/g, "").replace(/\*\*|__|`/g, "")
+      .replace(/(^|[^\w*])\*([^\s*][^*]*)\*(?!\w)/g, "$1$2").replace(/(^|[^\w\\])_([^\s_][^_]*)_(?!\w)/g, "$1$2")
+      .replace(/\p{Extended_Pictographic}\uFE0F?/gu, "")
+      .replace(/(?<!\\)[%&#_$]/g, "\\$&")
+      .replace(/https?:\/\/[^\s)\]}>]*[^\s)\]}>.,;:!?]/g, "\\url{$&}")
+      .replace(/(\d)([⁻]?)([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (_m, n: string, minus: string, up: string) => `${n}^${minus && "-"}${[...up].map((c) => RAISED.indexOf(c)).join("")}`)
+      .replace(/\b(\d+)\^\{?([-−]?\d+)\}?/g, "$$$1^{$2}$$");
+  }).join("");
+}
+
 /** An answer of the AI, which is Markdown with LaTeX in it. */
 export function answerPieces(markdown: string): Piece[] {
   const out: Piece[] = [];
   for (const part of partsOf(markdown)) {
     if (part.kind === "table") for (const text of tableSpeech(part.table)) out.push({ text: () => text, place: null });
-    else if (part.kind === "code") out.push({ text: () => "A block of LaTeX, not read.", place: null });
-    else for (const line of part.text.split("\n")) {
-      const latex = line.replace(/^\s*(?:#+|[-*•])\s+/, "").replace(/\s*\[\d+\]/g, "").replace(/\*\*|`/g, "").replace(/(^|[^\w*])\*([^\s*][^*]*)\*(?!\w)/g, "$1$2").replace(/(^|[^\\])([%&#_])(?![^$]*\$(?:[^$]*\$[^$]*\$)*[^$]*$)/g, "$1\\$2");
+    else if (part.kind === "code") {
+      const code = part.text.trim();
+      const text = /\n/.test(code) || code.length > 120 || !says(code) ? "A block of LaTeX, not read." : codeSpeech(code);
+      out.push({ text: () => text, place: null });
+    } else for (const line of part.text.replace(/\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]/g, (m) => m.replace(/\s*\n\s*/g, " ")).split("\n")) {
+      const latex = fromMarkdown(line);
       for (const s of sentences(latex)) {
         const own = latex.slice(s.from, s.to);
         if (says(own)) out.push({ text: (formula) => speech(own, { formula }), place: null });

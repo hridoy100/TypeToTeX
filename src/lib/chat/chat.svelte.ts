@@ -55,6 +55,9 @@ type Plan =
 /** Where a source is, in words. */
 export const placeIn = (s: Source) => (viewKind(s.file) ? s.file : `${s.file}, line ${s.line}`);
 
+/** An answer with what to be careful about, to read aloud. */
+export const withCare = (m: Message) => (m.care ? `${m.text}\n\nNote: ${m.care}` : m.text);
+
 class Chat {
   messages = $state<Message[]>([]);
   draft = $state("");
