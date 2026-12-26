@@ -1,4 +1,4 @@
-// "Improve writing" and "Ask AI", above selected text.
+// "Improve writing", "Draw it" and "Ask AI", above selected text.
 import { StateEffect, StateField, type EditorState } from "@codemirror/state";
 import { EditorView, ViewPlugin, showTooltip, type Tooltip, type ViewUpdate } from "@codemirror/view";
 
@@ -7,6 +7,8 @@ export interface AiActions {
   enabled: () => boolean;
   /** Null when the text can't be changed, so there's nothing to improve. */
   write: () => (() => void) | null;
+  /** The same for a figure drawn from the text. */
+  draw: () => (() => void) | null;
   ask: () => void;
 }
 
@@ -14,8 +16,10 @@ function buttons(actions: AiActions): HTMLElement {
   const box = document.createElement("span");
   box.className = "cm-ai-buttons";
   const write = actions.write();
+  const draw = actions.draw();
   for (const [text, title, run] of [
     ...(write ? [["Improve writing", "Fix grammar, make it clearer or shorten it (Ctrl+Shift+G)", write] as const] : []),
+    ...(draw ? [["Draw it", "Draw a figure of what this describes (Ctrl+Shift+D)", draw] as const] : []),
     ["Ask AI", "Ask about it in the chat (Ctrl+Shift+E)", actions.ask] as const,
   ]) {
     const button = document.createElement("button");

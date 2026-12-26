@@ -18,6 +18,7 @@
   - Improve writing (Ctrl+Shift+G) corrects, clarifies or shortens the selected text or the current paragraph, change by change.
   - The rest of the sentence appears in grey when you pause. Tab accepts it.
   - Paste a picture into the editor to turn it into a LaTeX table or formula, or to insert the picture itself.
+  - Draw a figure (Ctrl+Shift+D): describe a diagram or a chart, or select a paragraph and press Draw it, look at the result, ask for changes and insert it as LaTeX you can edit. Charts only show values you gave.
   - Figures without a description for screen readers are listed with the problems, and Describe drafts one.
 - Words are suggested while you write, from your project first. Tab takes the first one.
 - Problems point at the line with the mistake more often, such as the `\begin` that is never closed.

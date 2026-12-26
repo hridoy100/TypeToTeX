@@ -30,6 +30,7 @@
   import { chat } from "../chat/chat.svelte";
   import { pictures } from "../pictures/pictures.svelte";
   import { writing } from "../writing/writing.svelte";
+  import { draw } from "../draw/draw.svelte";
   import { app } from "../store.svelte";
   import { viewKind } from "../paths";
   import { themeVariables } from "./themes";
@@ -122,7 +123,7 @@
         pick: (number) => collab.focus(number),
       }),
       access.of(app.canEdit ? [] : locked),
-      tex ? aiButtons({ enabled: aiOn, write: () => (app.canEdit ? () => void writing.open(path) : null), ask: () => chat.open() }) : [],
+      tex ? aiButtons({ enabled: aiOn, write: () => (app.canEdit ? () => void writing.open(path) : null), draw: () => (app.canEdit ? () => void draw.open(path) : null), ask: () => chat.open() }) : [],
       wordKeys,
       autocompletion({
         override: [
@@ -153,6 +154,7 @@
       Prec.high(keymap.of(["Mod-Shift-e", "Ctrl-Shift-e"].map((key) => ({ key, run: () => aiOn() && (chat.open(), true) })))),
       keymap.of([
         ...(tex ? [{ key: "Mod-Shift-g", run: () => aiOn() && app.canEdit && (void writing.open(path), true), preventDefault: true }] : []),
+        ...(tex ? [{ key: "Mod-Shift-d", run: () => aiOn() && app.canEdit && (void draw.open(path), true), preventDefault: true }] : []),
         { key: "Mod-Shift-a", run: () => app.canEdit && (suggest.setReviewing(!suggest.reviewing), true), preventDefault: true },
         { key: "Mod-s", run: () => (app.saveAndMaybeCompile(path), true), preventDefault: true },
         { key: "Mod-Enter", run: () => (app.compile(), true), preventDefault: true },

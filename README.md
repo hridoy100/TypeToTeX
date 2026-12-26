@@ -76,6 +76,7 @@ Every model runs on your computer, so your document stays there. Nothing is down
 - **Improve writing** (Ctrl+Shift+G). Fix the grammar of the selected text or the current paragraph, make it clearer or shorten it. Each change can be kept or left out; citations, references and math aren't touched.
 - **Sentence suggestions.** Pause after a space and the rest of the sentence appears in grey. Tab accepts, Ctrl+→ takes one word, Esc dismisses.
 - **Tables and formulas from pictures.** Paste a screenshot into the editor and get LaTeX to compare with the picture and correct before inserting it.
+- **Draw a figure** (Ctrl+Shift+D). Describe a diagram or a chart, or select a paragraph and press Draw it. You see it typeset, can ask for changes, and insert it as LaTeX (TikZ or pgfplots) that you can go on editing. Qwen3.5 4B or larger is best for this. The model decides what is in the figure; TypeToTeX places the parts, and refuses chart values that you didn't give.
 - **Figure descriptions.** Figures without a description for screen readers are listed with the problems, and Describe drafts one.
 
 ### Which model it uses

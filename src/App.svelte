@@ -22,10 +22,12 @@
   import { suggest } from "./lib/suggest/suggest.svelte";
   import PictureSheet from "./lib/components/PictureSheet.svelte";
   import WritingSheet from "./lib/components/WritingSheet.svelte";
+  import DrawSheet from "./lib/components/DrawSheet.svelte";
   import SuggestionsChip from "./lib/components/SuggestionsChip.svelte";
   import { pictures } from "./lib/pictures/pictures.svelte";
   import { chat } from "./lib/chat/chat.svelte";
   import { writing } from "./lib/writing/writing.svelte";
+  import { draw } from "./lib/draw/draw.svelte";
   import { aiOn } from "./lib/ai/on";
   import { assistant } from "./lib/ai/assistant.svelte";
   import { releaseModels } from "./lib/ai/models";
@@ -167,6 +169,7 @@
       if (app.active?.endsWith(".tex") && app.canEdit) {
         const path = app.active;
         if (aiOn()) list.push({ id: "writing", title: "Improve writing: fix grammar, make clearer or shorten", hint: "Ctrl ⇧ G", run: () => writing.open(path) });
+        if (aiOn()) list.push({ id: "draw", title: "Draw a figure: a diagram or chart from a description", hint: "Ctrl ⇧ D", run: () => draw.open(path) });
         list.push({ id: "picture", title: aiOn() ? "Table or formula from a picture" : "Insert a picture", run: () => pictures.open(path) });
       }
       if (app.active?.endsWith(".tex") && app.active !== app.mainFile) {
@@ -190,6 +193,7 @@
       chat.run.stop();
       suggestions.setup.stop();
       writing.close();
+      draw.close();
       assistant.clear();
       void releaseModels();
     });
@@ -453,7 +457,7 @@
 <ShareSheet bind:open={shareOpen} onGitHub={() => (githubOpen = true)} />
 <JoinSheet bind:open={joinOpen} onGitHub={() => (githubOpen = true)} />
 <PictureSheet />
-{#if aiOn()}<WritingSheet />{/if}
+{#if aiOn()}<WritingSheet /><DrawSheet />{/if}
 <ConflictSheet bind:open={conflictsOpen} />
 <HistorySheet bind:open={historyOpen} onGitHub={() => (githubOpen = true)} />
 <SettingsSheet bind:open={settingsOpen} onTexSetup={() => (texSetupOpen = true)} />
