@@ -96,6 +96,11 @@ describe("search", () => {
     expect(top("Who wrote Peeking Behind?")).toBe("Reference Wang and Li 2018");
     expect(top("quantum chemistry")).toBeNull();
   });
+  it("says what a short document is about, without an abstract or an introduction", () => {
+    const short = new Search(readProject({ "main.tex": "\\documentclass{article}\\begin{document}\\section{Setup}We grow tomatoes under blue light.\\end{document}" }, "main.tex"));
+    expect(short.gather("What is this document about?").map((p) => p.text).join()).toContain("tomatoes");
+    expect(short.gather("Who won the election?")).toEqual([]);
+  });
   it("follows references from the text to the table", () => {
     expect(search.gather("How slow are cold starts?").map((p) => p.name)).toEqual(expect.arrayContaining(["1 Introduction", "Table 1: Latency by scheduler"]));
   });

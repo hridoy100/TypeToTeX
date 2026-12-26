@@ -106,6 +106,11 @@ export class Search {
         if (o.passage.section === "Abstract" || /\b(?:conclusion|summary)/i.test(o.passage.section)) o.score += 18;
         else if (first && /\bintroduction/i.test(o.passage.section)) [o.score, first] = [o.score + 14, false];
       }
+      // Without an abstract, an introduction or a conclusion: how it begins, and what it has.
+      if (!out.some((o) => o.score > 0)) {
+        for (const o of out.filter((x) => x.passage.kind !== "overview" && x.passage.kind !== "reference").slice(0, 4)) o.score = 10;
+        for (const o of out) if (o.passage.kind === "overview") o.score = 9;
+      }
     }
     return out.filter((o) => o.score > 0).sort((a, b) => b.score - a.score);
   }
