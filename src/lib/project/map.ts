@@ -40,7 +40,16 @@ export interface ProjectMap {
   passages: Passage[];
   /** Which passage a label is in. */
   labels: Map<string, Passage>;
+  /** The LaTeX of each passage: a figure's is its caption. A paragraph's begins on the passage's line, without comments. */
+  source: Map<Passage, string>;
+  names: Names;
+  /** Every heading, and how many passages come before it. */
+  headings: Heading[];
+  /** The files the paper is made of. */
+  used: Set<string>;
 }
+
+export interface Heading { name: string; level: number; file: string; line: number; at: number }
 
 const TABLE_FLOAT = /^(?:table\*?|sidewaystable\*?|longtable|wraptable)$/;
 const EQUATION = /^(?:equation|align|gather|multline|eqnarray|flalign|alignat|displaymath)\*?$/;
@@ -142,7 +151,7 @@ export function readProject(all: Record<string, string>, main: string | null): P
   const passages: Passage[] = [];
   /** What each passage's text is made of, read once every number is known. */
   const raw = new Map<Passage, string>();
-  const headings: Array<{ name: string; level: number; file: string; line: number }> = [];
+  const headings: Heading[] = [];
   const counts = { figure: 0, table: 0, equation: 0 };
   const numbers = [0, 0, 0, 0, 0, 0];
   const visited = new Set<string>();
@@ -231,7 +240,7 @@ export function readProject(all: Record<string, string>, main: string | null): P
         const number = starred || level < first || level > 4 ? "" : numbers.slice(first, level + 1).map((n, k) => (k === 0 && appendix ? String.fromCharCode(64 + n) : n)).join(".");
         const readTitle = readable(head.title);
         if (level < 5) section = `${number ? `${number} ` : ""}${readTitle}`;
-        headings.push({ name: `${number ? `${number} ` : ""}${readTitle}`, level, file, line: i + 1 });
+        headings.push({ name: `${number ? `${number} ` : ""}${readTitle}`, level, file, line: i + 1, at: passages.length });
         const spoken = number ? `${chapters && level === 1 ? "Chapter" : "Section"} ${number}` : `"${readTitle}"`;
         const rest = lines.slice(i, i + 2).join("\n");
         for (const key of labelsIn(rest)) call(key, spoken);
@@ -393,5 +402,6 @@ export function readProject(all: Record<string, string>, main: string | null): P
       missing.length ? `Labels that are referred to but don't exist: ${missing.join(", ")}` : "",
     ].filter(Boolean).join("\n"),
   });
-  return { title, passages, labels };
+  // The overview came in front.
+  return { title, passages, labels, source: raw, names, headings: headings.map((h) => ({ ...h, at: h.at + 1 })), used };
 }

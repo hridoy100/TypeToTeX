@@ -46,6 +46,7 @@ https://github.com/user-attachments/assets/ca43a917-0dc4-4a48-bbcd-b6b9952029ea
 - **Live preview.** Turn on **Live** above the PDF and it follows while you type, before you save. Half-typed commands don't break it.
 - **Your layout.** The Layout menu in the top bar puts the editor and PDF side by side or one above the other, or shows just one of them. Drag the divider to resize; double-click it to split evenly.
 - **Jump between them.** Double-click the PDF to land on the source line. Press Ctrl+Alt+J to see the current line in the PDF.
+- **Read aloud** (Ctrl+Alt+R). Hear the selection, or your paper from the cursor on, with formulas in words, references by their number, tables row by row and figures with their description. The sentence being read is marked. It uses your computer's own voices, offline, and also reads the chat's answers. On Linux it needs Speech Dispatcher (`speech-dispatcher`) and a voice such as eSpeak NG.
 - **Readable errors.** Problems are listed under the editor in plain words. Click one to go to the line.
 - **Helpful editor.** LaTeX highlighting, autocomplete for about 250 commands (type `\textb` for `\textbf{}`), environments, packages, your own `\newcommand` macros, `\ref` labels, `\cite` keys and file names for `\input` and `\includegraphics`, Ctrl+B / I / M for bold, italic and math, find and replace, an outline of your headings.
 - **AI on your own computer.** Fix errors with changes TeX has checked, chat about your project, improve your writing, and turn pictures into tables and formulas. Your document never leaves your computer. See [AI features](#ai-features).
@@ -275,6 +276,7 @@ If the tab says TypeToTeX isn't connected, open the app once more (for example a
 | Alt \\ | Suggest the rest of the sentence now |
 | Ctrl/⌘ B / I / M | Bold, italic, inline math (press again to undo) |
 | Ctrl/⌘ Alt J | Show the current line in the PDF |
+| Ctrl/⌘ Alt R | Read aloud from the cursor, or the selection; again to pause (Esc stops) |
 | Ctrl/⌘ Alt 1 / 2 / 3 / 4 | Layout: editor only, side by side, stacked, PDF only |
 | Double-click PDF | Go to the source line |
 | Alt click (or Ctrl/⌘ click) | Add another cursor; click it again to remove it |
