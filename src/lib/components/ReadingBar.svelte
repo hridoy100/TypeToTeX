@@ -5,6 +5,8 @@
   import { nearest } from "../voice/paper";
   import Icon from "./Icon.svelte";
 
+  /** How wide the panel at the left is, to stay beside it: the chat has its Send button there. */
+  let { beside = 0 }: { beside?: number } = $props();
   const paused = $derived(reader.phase === "paused");
   let bar: HTMLElement | undefined = $state();
 
@@ -24,7 +26,7 @@
 </script>
 
 {#if reader.active}
-  <section class="bar" aria-label="Reading aloud" bind:this={bar}>
+  <section class="bar" aria-label="Reading aloud" style:--beside="{beside}px" bind:this={bar}>
     {#if reader.sections}<button aria-label="Previous section" title="Previous section" onclick={() => reader.skip(-1, "section")}><Icon name="section-back" /></button>{/if}
     <button aria-label="Previous sentence" title="Previous sentence" onclick={() => reader.skip(-1)}><Icon name="back" /></button>
     <button class="main" aria-label={paused ? "Go on reading" : "Pause"} title="{paused ? 'Go on reading' : 'Pause'} (Ctrl+Alt+R)" disabled={reader.phase === "loading"} onclick={() => reader.toggle()}><Icon name={paused ? "play-fill" : "pause"} /></button>
@@ -41,7 +43,7 @@
 
 <style>
   .bar {
-    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 50; width: min(760px, calc(100vw - 32px)); box-sizing: border-box;
+    position: fixed; left: calc(50% + var(--beside) / 2); bottom: 18px; transform: translateX(-50%); z-index: 50; width: min(760px, 100vw - 32px - var(--beside)); box-sizing: border-box;
     display: flex; align-items: center; gap: 4px; padding: 7px 9px; border: 1px solid var(--rule); border-radius: 12px;
     background: var(--paper-raised); color: var(--ink); box-shadow: 0 10px 34px rgb(0 0 0 / 0.2);
   }
@@ -54,4 +56,6 @@
   .main:disabled { opacity: 0.5; }
   .word { padding: 0 9px; font-size: 12px; }
   select { padding: 4px 2px; border: 1px solid var(--rule); border-radius: 7px; background: var(--paper-raised); color: var(--ink); font: 12px var(--font-ui); }
+  /* No room beside the panel: over it. */
+  @media (max-width: 900px) { .bar { left: 50%; width: calc(100vw - 32px); } }
 </style>
