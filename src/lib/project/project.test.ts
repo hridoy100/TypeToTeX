@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { declines, extremes, figureAsked, figurePrompt, followsUp, isShown, leansOn, lookReport, markdownTable, mixedUp, spoken, taskOf, unprinted, withTables } from "./figureAsk";
+import { asksOfFigure, declines, extremes, figureAsked, figurePrompt, followsUp, isShown, leansOn, lookReport, markdownTable, mixedUp, spoken, taskOf, unprinted, withTables } from "./figureAsk";
 import type { Passage } from "./map";
 import { aboutHere, askPrompt, checkAnswer } from "./answer";
 import { readProject } from "./map";
@@ -156,6 +156,10 @@ describe("figure questions", () => {
   it("knows a question that goes on about the same figure", () => {
     expect(["And the blue line?", "Which bar is highest?", "Why does it drop?", "Make a table of its data"].map(followsUp)).toEqual([true, true, true, true]);
     expect(["What dataset did we use?", "Shorten this paragraph", "How do I cite it in LaTeX?", "What is the paper about?"].map(followsUp)).toEqual([false, false, false, false]);
+  });
+  it("tells a request about a figure from one to write LaTeX", () => {
+    expect(["Make a table of the data in Figure 1", "Create it as a table from Fig. 2", "Describe Figure 1"].map(asksOfFigure)).toEqual([true, true, true]);
+    expect(["Make a table with three columns", "How do I make a table next to Figure 1?", "Write a caption for Figure 1"].map(asksOfFigure)).toEqual([false, false, false]);
   });
   it("knows a question that needs the one before it", () => {
     expect(["And the second?", "Why is that?", "And the green line?", "How does Ours end?"].map(leansOn)).toEqual([true, true, false, false]);

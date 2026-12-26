@@ -194,6 +194,9 @@ export function figureNamed(question: string, figures: Passage[]): Passage | nul
   return figures.find((f) => (n && f.name.match(/^Figure ([\dA-Z.]*\d)/)?.[1] === n) || (f.label && question.includes(f.label))) ?? null;
 }
 
+/** "Make a table of the data in Figure 1" asks about that figure, though it begins like a request to write LaTeX. */
+export const asksOfFigure = (question: string) => /\bfig(?:ure)?\.?\s*[A-Z]?\d/i.test(question) && taskOf(question) !== "answer" && !/^\W*how (?:do|can|should|would)\b/i.test(question);
+
 /** The figure a question names or is plainly about, given the search's best places. */
 export function figureAsked(question: string, found: Array<{ passage: Passage; score: number }>, figures: Passage[]): Passage | null {
   const named = figureNamed(question, figures);
