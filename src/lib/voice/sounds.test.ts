@@ -18,6 +18,12 @@ describe("sounds for Heart", () => {
     expect(sounds("Hello, world!")).toBe("həlˈO, wˈɜɹld!");
     expect(sounds("Written in LaTeX with TypeToTeX.")).toBe("ɹˈɪtn ɪn lˈA tˈɛk wɪð tˈIp tə tˈɛk.");
   });
+  it("says short forms and the keys of sources in full", () => {
+    expect(sounds("ours vs. theirs")).toBe(sounds("ours versus theirs"));
+    expect(sounds("cf. Smith")).toBe(sounds("compare Smith"));
+    expect(sounds("see vaswani2017.")).toBe(sounds("see vaswani 2017."));
+    expect(sounds("BERT")).toBe("bˈɜɹt");
+  });
   it("tells the variable a from the article", () => {
     expect(sounds("a plus b")).toBe("ˈA plˈʌs bˈi");
     expect(sounds("a dog")).toBe("ɐ dˈɔɡ");

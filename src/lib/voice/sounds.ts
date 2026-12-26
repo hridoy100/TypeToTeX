@@ -3,8 +3,14 @@
 import { createEnglishG2P } from "misaki-js";
 
 /** Names that no dictionary has, spelled as words that sound like them. */
-const NAMES: Record<string, string> = { TypeToTeX: "type to tech", LaTeX: "lay tech", BibTeX: "bib tech", TeX: "tech" };
-const NAMED = /\b(?:TypeToTeX|LaTeX|BibTeX|TeX)\b/g;
+const NAMES: Record<string, string> = { TypeToTeX: "type to tech", LaTeX: "lay tech", BibTeX: "bib tech", TeX: "tech", BERT: "Bert", ReLU: "ray loo" };
+const NAMED = /\b(?:TypeToTeX|LaTeX|BibTeX|TeX|BERT|ReLU)\b/g;
+
+/** Short forms that would be read as if they were words. */
+const SHORT: Array<[RegExp, string]> = [[/\bvs\.?(?=\s)/g, "versus"], [/\bcf\.(?=\s)/g, "compare"]];
+
+/** A key such as vaswani2017, of a source that isn't in the bibliography: its number would be lost. */
+const KEY = /\b([a-z]{3,})(\d{4}[a-z]?)\b/gi;
 
 /** The variable, not the article: "a plus b". */
 const LETTER_A = /\b[Aa](?= (?:sub|squared|cubed|plus|minus|equals|times|over|prime|transpose|superscript|hat|bar|raised|to the \S+ power|is (?:less|greater))\b)/g;
@@ -14,7 +20,10 @@ export type Sounds = (text: string) => string;
 export async function loadSounds(file: (name: string) => Promise<ArrayBuffer>): Promise<Sounds> {
   const json = async (name: string) => JSON.parse(new TextDecoder().decode(await file(name)));
   const sounds = await createEnglishG2P({ json, binary: file })("us");
-  return (text) => sounds(text.replace(NAMED, (n) => NAMES[n]).replace(LETTER_A, "eh"));
+  return (text) => {
+    const plain = SHORT.reduce((t, [short, long]) => t.replace(short, long), text);
+    return sounds(plain.replace(NAMED, (n) => NAMES[n]).replace(KEY, "$1 $2").replace(LETTER_A, "eh"));
+  };
 }
 
 /** About ten seconds: said in one go, and quick enough to work out. */
