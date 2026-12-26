@@ -127,7 +127,7 @@ function place(items: Rect[], links: Link[], along: "w" | "h"): Rect[] {
     column.forEach((r, i) => (r.v = at[i]));
   };
   for (const column of used) settle(column, () => 0);
-  for (let round = 0; round < 12; round++) {
+  for (let round = 0; round < 24; round++) {
     const order = round % 2 ? [...used].reverse() : used;
     for (const column of order) {
       const wish = new Map(column.map((r) => {
@@ -135,7 +135,7 @@ function place(items: Rect[], links: Link[], along: "w" | "h"): Rect[] {
         return [r, linked.length ? mean(linked.map((o) => o.v)) : r.v];
       }));
       // Keep the order while lining up in the last rounds, so it comes to rest.
-      if (round < 8) column.sort((a, b) => wish.get(a)! - wish.get(b)! || ids.indexOf(a.id) - ids.indexOf(b.id));
+      if (round < 12) column.sort((a, b) => wish.get(a)! - wish.get(b)! || ids.indexOf(a.id) - ids.indexOf(b.id));
       settle(column, (r) => wish.get(r)!);
     }
   }
@@ -325,7 +325,7 @@ export function layOut(d: Diagram, direction: "right" | "down", size: (b: Box) =
     if (twin) {
       const [near, far] = from.u <= to.u ? [from, to] : [to, from];
       const line = [at(near, "front"), at(far, "back")];
-      const level = Math.abs(near.v - far.v) < 0.01;
+      const level = Math.abs(near.v - far.v) < 0.15;
       const free = near.u + near.du / 2 < far.u - far.du / 2 && !all.some((r) => r !== from && r !== to && hits(line[0], line[1], r, 0.3));
       if (free) {
         const [there, back] = from === near ? [a, twin] : [twin, a];
