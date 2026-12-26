@@ -24,6 +24,10 @@ describe("sounds for Heart", () => {
     expect(sounds("see vaswani2017.")).toBe(sounds("see vaswani 2017."));
     expect(sounds("BERT")).toBe("bˈɜɹt");
   });
+  it("takes words apart that it would guess wrongly", () => {
+    expect(sounds("No pretraining")).toBe(sounds("No pre-training"));
+    expect(sounds("backslash usepackage booktabs")).toBe(sounds("backslash use package booktabs"));
+  });
   it("tells the variable a from the article", () => {
     expect(sounds("a plus b")).toBe("ˈA plˈʌs bˈi");
     expect(sounds("a dog")).toBe("ɐ dˈɔɡ");

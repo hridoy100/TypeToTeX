@@ -3,8 +3,15 @@
 import { createEnglishG2P } from "misaki-js";
 
 /** Names that no dictionary has, spelled as words that sound like them. */
-const NAMES: Record<string, string> = { TypeToTeX: "type to tech", LaTeX: "lay tech", BibTeX: "bib tech", TeX: "tech", BERT: "Bert", ReLU: "ray loo" };
-const NAMED = /\b(?:TypeToTeX|LaTeX|BibTeX|TeX|BERT|ReLU)\b/g;
+const NAMES: Record<string, string> = { TypeToTeX: "type to tech", LaTeX: "lay tech", BibTeX: "bib tech", TeX: "tech", BERT: "Bert", ReLU: "ray loo", ResNet: "rez net", PyTorch: "pie torch", CIFAR: "see far", GitHub: "git hub" };
+const NAMED = /\b(?:TypeToTeX|LaTeX|BibTeX|TeX|BERT|ReLU|ResNet|PyTorch|CIFAR|GitHub)\b/g;
+
+/** Words run together, which are guessed wrongly unless they're taken apart. */
+const JOINED: Array<[RegExp, string]> = [
+  [/\bpretrain/gi, "pre-train"], [/\bfinetun/gi, "fine-tun"], [/\bdenois/gi, "de-nois"], [/\bbackprop/gi, "back prop"],
+  [/\busepackage\b/g, "use package"], [/\bincludegraphics\b/g, "include graphics"], [/\bdocumentclass\b/g, "document class"], [/\b(top|mid|bottom)rule\b/g, "$1 rule"],
+  [/\btext(bf|it|tt|sc)\b/g, "text $1"], [/\bmake(title|label)\b/g, "make $1"], [/\bamsmath\b/g, "AMS math"], [/\bhyperref\b/g, "hyper ref"], [/\baddbibresource\b/g, "add bib resource"],
+];
 
 /** Short forms that would be read as if they were words. */
 const SHORT: Array<[RegExp, string]> = [[/\bvs\.?(?=\s)/g, "versus"], [/\bcf\.(?=\s)/g, "compare"]];
@@ -21,7 +28,7 @@ export async function loadSounds(file: (name: string) => Promise<ArrayBuffer>): 
   const json = async (name: string) => JSON.parse(new TextDecoder().decode(await file(name)));
   const sounds = await createEnglishG2P({ json, binary: file })("us");
   return (text) => {
-    const plain = SHORT.reduce((t, [short, long]) => t.replace(short, long), text);
+    const plain = [...SHORT, ...JOINED].reduce((t, [short, long]) => t.replace(short, long), text);
     return sounds(plain.replace(NAMED, (n) => NAMES[n]).replace(KEY, "$1 $2").replace(LETTER_A, "eh"));
   };
 }
