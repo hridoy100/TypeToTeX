@@ -477,7 +477,7 @@
   {/if}
 </div>
 
-<ReadingBar />
+<ReadingBar beside={app.project && railOpen ? 44 + (railTab === "chat" ? chatWidth : railWidth) : 0} />
 <Notices />
 <UpdateBanner />
 <CommandPalette bind:open={paletteOpen} {actions} />

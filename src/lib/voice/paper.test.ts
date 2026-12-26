@@ -130,6 +130,7 @@ it("reads an answer without its Markdown", () => {
 
 it.each([
   ["Add `\\usepackage{booktabs}` first, then `x_i`.", ["Add backslash usepackage booktabs first, then x underscore i."]],
+  ["Use `\\usepackage{a,b}`.", ["Use backslash usepackage a, b."]],
   ["The loss is\n\\[\n E = mc^2\n\\]\nand\n$$\nx^2\n$$", ["The loss is", "E equals m c squared", "and", "x squared"]],
   ["$$\\begin{aligned} a &= b \\\\ c &= d \\end{aligned}$$", ["2 lines. Line 1: a equals b. Line 2: c equals d"]],
   ["It costs $5 and $10, or 50% of $x$.", ["It costs 5 dollars and 10 dollars, or 50% of x."]],

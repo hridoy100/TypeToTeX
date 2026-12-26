@@ -145,7 +145,7 @@ export function selected(pieces: Piece[], files: Record<string, string>, main: s
 
 const SIGNS: Record<string, string> = { "\\": "backslash", _: "underscore", $: "dollar", "^": "caret", "&": "ampersand", "%": "percent", "#": "hash", "~": "tilde" };
 /** Code as someone would tell it to you: "backslash usepackage booktabs". */
-const codeSpeech = (code: string) => code.replace(/[\\_$^&%#~]/g, (c) => ` ${SIGNS[c]} `).replace(/[{}[\]]+/g, " ").replace(/\s+/g, " ").trim();
+const codeSpeech = (code: string) => code.replace(/,(?=\S)/g, ", ").replace(/[\\_$^&%#~]/g, (c) => ` ${SIGNS[c]} `).replace(/[{}[\]]+/g, " ").replace(/\s+/g, " ").trim();
 
 /** Code and formulas in a line of Markdown. Prices such as $5 and $10 are no formula. */
 const HELD = /(`[^`]+`|\$\$.*?\$\$|\\\[.*?\\\]|\\\(.*?\\\)|(?<!\\)\$(?=[^\s$])(?:\\.|[^$\\])*?(?<=\S)\$(?!\d))/;
