@@ -20,7 +20,9 @@
   - The rest of the sentence appears in grey when you pause. Tab accepts it.
   - Paste a picture into the editor to turn it into a LaTeX table or formula, or to insert the picture itself.
   - Draw a figure (Ctrl+Shift+D): describe a diagram or a chart, or select a paragraph and press Draw it, look at the result, ask for changes and insert it as LaTeX you can edit. Charts only show values you gave.
-  - Figures without a description for screen readers are listed with the problems, and Describe drafts one.
+  - Figures without a description for screen readers are listed with the problems, and Describe drafts one. Each picture of a figure gets its own where the document class expects that.
+  - Figures for blind and low-vision authors: press Ctrl+Shift+F to ask about the figure at the cursor or the open image. Have it described from the whole to the details, get a chart's data as a table, or check how it looks: words that are cut off, overlap or are too small are measured in PDF figures. Follow-up questions keep to the figure, and figures with several pictures and TikZ drawings are looked at whole.
+  - The command palette and dialogs work with screen readers: the chosen command is read out, and the keyboard stays in a dialog until you close it.
 - Words are suggested while you write, from your project first. Tab takes the first one.
 - Problems point at the line with the mistake more often, such as the `\begin` that is never closed.
 - On Linux, TypeToTeX no longer re-reads the project over and over while it is open.

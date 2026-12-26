@@ -7,8 +7,8 @@ import { aiOn, fixName } from "./on";
 import { applyProposal, fixable, isWholeDocument, lacksDocument, missingFile, preambleInputs, type Proposal, type Verdict } from "./fix";
 import { describeStep, modelStep, ruleFor, ruleStep, type FixJob } from "./engine";
 import { canSee, pickModel, pickVisionModel, type Model } from "./models";
-import { findFigures, isFigureNote, type Figure } from "../tex/figures";
-import { drawingOf, imageOf } from "./figureFiles";
+import { descriptionStyle, findFigures, isFigureNote, type Figure } from "../tex/figures";
+import { drawingOf, picturesOf, wordsIn } from "./figureFiles";
 
 export type FixPhase =
   | "starting"
@@ -229,7 +229,13 @@ class Assistant {
     const figure = findFigures(texts[d.file]).find((f) => f.begin === d.line);
     if (!figure) return this.set(key, { phase: "failed", message: "This figure has changed since the last compile. Compile again, then try." });
 
-    const { image, unreadable, words } = await imageOf(figure, main, texts[main], files);
+    // With alt=, each image gets a description of its own: the first one without, as describeEdit does.
+    const single = descriptionStyle(texts[main]) === "alt";
+    const lacking = figure.graphics.find((g) => !g.alt);
+    const { pictures, unreadable } = await picturesOf(single && lacking ? [lacking] : figure.graphics, main, texts[main], files);
+    const words = wordsIn(pictures);
+    const image = pictures.length > 0;
+    const part = single && figure.graphics.length > 1 ? lacking?.caption ?? `picture ${figure.graphics.indexOf(lacking!) + 1} of ${figure.graphics.length}` : null;
     const drawing = image ? null : await drawingOf(figure, main, files);
     if (!image && !drawing) {
       const message = unreadable
@@ -242,7 +248,7 @@ class Assistant {
     // A model that can see, if one is ready. Else, for a PDF with words in it, the usual text
     // model reading those words, so nothing big has to be downloaded. Else offer the download.
     let model = image ? await pickVisionModel(settings) : await pickModel(settings);
-    let showImage = image !== null;
+    let showImage = image;
     let note = "";
     if (image && model && !seeImage && words && !(await canSee(settings, model))) {
       const reader = await pickModel(settings);
@@ -268,7 +274,8 @@ class Assistant {
       signal,
       onPhase: (phase: "thinking" | "checking", attempt: number) => this.set(key, { phase, attempt }),
       onRejected: (why: string) => (problem = why),
-      image: look ? image : null,
+      images: look ? pictures.map((p) => p.image) : [],
+      part,
       drawing,
       words,
     });

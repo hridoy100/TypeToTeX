@@ -32,6 +32,10 @@ describe("cleanDescription", () => {
     expect(cleanDescription("```\nA bar chart.\n```")).toBe("A bar chart.");
   });
 
+  it("keeps what follows a percentage", () => {
+    expect(cleanDescription("Accuracy rises from 42% to 86\\% and then stays flat.")).toBe("Accuracy rises from 42% to 86% and then stays flat.");
+  });
+
   it("cuts a long answer at a sentence end", () => {
     const long = Array.from({ length: 30 }, (_, i) => `Sentence number ${i} is here.`).join(" ");
     const out = cleanDescription(long);
@@ -113,7 +117,7 @@ describe("describeStep", () => {
       asked,
       job: {
         target: note, mainFile: "main.tex", texts: { "main.tex": doc }, before: [note],
-        checkBuild: async () => after, image: null, drawing: findFigures(doc)[0].tikz,
+        checkBuild: async () => after, images: [], drawing: findFigures(doc)[0].tikz,
       },
       model: { chat: async (r: { user: string }) => (asked.push(r.user), replies.shift() ?? "") },
     };

@@ -32,6 +32,21 @@ describe("findFigures", () => {
     expect(b).toMatchObject({ env: "figure*", begin: 12, described: true, graphics: [{ line: 13, path: "fig/a.png", alt: false }] });
   });
 
+  it("tells a figure's own caption from those of its parts", () => {
+    const [f, g] = findFigures(acm(
+      "\\begin{figure}",
+      "  \\begin{subfigure}{3cm}\\includegraphics{a}\\caption{Left.}\\label{fig:a}\\end{subfigure}",
+      "  \\subfloat[Right.\\label{fig:b}]{\\includegraphics{b}}",
+      "  \\subcaptionbox{Below}[3cm]{\\includegraphics{c}}",
+      "  \\caption{All three.}\\label{fig:all}",
+      "\\end{figure}",
+      "\\begin{figure}\\includegraphics{d}\\caption{One.}\\end{figure}",
+    ));
+    expect(f).toMatchObject({ caption: "All three.", captionEnd: 7, label: "fig:all" });
+    expect(f.graphics.map((x) => x.caption)).toEqual(["Left.", "Right.", "Below"]);
+    expect(g.graphics[0].caption).toBeNull();
+  });
+
   it("notes ACM figures without \\Description, ignoring a commented-out one", () => {
     expect(descriptionStyle(source)).toBe("description");
     expect(figureNotes({ "main.tex": source }, "main.tex")).toEqual([

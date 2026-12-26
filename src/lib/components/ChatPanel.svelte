@@ -2,7 +2,8 @@
   // Chat: questions about the document, and answers whose LaTeX can be put into it.
   import { tick } from "svelte";
   import { app } from "../store.svelte";
-  import { chat, type Message, type Scope } from "../chat/chat.svelte";
+  import { chat, placeIn, type Message, type Scope } from "../chat/chat.svelte";
+  import type { TableData } from "../project/map";
   import { fits, inline, partsOf } from "../chat/chat";
   import ModelGate from "./ModelGate.svelte";
   import Icon from "./Icon.svelte";
@@ -12,7 +13,7 @@
   const context = $derived(chat.context);
   const answering = $derived(chat.run.phase === "working" && chat.messages.at(-1)?.role === "assistant");
   const ideas = $derived([
-    ...(chat.scope.startsWith("figure:") ? ["Describe it", "What does it show?", "What are the axes and their ranges?", "What are the highest and lowest values?"] : [
+    ...(chat.scope.startsWith("figure:") ? ["Describe it", "Make a table of its data", "What are the axes and their ranges?", "Check how it looks"] : [
     ...(chat.errors.length ? ["Why doesn't this compile?"] : []),
     ...(context?.selected ? ["Explain this", "Say this more clearly", "What's wrong with this?"] : ["What is this document about?", "What are the main results?", "What could I improve here?", ...(chat.figures.length ? ["What does Figure 1 show?"] : [])]),
     ]),
@@ -47,11 +48,19 @@
     void chat.send(question);
   }
   function key(e: KeyboardEvent) {
+    if (e.key === "Escape" && !e.isComposing) {
+      // Back to writing, without a way through every button in between.
+      e.preventDefault();
+      document.querySelector<HTMLElement>(".cm-content")?.focus();
+      return;
+    }
     if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
     e.preventDefault();
     send();
   }
   const sourceNamed = (m: Message, n: string) => m.sources?.find((s) => s.number === +n);
+  /** Rows and columns as spreadsheets take them. */
+  const tabbed = (t: TableData) => [t.columns, ...t.rows].map((r) => r.join("\t")).join("\n");
   async function copy(text: string) {
     await navigator.clipboard.writeText(text);
     app.notify("Copied.");
@@ -80,8 +89,19 @@
             {#if part.kind === "text"}
               {#each part.text.split("\n") as line, k (k)}
                 {@const item = /^\s*(?:([-*•])|(\d+[.)]))\s+(.*)$/.exec(line)}
-                {#if line.trim()}<p class={{ item }}>{#if item}<span>{item[2] ?? "•"}</span>{/if}<span>{#each inline(item ? item[3] : line.replace(/^#+\s+(.*)$/, "**$1**")) as t, n (n)}{#if t.kind === "source"}{@const s = sourceNamed(m, t.text)}{#if s}<button class="cite" title="{s.name}: {s.file}, line {s.line}" aria-label="Source {s.number}: {s.name}, {s.file} line {s.line}" onclick={() => app.revealLine(s.file, s.line)}>{t.text}</button>{:else if !m.sources && !answering}[{t.text}]{/if}{:else if t.kind === "code"}<code>{t.text}</code>{:else if t.kind === "bold"}<b>{t.text}</b>{:else if t.kind === "italic"}<i>{t.text}</i>{:else}{t.text}{/if}{/each}</span></p>{/if}
+                {#if line.trim()}<p class={{ item }}>{#if item}<span>{item[2] ?? "•"}</span>{/if}<span>{#each inline(item ? item[3] : line.replace(/^#+\s+(.*)$/, "**$1**")) as t, n (n)}{#if t.kind === "source"}{@const s = sourceNamed(m, t.text)}{#if s}<button class="cite" title="{s.name}: {placeIn(s)}" aria-label="Source {s.number}: {s.name}, {placeIn(s)}" onclick={() => app.revealLine(s.file, s.line)}>{t.text}</button>{:else if !m.sources && !answering}[{t.text}]{/if}{:else if t.kind === "code"}<code>{t.text}</code>{:else if t.kind === "bold"}<b>{t.text}</b>{:else if t.kind === "italic"}<i>{t.text}</i>{:else}{t.text}{/if}{/each}</span></p>{/if}
               {/each}
+            {:else if part.kind === "table"}
+              <div class="code">
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+                <div class="table" role="region" aria-label="Table, scrollable" tabindex="0">
+                  <table>
+                    <thead><tr>{#each part.table.columns as c, n (n)}<th scope="col">{c}</th>{/each}</tr></thead>
+                    <tbody>{#each part.table.rows as r, n (n)}<tr>{#each r as c, k (k)}{#if k === 0}<th scope="row">{c}</th>{:else}<td>{c}</td>{/if}{/each}</tr>{/each}</tbody>
+                  </table>
+                </div>
+                {#if !(answering && i === chat.messages.length - 1)}<div class="does"><button class="btn" aria-label="Copy the table" onclick={() => copy(tabbed(part.table))}>Copy</button></div>{/if}
+              </div>
             {:else}
               <div class="code">
                 <pre>{part.text}</pre>
@@ -104,14 +124,14 @@
         </div>
       {/if}
     {/each}
-    <ModelGate run={chat.run} purpose="The chat" working={chat.checking ? "Checking the answer…" : answering ? "Answering…" : `${chat.run.name} is thinking…`} onclose={() => {}} />
+    <ModelGate run={chat.run} purpose="The chat" working={chat.drawing ? "Typesetting the drawing…" : chat.checking ? "Checking the answer…" : answering ? "Answering…" : `${chat.run.name} is thinking…`} onclose={() => {}} />
   </div>
 
   <div class="ask">
     {#if !chat.run.busy && !chat.draft}
       <div class="ideas">{#each ideas as idea (idea)}<button onclick={() => send(idea)}>{idea}</button>{/each}</div>
     {/if}
-    <textarea bind:this={box} bind:value={chat.draft} rows="3" placeholder="Ask something…" aria-label="Your message" onkeydown={key}></textarea>
+    <textarea bind:this={box} bind:value={chat.draft} rows="3" placeholder="Ask something…" aria-label={chat.aboutFigure ? `Your message about ${chat.aboutFigure}` : "Your message"} aria-describedby="chat-sees" onkeydown={key}></textarea>
     <div class="row">
       <label><span>About</span>
         <select value={chat.scope} onchange={(e) => (chat.scope = e.currentTarget.value as Scope)} aria-describedby="chat-sees">
@@ -131,7 +151,7 @@
 
 {#snippet places(m: Message)}
   <ul class="places" aria-label="Places in your project">
-    {#each m.sources ?? [] as s (s.number)}<li><button onclick={() => app.revealLine(s.file, s.line)}><b>{s.number}</b><span>{s.name}<small>{s.file}, line {s.line}</small></span></button></li>{/each}
+    {#each m.sources ?? [] as s (s.number)}<li><button onclick={() => app.revealLine(s.file, s.line)}><b>{s.number}</b><span>{s.name}<small>{placeIn(s)}</small></span></button></li>{/each}
   </ul>
 {/snippet}
 
@@ -162,6 +182,11 @@
   code { padding: 1px 4px; border-radius: 4px; background: var(--paper-sunk); font: 12px var(--font-mono); }
   .code { margin: 0 0 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper-sunk); overflow: hidden; }
   pre { margin: 0; padding: 9px 11px; max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.55 var(--font-mono); }
+  .table { overflow: auto; max-height: 320px; }
+  .table:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+  th, td { padding: 5px 9px; border-bottom: 1px solid var(--rule); text-align: left; }
+  tbody tr:last-child > * { border-bottom: 0; }
   .does { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 6px; border-top: 1px solid var(--rule); color: var(--ink-soft); font-size: 12px; }
   .does .btn, .bad .btn { padding: 3px 8px; font-size: 12px; }
   .strong { color: var(--accent); font-weight: 600; }

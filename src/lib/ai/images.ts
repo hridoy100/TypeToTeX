@@ -1,5 +1,6 @@
 // A figure's image as a picture a vision model can take: PNG, at most MAX pixels on a side.
 // PDF figures are drawn from their first page; EPS can't be read in the browser.
+import { coloursOf, isOutside, type Box, type Mark } from "../project/figureLook";
 
 const MAX = 1024;
 /** pdf.js draws a page for the screen frame by frame, which stops while the tab is hidden; for print it doesn't wait. */
@@ -39,11 +40,19 @@ async function pdfPage(bytes: Uint8Array): Promise<Blob> {
   }
 }
 
+export interface PdfWords {
+  /** In reading order, with | for a line break; "" for a figure that has none (a scan or a photo). */
+  text: string;
+  /** The same, each with its place. */
+  marks: Mark[];
+  page: Box;
+}
+
 /**
- * The words printed in a PDF figure (labels, legends, axis ticks), in reading order, or "" for
- * a figure that has none (a scan or a photo). Matplotlib, draw.io and the like keep them as text.
+ * The words printed in a PDF figure (labels, legends, axis ticks), and where they are.
+ * Matplotlib, draw.io and the like keep them as text.
  */
-export async function pdfText(bytes: Uint8Array): Promise<string> {
+export async function pdfWords(bytes: Uint8Array): Promise<PdfWords> {
   const pdfjs = await import("pdfjs-dist");
   const { default: workerUrl } = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -51,14 +60,21 @@ export async function pdfText(bytes: Uint8Array): Promise<string> {
   try {
     const page = await (await task.promise).getPage(1);
     const content = await page.getTextContent();
+    const box = page.view as Box;
     const words: string[] = [];
+    const marks: Mark[] = [];
     for (const item of content.items) {
       if (!("str" in item)) continue;
       const text = item.str.trim();
-      if (text) words.push(text);
-      else if (item.hasEOL && words.length) words.push("|");
+      if (text) {
+        const [a, b, c, d, x, y] = item.transform as number[];
+        const mark = { text, x, y, width: item.width, height: Math.hypot(c, d), angle: Math.atan2(b, a) };
+        marks.push(mark);
+        // What lies off the page isn't printed: nobody sees it.
+        if (!isOutside(mark, box)) words.push(text);
+      } else if (item.hasEOL && words.length) words.push("|");
     }
-    return words.join(" ").replace(/(\s*\|\s*)+/g, " | ").replace(/^\s*\|\s*|\s*\|\s*$/g, "").trim();
+    return { text: words.join(" ").replace(/(\s*\|\s*)+/g, " | ").replace(/^\s*\|\s*|\s*\|\s*$/g, "").trim(), marks, page: box };
   } finally {
     await task.destroy();
   }
@@ -86,6 +102,19 @@ export async function figureImage(path: string, bytes: Uint8Array): Promise<Blob
   const bitmap = await createImageBitmap(blob);
   try {
     return toPng(bitmap, bitmap.width, bitmap.height);
+  } finally {
+    bitmap.close();
+  }
+}
+
+/** The colours in a picture, the most common first. */
+export async function pictureColours(image: Blob): Promise<string[]> {
+  const bitmap = await createImageBitmap(image);
+  try {
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(bitmap, 0, 0);
+    return coloursOf(ctx.getImageData(0, 0, bitmap.width, bitmap.height).data);
   } finally {
     bitmap.close();
   }

@@ -265,7 +265,7 @@ export function readProject(all: Record<string, string>, main: string | null): P
         const block = clean(latex);
         const at = { file, line: i + 1, end: close + 1 };
         const keys = labelsIn(latex);
-        const caption = argument(block, /\\caption(?:of\s*\{[^{}]*\})?\s*(?:\[[^\]]*\])?\s*\{/);
+        const caption = figure?.caption ?? argument(block, /\\caption(?:of\s*\{[^{}]*\})?\s*(?:\[[^\]]*\])?\s*\{/);
         if (figure) {
           const n = caption !== null ? numbered("figure") : "";
           const drawing = figure.tikz ?? figure.inputs.map((x) => resolve(x, start ?? file, file, files)).map((p) => (p && /\\begin\s*\{tikzpicture\}|\\draw\b|\\node\b/.test(files[p]) ? (visited.add(p), files[p]) : null)).find(Boolean) ?? null;

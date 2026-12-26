@@ -30,6 +30,9 @@ export function plainText(latex: string): string {
     .trim();
 }
 
+/** The same for what a model wrote: a % in it is a percent sign, not the start of a comment. */
+export const plainReply = (text: string) => plainText(text.replace(/\\?%/g, "\u0001")).replace(/\u0001/g, "%");
+
 /** Sentences of the documents that refer to the figure by its label, as plain text. */
 export function mentions(texts: string[], label: string | null, most = 3): string[] {
   if (!label) return [];
@@ -37,7 +40,7 @@ export function mentions(texts: string[], label: string | null, most = 3): strin
   const out: string[] = [];
   for (const text of texts) {
     // Without comments and without the figures and tables themselves, which aren't sentences.
-    const body = text.split("\n").map(uncommented).join("\n").replace(/\\begin\s*\{(figure|table)(\*?)\}[\s\S]*?\\end\s*\{\1\2\}/g, "\n\n");
+    const body = text.split("\n").map(uncommented).join("\n").replace(/^[\s\S]*?\\begin\s*\{document\}/, "").replace(/\\begin\s*\{(figure|table)(\*?)\}[\s\S]*?\\end\s*\{\1\2\}/g, "\n\n");
     // Paragraphs, then sentences: a sentence ends at ". " before a capital or a new line.
     for (const paragraph of body.split(/\n\s*\n/)) {
       for (const sentence of paragraph.replace(/\s+/g, " ").split(/(?<=[.!?])\s+(?=[A-Z\\])/)) {
@@ -62,6 +65,10 @@ export interface Shown {
   drawing?: string | null;
   /** Whether its image is attached. */
   image?: boolean;
+  /** How many pictures it's made of, when all are attached. */
+  pictures?: number;
+  /** The part of the figure to describe, when it's one of several. */
+  part?: string | null;
   /** The words printed in it, from its PDF. */
   words?: string | null;
 }
@@ -69,7 +76,8 @@ export interface Shown {
 export function describePrompt(figure: Figure, said: string[], shown: Shown, previous?: string): string {
   const parts = [`Caption: ${figure.caption ? plainText(figure.caption) : "(none)"}`];
   if (said.length) parts.push("", "What the text says about it:", ...said.map((s) => `- ${s}`));
-  if (shown.image) parts.push("", "The figure's image is attached.");
+  if (shown.part) parts.push("", `The figure is made of several pictures. Describe only this one: ${plainText(shown.part)}`);
+  if (shown.image) parts.push("", (shown.pictures ?? 1) > 1 ? `The figure's ${shown.pictures} pictures are attached, in order. Say what each one shows.` : "The figure's image is attached.");
   if (shown.words) {
     const words = shown.words.length > MAX_WORDS ? `${shown.words.slice(0, MAX_WORDS)} …` : shown.words;
     parts.push(
@@ -102,7 +110,7 @@ export function cleanDescription(reply: string): string {
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^["“'](.*)["”']$/, "$1");
-  text = plainText(text);
+  text = plainReply(text);
   // Long answers are cut at a sentence end, so the description stays brief.
   if (text.length > 600) {
     const cut = text.slice(0, 600);

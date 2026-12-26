@@ -6,6 +6,8 @@
   import Icon from "./Icon.svelte";
   import { api } from "../api";
   import { app } from "../store.svelte";
+  import { chat } from "../chat/chat.svelte";
+  import { aiOn } from "../ai/on";
   import { basename, imageMime, viewKind } from "../paths";
 
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -111,6 +113,7 @@
     <span class="meta">{meta}
     </span>
     <span class="tools">
+      {#if aiOn()}<button class="btn ghost" title="Ask the AI what's in it (Ctrl+Shift+F)" onclick={() => void chat.openFigure()}><Icon name="sparkle" /> Ask about it</button>{/if}
       <button class="btn icon" aria-label="Zoom out" title="Zoom out" onclick={() => zoomBy(1 / 1.25)}><Icon name="minus" /></button>
       <button class="btn ghost zoomlabel" title="Fit to the pane" onclick={() => (zoom = "fit")}>{label}</button>
       <button class="btn icon" aria-label="Zoom in" title="Zoom in" onclick={() => zoomBy(1.25)}><Icon name="plus" /></button>
