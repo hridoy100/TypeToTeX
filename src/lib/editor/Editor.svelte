@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Prec, EditorState, EditorSelection, Compartment, StateEffect, StateField, Transaction, type Extension } from "@codemirror/state";
+  import { Annotation, Prec, EditorState, EditorSelection, Compartment, StateEffect, StateField, Transaction, type Extension } from "@codemirror/state";
   import { EditorView, Decoration, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection } from "@codemirror/view";
   import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
   import { bracketMatching, indentOnInput } from "@codemirror/language";
@@ -14,8 +14,13 @@
   import { diff } from "@codemirror/merge";
   import { comments, setComments } from "./comments";
   import { makeAnchor } from "../anchors";
-  import { collab } from "../collab.svelte";
+  import { ago, collab } from "../collab.svelte";
   import { aiButtons } from "./aiButtons";
+  import { peerCursors, setCursors } from "../together/cursors";
+  import { trackedChanges, setMarks } from "../suggest/tracked";
+  import { suggest } from "../suggest/suggest.svelte";
+  import { sharing } from "../together/together.svelte";
+  import { listOf, type Change } from "../together/text";
   import { ghostText } from "./ghost";
   import { pictureDrop } from "./pictureDrop";
   import { isProse, wordCompletions, wordKeys } from "./wordHints";
@@ -79,6 +84,14 @@
     Object.entries(themeVariables(app.settings.editorTheme)).map(([k, val]) => `${k}:${val}`).join(";"),
   );
 
+  /** Marks a co-author's edit, which isn't ours to pass on. */
+  const fromPeer = Annotation.define<boolean>();
+  const peerEdit = (changes: Change[]) => ({ changes, annotations: [fromPeer.of(true), Transaction.addToHistory.of(false)], filter: false });
+  app.onReceived = (path, changes) => {
+    if (path === shown) view?.dispatch(peerEdit(changes));
+    else if (states.has(path)) states.set(path, states.get(path)!.update(peerEdit(changes)).state);
+  };
+
   function extensions(path: string): Extension[] {
     const tex = path.endsWith(".tex");
     return [
@@ -93,6 +106,16 @@
       closeBrackets(),
       highlightSelectionMatches(),
       flashField,
+      peerCursors(),
+      trackedChanges({
+        picked: (id) => suggest.pick(id),
+        describe: (id) => {
+          const m = suggest.marksOf(path).find((m) => m.id === id);
+          return m ? { author: m.author, when: ago(new Date(m.at).toISOString()) } : null;
+        },
+        canDecide: () => app.canEdit,
+        decide: (id, accept) => void suggest.decide(path, suggest.withPartner(path, id), accept),
+      }),
       comments({
         canComment: () => collab.canComment,
         begin: (state) => beginComment(path, state),
@@ -130,6 +153,7 @@
       Prec.high(keymap.of(["Mod-Shift-e", "Ctrl-Shift-e"].map((key) => ({ key, run: () => aiOn() && (chat.open(), true) })))),
       keymap.of([
         ...(tex ? [{ key: "Mod-Shift-g", run: () => aiOn() && app.canEdit && (void writing.open(path), true), preventDefault: true }] : []),
+        { key: "Mod-Shift-a", run: () => app.canEdit && (suggest.setReviewing(!suggest.reviewing), true), preventDefault: true },
         { key: "Mod-s", run: () => (app.saveAndMaybeCompile(path), true), preventDefault: true },
         { key: "Mod-Enter", run: () => (app.compile(), true), preventDefault: true },
         { key: "Mod-Shift-Enter", run: () => (app.compile("draft"), true), preventDefault: true },
@@ -153,7 +177,7 @@
           learnTimer = setTimeout(() => learn(path), 1200);
         }
         if (u.selectionSet || u.docChanged) noteCursor(u.state);
-        if (u.docChanged) app.edit(path, u.state.doc.toString());
+        if (u.docChanged && !u.transactions.some((t) => t.annotation(fromPeer))) app.edit(path, u.state.doc.toString(), listOf(u.changes), u.transactions.some((t) => t.isUserEvent("undo") || t.isUserEvent("redo")) ? "undo" : "me");
       }),
     ];
   }
@@ -164,6 +188,7 @@
     app.cursorLine = line.number;
     app.cursorColumn = head - line.from;
     app.selection = { from, to };
+    if (shown) sharing.pointAt(shown, state.selection.main.anchor, head);
   }
 
   function beginComment(path: string, state: EditorState) {
@@ -175,7 +200,7 @@
     if (!view) return;
     if (shown) states.set(shown, view.state);
     shown = path;
-    if (!path) return;
+    if (!path) return sharing.pointAt(null, 0, 0);
     let state = states.get(path);
     const text = textOf(path);
     if (!state || state.doc.toString() !== text) {
@@ -184,9 +209,29 @@
     view.setState(state);
     view.dispatch({ effects: access.reconfigure(app.canEdit ? [] : locked) });
     showComments();
+    showCursors();
+    showMarks();
     noteCursor(view.state);
     view.focus();
   }
+
+  function showMarks() {
+    if (view && shown) view.dispatch({ effects: setMarks.of(suggest.marksOf(shown)) });
+  }
+
+  $effect(() => {
+    void suggest.marks;
+    showMarks();
+  });
+
+  function showCursors() {
+    if (view && shown) view.dispatch({ effects: setCursors.of(sharing.cursors(shown)) });
+  }
+
+  $effect(() => {
+    void [sharing.moved, sharing.people];
+    showCursors();
+  });
 
   function showComments() {
     if (!view || !shown) return;
@@ -197,7 +242,7 @@
   onMount(() => {
     view = new EditorView({ parent: host });
     show(app.active && !viewKind(app.active) ? app.active : null);
-    return () => { clearTimeout(learnTimer); view?.destroy(); };
+    return () => { app.onReceived = null; clearTimeout(learnTimer); view?.destroy(); };
   });
 
   $effect(() => {
@@ -239,7 +284,9 @@
       annotations: Transaction.addToHistory.of(app.diskReload.undo === true),
       filter: false,
     });
+    // Their places are those in the new text, and may have been shown on the old one.
     showComments();
+    showMarks();
   });
 
   $effect(() => {

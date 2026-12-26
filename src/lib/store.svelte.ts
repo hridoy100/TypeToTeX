@@ -1,6 +1,6 @@
 // App state shared by every component, using Svelte 5 runes.
 import { tick } from "svelte";
-import { api, type GitHubStatus, type SyncReport, type BuildOutcome, type Engine, type Entry, type OpenedProject, type PdfSpot, type ProjectIndex, type LiveOutcome, type LiveSlice, type Settings } from "./api";
+import { api, type GitHubStatus, type SyncReport, type BuildOutcome, type Difference, type Engine, type Entry, type OpenedProject, type PdfSpot, type ProjectIndex, type LiveOutcome, type LiveSlice, type Settings } from "./api";
 import { settledText } from "./conflicts";
 import { DEFAULT_AI } from "./ai/settings";
 import { isEditable, isWithin, movedPath, viewKind } from "./paths";
@@ -8,11 +8,51 @@ import { clampSplit, isLayout } from "./layout";
 import { effectiveMode, isCompileMode, type CompileMode } from "./compileModes";
 import { keySound, play, setKeyboard, setVolume, WordCounter } from "./sounds";
 import { keyboardById } from "./keyboards";
+import { rebase, type Change } from "./together/text";
+import type { Mark } from "./suggest/marks";
 import { arrange, shownAt } from "./pdf/pages";
+
+/** Where suggested changes are kept in the project folder. */
+export const CHANGES_FILE = ".typetotex/changes.json";
 
 interface Buffer {
   text: string;
   saved: string;
+}
+
+/** Live editing with co-authors, while a shared project is open; see together/together.svelte.ts. */
+export interface Sharing {
+  has(path: string): boolean;
+  isShared(path: string): boolean;
+  opened(path: string): void;
+  edited(path: string, text: string, changes?: Change[], marks?: Mark[]): void;
+  renamedHere(from: string, to: string): void;
+  removedHere(path: string): void;
+  /** Edits made in `work` reach the others at the same moment. */
+  atOnce(path: string, work: () => void): void;
+  markedHere(path: string, marks: Mark[], settled: Iterable<string>): void;
+  /** Save everything and stop, before the project closes. */
+  finish(): Promise<void>;
+  sync(): Promise<{ report: SyncReport; done: () => Promise<void> }>;
+}
+
+/** Keeps suggested changes with the text they are in; see suggest/suggest.svelte.ts. */
+export interface Suggesting {
+  /** Begin for the project at `root`, or stop for null. */
+  start(root: string | null): Promise<void>;
+  /** A sync brought a newer file with suggestions. */
+  load(): Promise<void>;
+  loaded(path: string, text: string): void;
+  /** The text changed: by the user, who may be suggesting, by someone else, or live by a co-author, whose suggestions follow. */
+  changed(path: string, text: string, by: "me" | "undo" | "other" | "live", changes?: Change[]): void;
+  adopt(path: string, marks: Mark[], known: string[], settled: string[]): void;
+  marksOf(path: string): Mark[];
+  /** Pass them on to the others, who need the text first. */
+  tell(path: string): void;
+  moved(from: string, to: string): void;
+  closed(path: string): void;
+  /** Put them on disk. */
+  write(): Promise<void>;
 }
 
 export type Notice = { id: number; kind: "info" | "error"; text: string };
@@ -32,7 +72,7 @@ class AppStore {
   active = $state<string | null>(null);
   openPaths = $state<string[]>([]);
   buffers = $state<Record<string, Buffer>>({});
-  settings = $state<Settings>({ recentProjects: [], theme: "white", editorFontSize: 14, wordWrap: true, compileOnSave: true, livePreview: false, compileMode: "full", editorTheme: "typetotex", layout: "side", split: 0.5, pdfDark: true, swapPanes: false, soundTyping: false, soundKeyboard: "clicky", soundSuccess: false, soundError: false, soundMilestones: false, soundVolume: 0.6, wordHints: true, ai: DEFAULT_AI });
+  settings = $state<Settings>({ recentProjects: [], theme: "white", editorFontSize: 14, wordWrap: true, compileOnSave: true, livePreview: false, compileMode: "full", editorTheme: "typetotex", layout: "side", split: 0.5, pdfDark: true, swapPanes: false, soundTyping: false, soundKeyboard: "clicky", soundSuccess: false, soundError: false, soundMilestones: false, soundVolume: 0.6, liveEditing: true, wordHints: true, ai: DEFAULT_AI });
   /** The document that gets compiled (the one with \documentclass). */
   mainFile = $state<string | null>(null);
   /** Engine chosen for this project; null follows % !TeX program, else pdfLaTeX. */
@@ -77,6 +117,10 @@ class AppStore {
   /** Why the last sync failed, or null. */
   syncError = $state<string | null>(null);
   conflicts = $state<Conflict[]>([]);
+  share: Sharing | null = null;
+  suggest: Suggesting | null = null;
+  /** Shows a co-author's edits to an open file; set by the editor. */
+  onReceived: ((path: string, changes: Change[]) => void) | null = null;
   /** Called after the user changes files, so background sync can run soon. */
   onEdited: (() => void) | null = null;
 
@@ -126,7 +170,7 @@ class AppStore {
       this.settings = { ...s, compileMode, layout: isLayout(s.layout) ? s.layout : "side", split: clampSplit(s.split ?? 0.5), pdfDark: s.pdfDark ?? true, swapPanes: !!s.swapPanes, livePreview: !!s.livePreview,
         soundTyping: !!s.soundTyping, soundKeyboard: keyboardById(s.soundKeyboard ?? "").id, soundSuccess: !!s.soundSuccess, soundError: !!s.soundError, soundMilestones: !!s.soundMilestones,
         soundVolume: typeof s.soundVolume === "number" ? Math.min(1, Math.max(0, s.soundVolume)) : 0.6,
-        wordHints: s.wordHints ?? true, ai: { ...DEFAULT_AI, ...s.ai } };
+        liveEditing: s.liveEditing ?? true, wordHints: s.wordHints ?? true, ai: { ...DEFAULT_AI, ...s.ai } };
       setVolume(this.settings.soundVolume);
       setKeyboard(this.settings.soundKeyboard);
     }
@@ -140,8 +184,11 @@ class AppStore {
   }
 
   async openProject(path: string) {
+    const sharing = this.share;
+    await sharing?.finish();
+    await this.suggest?.write();
     const opened = await this.attempt(() => api.openProject(path));
-    if (!opened) return;
+    if (!opened) return void (sharing && this.onStillOpen?.());
     this.project = opened;
     this.github = { ...this.github, link: null };
     this.conflicts = [];
@@ -161,6 +208,7 @@ class AppStore {
     this.settings.recentProjects = [opened.root, ...this.settings.recentProjects.filter((p) => p !== opened.root)].slice(0, 12);
     this.refreshIndex();
     await this.refreshGitHub(); // before a file opens, so a read-only project never looks editable
+    await this.suggest?.start(opened.root);
     if (this.mainFile) {
       await this.openFile(this.mainFile);
       this.compile();
@@ -183,8 +231,10 @@ class AppStore {
     try {
       await this.saveAll();
       let report: SyncReport;
+      let done: (() => Promise<void>) | undefined;
       try {
-        report = await api.githubSync();
+        if (this.share) ({ report, done } = await this.share.sync());
+        else report = await api.githubSync();
       } catch (e) {
         if (this.project?.root !== root) return;
         this.syncError = String(e);
@@ -203,13 +253,20 @@ class AppStore {
       for (const p of report.deletedLocal) if (this.openPaths.includes(p) && !this.isDirty(p)) this.closeFile(p);
       const touched = [...report.downloaded, ...report.deletedLocal, ...report.merged, ...report.setAside];
       if (touched.length) await this.onDiskChange(touched);
+      await done?.();
       await this.refreshGitHub();
     } finally {
       this.syncing = false;
     }
   }
 
-  closeProject() {
+  /** Called when another project couldn't be opened, so this one is shared again. */
+  onStillOpen: (() => void) | null = null;
+
+  async closeProject() {
+    await this.share?.finish();
+    await this.suggest?.write();
+    void this.suggest?.start(null);
     this.project = null;
     this.github = { ...this.github, link: null };
     this.conflicts = [];
@@ -242,34 +299,63 @@ class AppStore {
       this.notify(`${path} can't be edited as text`);
       return;
     }
-    if (!this.buffers[path]) {
-      const text = await this.attempt(() => api.readFile(path));
-      if (text === undefined) return;
-      this.buffers[path] = { text, saved: text };
-    }
+    if (!this.buffers[path] && !(await this.attempt(async () => (await this.load(path), true)))) return;
     if (!this.openPaths.includes(path)) this.openPaths.push(path);
     this.active = path;
+    this.share?.opened(path);
+  }
+
+  /** Read a file in. Files edited live are kept in `buffers` even without a tab. */
+  async load(path: string) {
+    const text = await api.readFile(path);
+    if (this.buffers[path]) return;
+    this.buffers[path] = { text, saved: text };
+    this.suggest?.loaded(path, plain(text));
   }
 
   closeFile(path: string) {
     const i = this.openPaths.indexOf(path);
     if (i < 0) return;
     this.openPaths.splice(i, 1);
-    delete this.buffers[path];
-    this.conflicts = this.conflicts.filter((c) => c.source !== "disk" || c.path !== path);
+    if (!this.share?.has(path)) {
+      delete this.buffers[path];
+      this.suggest?.closed(path);
+      this.conflicts = this.conflicts.filter((c) => c.source !== "disk" || c.path !== path);
+    }
     if (this.active === path) this.active = this.openPaths[Math.min(i, this.openPaths.length - 1)] ?? null;
   }
 
-  edit(path: string, text: string) {
-    const b = this.buffers[path];
-    // The editor works with plain line breaks; keep Windows ones if the file has them.
-    if (b) b.text = b.saved.includes("\r\n") ? text.replace(/\r?\n/g, "\r\n") : text;
+  /** `changes` says what was done to the text, if that's known. By "other" it's never a suggestion. */
+  edit(path: string, text: string, changes?: Change[], by: "me" | "undo" | "other" = "me") {
+    this.put(path, text);
+    this.atOnce(path, () => {
+      this.suggest?.changed(path, text, by, changes);
+      this.share?.edited(path, text, changes, this.suggest?.marksOf(path));
+      this.suggest?.tell(path);
+    });
     this.typedCount++;
     this.onTyped?.();
   }
 
+  private put(path: string, text: string) {
+    const b = this.buffers[path];
+    // The editor works with plain line breaks; keep Windows ones if the file has them.
+    if (b) b.text = withBreaksOf(b.saved, text);
+  }
+
+  /** A co-author's edit to a file: `text` is all of it now. */
+  receive(path: string, text: string, changes: Change[]) {
+    this.buffers[path] ??= { text: "", saved: "" }; // a new file
+    this.put(path, text);
+    this.suggest?.changed(path, text, "live", changes);
+    this.onReceived?.(path, changes);
+    this.typedCount++;
+    this.onStale?.();
+  }
+
   async save(path = this.active) {
-    if (!path || !this.canEdit) return;
+    // Without edit access there are still co-authors' edits to save.
+    if (!path || !(this.canEdit || this.share?.isShared(path))) return;
     for (let tries = 0; tries < 3; tries++) {
       const b = this.buffers[path];
       if (!b || b.text === b.saved || this.isHeld(path)) return;
@@ -392,7 +478,8 @@ class AppStore {
   /** Files changed on disk outside TypeToTeX: refresh the tree and reload open files. */
   async onDiskChange(changed: string[]) {
     await this.refreshTree();
-    for (const path of this.openPaths) {
+    if (changed.includes(CHANGES_FILE)) await this.suggest?.load();
+    for (const path of new Set([...this.openPaths, ...Object.keys(this.buffers)])) {
       if (!changed.some((c) => isWithin(path, c))) continue;
       if (viewKind(path)) {
         this.diskReload = { path, seq: ++this.revealSeq };
@@ -422,6 +509,8 @@ class AppStore {
       let text: string | null = disk;
       if (mine !== b.saved && mine !== disk) {
         text = settledText(await api.mergeText(b.saved, mine, disk));
+        // Text that is edited live always combines, as it does between people.
+        if (text === null && this.share?.has(path)) text = withBreaksOf(b.saved, rebase(plain(b.saved), plain(mine), plain(disk)));
         if (this.buffers[path]?.text !== mine) continue; // typed meanwhile
       }
       this.conflicts = this.conflicts.filter((c) => c.path !== path || c.source !== "disk");
@@ -440,6 +529,15 @@ class AppStore {
     this.conflicts = this.conflicts.filter((c) => c.path !== path || c.source !== "disk");
     this.buffers[path] = { text, saved: disk };
     this.diskReload = { path, seq: ++this.revealSeq };
+    this.atOnce(path, () => {
+      this.suggest?.changed(path, plain(text), "other");
+      this.share?.edited(path, plain(text), undefined, this.suggest?.marksOf(path));
+      this.suggest?.tell(path);
+    });
+  }
+
+  private atOnce(path: string, work: () => void) {
+    this.share ? this.share.atOnce(path, work) : work();
   }
 
   /** Copy files from elsewhere on disk into a project folder. */
@@ -566,9 +664,7 @@ class AppStore {
     if (show) await this.openFile(show.path);
     for (const [path, text] of Object.entries(changes)) {
       if (this.buffers[path]) {
-        this.edit(path, text);
-        this.diskReload = { path, seq: ++this.revealSeq, undo: true };
-        await tick();
+        await this.replaceText(path, text);
         await this.save(path);
       } else {
         await this.attempt(async () => {
@@ -583,6 +679,33 @@ class AppStore {
     await this.compile();
   }
 
+  /** Put text into the editor as a step of its own that Undo takes back. */
+  async replaceText(path: string, text: string, by: "me" | "other" = "me") {
+    this.edit(path, text, undefined, by);
+    this.diskReload = { path, seq: ++this.revealSeq, undo: true };
+    await tick();
+  }
+
+  /** Put files back to an earlier version (`before`). */
+  async restore(files: Difference[]) {
+    for (const { path, before, after } of files) {
+      if (!before) {
+        await api.deleteEntry(path);
+        this.forget(path);
+        continue;
+      }
+      const text = this.buffers[path] && after ? await api.blobText(before) : null;
+      if (text === null) await api.restoreFile(path, before);
+      else {
+        await this.replaceText(path, plain(text), "other");
+        await this.save(path);
+      }
+    }
+    await this.onDiskChange(files.filter((f) => f.before).map((f) => f.path));
+    this.onEdited?.();
+    await this.compile();
+  }
+
   /** Bumped to ask the app to show the AI part of Settings. */
   settingsAsk = $state(0);
   openSettings() {
@@ -590,7 +713,8 @@ class AppStore {
   }
 
   async saveAll() {
-    for (const p of this.openPaths) await this.save(p);
+    for (const p of Object.keys(this.buffers)) await this.save(p);
+    await this.suggest?.write();
   }
 
   async create(path: string, isDir: boolean) {
@@ -606,25 +730,52 @@ class AppStore {
     if (!this.mayEdit()) return;
     const ok = await this.attempt(async () => (await api.renameEntry(from, to), true));
     if (!ok) return;
+    this.moveOpen(from, to);
+    this.share?.renamedHere(from, to);
+    await this.refreshTree();
+    this.onEdited?.();
+  }
+
+  /** A co-author renamed or deleted something. */
+  async takeRename(from: string, to: string) {
+    if (await api.renameEntry(from, to).then(() => true, () => false)) this.moveOpen(from, to);
+    await this.refreshTree();
+  }
+  async takeRemoval(path: string) {
+    delete this.buffers[path];
+    this.closeFile(path);
+    await api.deleteEntry(path).catch(() => {});
+    await this.refreshTree();
+  }
+
+  private moveOpen(from: string, to: string) {
     const buffers: Record<string, Buffer> = {};
     for (const [p, b] of Object.entries(this.buffers)) buffers[movedPath(p, from, to)] = b;
     this.buffers = buffers;
+    this.suggest?.moved(from, to);
     this.openPaths = this.openPaths.map((p) => movedPath(p, from, to));
     if (this.active) this.active = movedPath(this.active, from, to);
     if (this.mainFile) this.mainFile = movedPath(this.mainFile, from, to);
-    await this.refreshTree();
-    this.onEdited?.();
+  }
+
+  private forget(path: string) {
+    this.share?.removedHere(path);
+    for (const p of this.openPaths.filter((p) => isWithin(p, path))) this.closeFile(p);
+    for (const p of Object.keys(this.buffers)) if (isWithin(p, path)) delete this.buffers[p];
   }
 
   async remove(path: string) {
     if (!this.mayEdit()) return;
     const ok = await this.attempt(async () => (await api.deleteEntry(path), true));
     if (!ok) return;
-    for (const p of this.openPaths.filter((p) => isWithin(p, path))) this.closeFile(p);
+    this.forget(path);
     await this.refreshTree();
     this.onEdited?.();
   }
 }
+
+const plain = (text: string) => text.replace(/\r\n?/g, "\n");
+const withBreaksOf = (like: string, text: string) => (like.includes("\r\n") ? text.replace(/\r?\n/g, "\r\n") : text);
 
 function treeHas(tree: Entry[], path: string): boolean {
   return tree.some((e) => e.path === path || (e.children ? treeHas(e.children, path) : false));

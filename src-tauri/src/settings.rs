@@ -44,6 +44,8 @@ pub struct Settings {
     pub sound_milestones: bool,
     /// Sound volume, 0 to 1.
     pub sound_volume: f64,
+    /// Edit shared projects live with co-authors who have them open.
+    pub live_editing: bool,
     /// List words while writing, and show how a common phrase goes on.
     pub word_hints: bool,
     /// The language models and what they are used for; the window knows the fields (src/lib/ai/settings.ts).
@@ -72,6 +74,7 @@ impl Default for Settings {
             sound_error: false,
             sound_milestones: false,
             sound_volume: 0.6,
+            live_editing: true,
             word_hints: true,
             ai: serde_json::json!({}),
         }

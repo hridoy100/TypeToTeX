@@ -18,6 +18,8 @@
   import ShareSheet from "./lib/components/ShareSheet.svelte";
   import JoinSheet from "./lib/components/JoinSheet.svelte";
   import ConflictSheet from "./lib/components/ConflictSheet.svelte";
+  import HistorySheet from "./lib/history/HistorySheet.svelte";
+  import { suggest } from "./lib/suggest/suggest.svelte";
   import PictureSheet from "./lib/components/PictureSheet.svelte";
   import WritingSheet from "./lib/components/WritingSheet.svelte";
   import SuggestionsChip from "./lib/components/SuggestionsChip.svelte";
@@ -59,20 +61,22 @@
   let shareOpen = $state(false);
   let joinOpen = $state(false);
   let conflictsOpen = $state(false);
+  const toReview = $derived(collab.openThreads.length + suggest.count);
+  let historyOpen = $state(false);
 
   // Background sync, presence and comments follow the project, its link and the account.
   const collabKey = $derived.by(() => {
     const { link, login } = app.github;
-    return app.project && link && login ? [app.project.root, link.owner, link.repo, link.branch, link.auto, login].join("\n") : "";
+    return app.project && link && login ? [app.project.root, link.owner, link.repo, link.branch, link.auto, login, app.settings.liveEditing].join("\n") : "";
   });
   $effect(() => {
     void collabKey;
     untrack(() => collab.start());
     return () => untrack(() => collab.leave());
   });
-  // Commenting, or picking a comment in the editor, brings up the Review panel.
+  // Commenting, or picking a comment or a suggestion in the editor, brings up the Review panel.
   $effect(() => {
-    if (collab.showPanel) { railOpen = true; railTab = "review"; }
+    if (collab.showPanel || suggest.showPanel) { railOpen = true; railTab = "review"; }
   });
 
   // Offer the setup guide as soon as a compile reports that TeX is missing.
@@ -119,6 +123,8 @@
         app.github.link && app.github.login
           ? { id: "gh-sync", title: `Sync with GitHub (${app.github.link.owner}/${app.github.link.repo})`, run: () => collab.syncNow() }
           : { id: "gh-link", title: "Sync this project with a GitHub repository", run: () => (githubOpen = true) },
+        { id: "history", title: "History: who changed what, and earlier versions", run: () => (historyOpen = true) },
+        ...(app.canEdit ? [{ id: "reviewing", title: suggest.reviewing ? "Stop suggesting: edit the text directly" : "Suggest changes instead of editing (track changes)", hint: "Ctrl ⇧ A", run: () => suggest.setReviewing(!suggest.reviewing) }] : []),
         { id: "share", title: "Share: invite people and set what they can do", run: () => (shareOpen = true) },
         ...(app.conflicts.length ? [{ id: "conflicts", title: "Choose what to keep in conflicting files", run: () => (conflictsOpen = true) }] : []),
         { id: "save", title: "Save", hint: "Ctrl S", run: () => app.saveAndMaybeCompile() },
@@ -372,7 +378,7 @@
       <button class="btn" onclick={() => window.open("https://github.com/hridoy100/TypeToTeX#chrome-extension", "_blank", "noopener")}>How to set up</button>
     </div>
   {/if}
-  <CommandBar {dark} {layout} onLayout={setLayout} onToggleTheme={toggleTheme} onPalette={() => (paletteOpen = true)} onSettings={() => (settingsOpen = true)} onGitHub={() => (githubOpen = true)} onShare={() => (shareOpen = true)} onConflicts={() => (conflictsOpen = true)} />
+  <CommandBar {dark} {layout} onLayout={setLayout} onToggleTheme={toggleTheme} onPalette={() => (paletteOpen = true)} onSettings={() => (settingsOpen = true)} onGitHub={() => (githubOpen = true)} onShare={() => (shareOpen = true)} onConflicts={() => (conflictsOpen = true)} onHistory={() => (historyOpen = true)} />
 
   {#if app.project}
     <div class="body">
@@ -380,7 +386,7 @@
         <button class="act" aria-label={railOpen ? "Hide side panel" : "Show side panel"} title="{railOpen ? 'Hide' : 'Show'} side panel (Ctrl+\)" onclick={() => (railOpen = !railOpen)}><Icon name="menu" size={18} /></button>
         <button class="act" class:on={railOpen && railTab === "files"} aria-label="Files" title="Files" aria-pressed={railOpen && railTab === "files"} onclick={() => showPanel("files")}><Icon name="files" size={18} /></button>
         <button class="act" class:on={railOpen && railTab === "outline"} aria-label="Outline" title="Outline" aria-pressed={railOpen && railTab === "outline"} onclick={() => showPanel("outline")}><Icon name="outline" size={18} /></button>
-        <button class="act" class:on={railOpen && railTab === "review"} aria-label="Review" title="Review comments" aria-pressed={railOpen && railTab === "review"} onclick={() => showPanel("review")}><Icon name="comment" size={18} />{#if collab.openThreads.length}<span class="count">{collab.openThreads.length > 99 ? "99+" : collab.openThreads.length}</span>{/if}</button>
+        <button class="act" class:on={railOpen && railTab === "review"} aria-label="Review" title="Review: suggested changes and comments" aria-pressed={railOpen && railTab === "review"} onclick={() => showPanel("review")}><Icon name="comment" size={18} />{#if toReview}<span class="count">{toReview > 99 ? "99+" : toReview}</span>{/if}</button>
         {#if aiOn()}<button class="act" class:on={railOpen && railTab === "chat"} aria-label="Chat" title="Chat with the AI (Ctrl+Shift+E)" aria-pressed={railOpen && railTab === "chat"} onclick={() => (railOpen && railTab === "chat" ? showPanel("chat") : chat.open())}><Icon name="sparkle" size={18} /></button>{/if}
         <button class="act" aria-label="Search" title="Search commands and files (Ctrl+K)" onclick={() => (paletteOpen = true)}><Icon name="search" size={18} /></button>
         <span class="grow"></span>
@@ -449,6 +455,7 @@
 <PictureSheet />
 {#if aiOn()}<WritingSheet />{/if}
 <ConflictSheet bind:open={conflictsOpen} />
+<HistorySheet bind:open={historyOpen} onGitHub={() => (githubOpen = true)} />
 <SettingsSheet bind:open={settingsOpen} onTexSetup={() => (texSetupOpen = true)} />
 
 <style>

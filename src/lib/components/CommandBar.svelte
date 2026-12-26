@@ -6,9 +6,10 @@
   import LayoutMenu from "./LayoutMenu.svelte";
   import Avatar from "./Avatar.svelte";
   import { collab } from "../collab.svelte";
+  import { sharing } from "../together/together.svelte";
   import CompileButton from "./CompileButton.svelte";
 
-  let { dark, onToggleTheme, onPalette, onSettings, onGitHub, onShare, onConflicts, layout, onLayout }: { layout: Layout; onLayout: (l: Layout) => void; dark: boolean; onToggleTheme: () => void; onPalette: () => void; onSettings: () => void; onGitHub: () => void; onShare: () => void; onConflicts: () => void } = $props();
+  let { dark, onToggleTheme, onPalette, onSettings, onGitHub, onShare, onConflicts, onHistory, layout, onLayout }: { layout: Layout; onLayout: (l: Layout) => void; dark: boolean; onToggleTheme: () => void; onPalette: () => void; onSettings: () => void; onGitHub: () => void; onShare: () => void; onConflicts: () => void; onHistory: () => void } = $props();
 
   async function openFolder() {
     const path = await pickFolder();
@@ -77,7 +78,10 @@
   <div class="right">
     {#if app.project}
       {#each collab.peers.slice(0, 4) as p (p.login)}
-        <Avatar login={p.login} title={p.file ? `${p.login} is in ${p.file}` : `${p.login} has this project open`} onclick={p.file ? () => app.openFile(p.file!) : undefined} />
+        {@const live = sharing.people.find((x) => x.login === p.login)}
+        {@const file = live?.path ?? p.file}
+        <Avatar login={p.login} live={!!live} title="{p.login} {file ? `is in ${file}` : 'has this project open'}{live ? '. You see each other type. Click to go to their cursor.' : ''}"
+          onclick={file ? () => collab.follow(p.login, file) : undefined} />
       {/each}
       {#if collab.peers.length > 4}<span class="more">+{collab.peers.length - 4}</span>{/if}
       {#if !app.canEdit}<span class="role" title="Set by the project's owner">{app.role === "view" ? "View only" : "Can comment"}</span>{/if}
@@ -95,6 +99,7 @@
           onclick={() => collab.syncNow()}
           oncontextmenu={(e) => { e.preventDefault(); onGitHub(); }}
         >{#if app.syncing}<span class="spin"></span>{:else}<Icon name={app.syncError ? "alert" : "sync"} />{/if} {app.syncError ? "Not synced" : app.github.link.auto && app.github.link.syncedAt ? "Synced" : "Sync"}</button>
+        <button class="btn" aria-label="History" title="History: see who changed what, and restore earlier versions" onclick={onHistory}><Icon name="history" /></button>
         <button class="btn" title="Invite people and choose what they can do" onclick={onShare}><Icon name="share" /> Share</button>
       {:else}
         <button class="btn" title="Connect this project to GitHub" onclick={onGitHub}><Icon name="sync" /> GitHub</button>

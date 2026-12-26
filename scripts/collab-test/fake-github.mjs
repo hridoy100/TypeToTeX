@@ -44,7 +44,7 @@ export class FakeGitHub {
     return sha;
   }
   files(branch = "main") {
-    const head = this.refs.get(`refs/heads/${branch}`);
+    const head = this.refs.get(`refs/heads/${branch}`) ?? (this.commits.has(branch) ? branch : undefined);
     return head ? this.trees.get(this.commits.get(head).tree) : EMPTY.tree;
   }
   read(path, branch) {
@@ -146,6 +146,18 @@ export class FakeGitHub {
       return [200, {}];
     }
     if (route("DELETE", /^\/git\/refs\/(.+)$/)) return this.refs.delete(`refs/${m[1]}`) ? [204] : [422, { message: "Reference does not exist" }];
+    if (route("GET", /^\/commits$/)) {
+      const list = [];
+      for (let sha = this.refs.get(`refs/heads/${q.get("sha")}`) ?? q.get("sha"); sha; ) {
+        const c = this.commits.get(sha);
+        const parent = c.parents[0];
+        const at = (x) => (x ? this.trees.get(this.commits.get(x).tree).get(q.get("path")) : undefined);
+        if (!q.get("path") || at(sha) !== at(parent)) list.push({ sha, commit: { message: c.message, author: { name: c.author, date: c.date } }, author: { login: c.author }, parents: c.parents.map((p) => ({ sha: p })) });
+        sha = parent;
+      }
+      const size = +q.get("per_page") || 30;
+      return [200, list.slice(((+q.get("page") || 1) - 1) * size, (+q.get("page") || 1) * size)];
+    }
     // --- Single files ---
     if ((m = rest.match(/^\/contents\/(.+)$/))) {
       const branch = method === "GET" ? q.get("ref") : body.branch;

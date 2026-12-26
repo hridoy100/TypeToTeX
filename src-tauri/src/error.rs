@@ -22,6 +22,8 @@ pub enum Error {
     PushRace,
     #[error("{0}")]
     GitHub(String),
+    #[error("Live editing isn't available: {0}")]
+    Live(String),
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error(transparent)]

@@ -14,10 +14,13 @@ use std::fs;
 
 use crate::collab::Role;
 use crate::error::{Error, Result};
+use crate::suggest;
 use crate::merge::{self, Chunk};
 use crate::workspace::{Entry, Workspace, SKIPPED_DIRS};
 
 const STATE_FILE: &str = ".typetotex/github.json";
+/// Suggested changes, see suggest.rs. The only hidden file that syncs.
+pub const CHANGES_FILE: &str = ".typetotex/changes.json";
 const LOCK_FILE: &str = ".typetotex/sync.lock";
 /// GitHub refuses files over 100 MB; stay well under it.
 const MAX_BYTES: u64 = 50 * 1024 * 1024;
@@ -96,6 +99,45 @@ pub fn remove_link(ws: &Workspace) -> Result<()> {
     Ok(())
 }
 
+/// A file that differs between two versions: its blob in each, or None where it isn't there.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct Difference {
+    pub path: String,
+    pub before: Option<String>,
+    pub after: Option<String>,
+}
+
+fn differences(before: &BTreeMap<String, String>, after: &BTreeMap<String, String>) -> Vec<Difference> {
+    let paths: BTreeSet<&String> = before.keys().chain(after.keys()).collect();
+    paths
+        .into_iter()
+        .filter(|p| !skipped(p) && *p != CHANGES_FILE && before.get(*p) != after.get(*p))
+        .map(|p| Difference { path: p.clone(), before: before.get(p).cloned(), after: after.get(p).cloned() })
+        .collect()
+}
+
+/// What a commit changed since `parent`.
+pub fn version_changes(remote: &dyn Remote, commit: &str, parent: Option<&str>) -> Result<Vec<Difference>> {
+    let before = parent.map(|p| remote.files(p)).transpose()?.unwrap_or_default();
+    Ok(differences(&before, &remote.files(commit)?))
+}
+
+/// How the files here (`after`) differ from a commit (`before`).
+pub fn since_version(ws: &Workspace, remote: &dyn Remote, commit: &str) -> Result<Vec<Difference>> {
+    let (local, large) = local_files(ws)?;
+    let mut list = differences(&remote.files(commit)?, &local);
+    list.retain(|d| !large.contains(&d.path));
+    Ok(list)
+}
+
+/// Put a file from another version here.
+pub fn restore_file(ws: &Workspace, remote: &dyn Remote, path: &str, blob: &str) -> Result<()> {
+    if skipped(path) {
+        return Err(Error::GitHub(format!("{path} doesn't sync.")));
+    }
+    write_file(ws, path, &remote.blob(blob)?)
+}
+
 /// Git's id for a file's contents.
 pub fn blob_id(content: &[u8]) -> String {
     let mut h = Sha1::new();
@@ -107,6 +149,9 @@ pub fn blob_id(content: &[u8]) -> String {
 /// Files that never sync: build leftovers, and anything the file tree hides
 /// (its deletion or absence here would otherwise look like the user's doing).
 fn skipped(path: &str) -> bool {
+    if path == CHANGES_FILE {
+        return false;
+    }
     let name = path.rsplit('/').next().unwrap_or(path);
     let hidden = |part: &str| part != ".latexmkrc" && (part.starts_with('.') || SKIPPED_DIRS.contains(&part));
     path.split('/').any(hidden) || SKIPPED_NAMES.contains(&name) || SKIPPED_EXTENSIONS.iter().any(|ext| name.ends_with(&format!(".{ext}")))
@@ -131,6 +176,10 @@ fn local_files(ws: &Workspace) -> Result<(BTreeMap<String, String>, BTreeSet<Str
     }
     let (mut out, mut large) = (BTreeMap::new(), BTreeSet::new());
     walk(ws, &ws.tree()?, &mut out, &mut large)?;
+    // The tree leaves hidden files out.
+    if let Some(id) = local_id(ws, CHANGES_FILE)? {
+        out.insert(CHANGES_FILE.into(), id);
+    }
     Ok((out, large))
 }
 
@@ -146,6 +195,78 @@ pub enum Action {
     DeleteLocal(String),
     /// Both sides changed it differently.
     Conflict(String),
+}
+
+impl Action {
+    fn path(&self) -> &str {
+        match self {
+            Action::Upload(p) | Action::DeleteRemote(p) | Action::Download(p) | Action::DeleteLocal(p) | Action::Conflict(p) => p,
+        }
+    }
+}
+
+/// Files being edited live with others while a sync runs.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Together {
+    pub files: BTreeMap<String, SharedFile>,
+    /// Co-authors whose edits are in this folder and not on GitHub yet; the commit names them.
+    pub authors: Vec<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct SharedFile {
+    /// GitHub versions whose text is already part of what is here.
+    pub known: Vec<String>,
+    /// Leave this file to the person who syncs it for everyone.
+    pub wait: bool,
+    /// Edits here are all other people's, so GitHub's version simply replaces them.
+    pub follow: bool,
+    /// The editing history of the text on disk. With it, GitHub versions that aren't
+    /// known are left for the interface, which may be able to join the histories.
+    pub live: Option<LiveText>,
+    /// It couldn't: merge the texts like any others.
+    pub merge: bool,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct LiveText {
+    pub id: String,
+    pub state: String,
+    /// The text it stands for, with plain line breaks.
+    pub text: String,
+}
+
+/// A version that came about without live editing, right after version `base`.
+/// Without a base or text, live editing can't take it in and it has to be merged.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct Outside {
+    pub path: String,
+    pub blob: String,
+    pub base: Option<String>,
+    pub text: Option<String>,
+}
+
+fn outside(remote: &dyn Remote, head: Option<&str>, path: &str, blob: &str, known: &[String]) -> Result<Vec<Outside>> {
+    let versions = match head {
+        Some(head) => remote.versions(head, path, known)?,
+        None => Vec::new(),
+    };
+    let steps: Option<Vec<Outside>> = versions
+        .windows(2)
+        .map(|w| Some(Outside { path: path.into(), blob: w[1].0.clone(), base: Some(w[0].0.clone()), text: Some(as_text(&w[1].1)?.into()) }))
+        .collect();
+    Ok(steps.filter(|s| !s.is_empty()).unwrap_or_else(|| vec![Outside { path: path.into(), blob: blob.into(), base: None, text: None }]))
+}
+
+/// The editing history behind a version of a file, for co-authors who were away
+/// when it was written. See src/lib/together/session.ts.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LiveState {
+    pub id: String,
+    pub blob: String,
+    pub state: String,
 }
 
 /// Decide what to do with every file, given the base, local and remote views.
@@ -220,6 +341,15 @@ pub trait Remote {
     fn blob(&self, id: &str) -> Result<Vec<u8>>;
     /// Commit the changes on top of `parent` and move the branch there. Returns the new commit.
     fn commit(&self, parent: Option<&str>, changes: Vec<Change>, message: &str) -> Result<String>;
+    /// The versions of a file up to `head`, oldest first, starting from the latest that
+    /// is in `known`. Empty if that is too far back.
+    fn versions(&self, _head: &str, _path: &str, _known: &[String]) -> Result<Vec<(String, Vec<u8>)>> {
+        Ok(Vec::new())
+    }
+    /// Keep the editing histories behind versions about to be committed.
+    fn publish(&self, _states: Vec<(String, LiveState)>) -> Result<()> {
+        Ok(())
+    }
 }
 
 #[derive(Debug, Default, Serialize, PartialEq)]
@@ -233,6 +363,8 @@ pub struct SyncReport {
     pub merged: Vec<String>,
     /// Changed on both sides in the same place; waiting for the user to choose.
     pub conflicts: Vec<String>,
+    /// Edited live here, with a version on GitHub that live editing doesn't know.
+    pub unsettled: Vec<Outside>,
     /// Read-only access: the user's own version was moved to these files.
     pub set_aside: Vec<String>,
     pub commit: Option<String>,
@@ -267,7 +399,7 @@ fn merge_versions(remote: &dyn Remote, base: Option<&String>, mine: &[u8], their
 ///
 /// Files here are only replaced if they still are what was compared, so an edit
 /// saved while the sync runs is never lost; the next sync picks it up.
-pub fn run(ws: &Workspace, link: &mut Link, remote: &dyn Remote, head: Option<String>) -> Result<SyncReport> {
+pub fn run(ws: &Workspace, link: &mut Link, remote: &dyn Remote, head: Option<String>, together: &Together) -> Result<SyncReport> {
     let can_edit = link.role == Role::Edit;
     if head.is_none() && !link.files.is_empty() {
         // Losing access looks the same as a missing branch. Never treat it as "everything was deleted".
@@ -277,7 +409,9 @@ pub fn run(ws: &Workspace, link: &mut Link, remote: &dyn Remote, head: Option<St
         )));
     }
     let (mut local, large) = local_files(ws)?;
-    if local.is_empty() && !link.files.is_empty() {
+    // The file with suggestions says nothing about whether the project is still there.
+    let none = |files: &BTreeMap<String, String>| files.keys().all(|p| p == CHANGES_FILE);
+    if none(&local) && !none(&link.files) {
         return Err(Error::GitHub("The project folder is empty, so syncing would delete everything on GitHub. Restore the files, or unlink the project.".into()));
     }
     let mut remote_files: BTreeMap<String, String> = match &head {
@@ -285,7 +419,7 @@ pub fn run(ws: &Workspace, link: &mut Link, remote: &dyn Remote, head: Option<St
         Some(c) => remote.files(c)?.into_iter().filter(|(p, _)| !skipped(p)).collect(),
         None => BTreeMap::new(),
     };
-    if remote_files.is_empty() && !link.files.is_empty() {
+    if none(&remote_files) && !none(&link.files) {
         return Err(Error::GitHub("Every file was deleted on GitHub. Your files here are untouched. Unlink and link the project again to upload them.".into()));
     }
     // Too large to compare or send: leave both sides alone.
@@ -296,10 +430,41 @@ pub fn run(ws: &Workspace, link: &mut Link, remote: &dyn Remote, head: Option<St
         local.remove(p);
     }
 
+    for (p, shared) in &together.files {
+        if let Some(id) = local.get(p).filter(|_| shared.follow && !can_edit) {
+            base.insert(p.clone(), id.clone());
+            continue;
+        }
+        // A version that live editing has already brought in here is behind us, not beside us.
+        if let Some(id) = remote_files.get(p).filter(|id| shared.known.contains(id)) {
+            if local.contains_key(p) {
+                base.insert(p.clone(), id.clone());
+                link.files.insert(p.clone(), id.clone());
+            }
+        }
+    }
+
     let mut report = SyncReport::default();
     let mut changes = Vec::new();
     let mut conflicts = BTreeMap::new();
-    let actions = plan(&base, &local, &remote_files);
+    let mut unsettled = Vec::new();
+    let mut actions = plan(&base, &local, &remote_files);
+    // Someone else in the live session syncs these; their edits and versions arrive that way.
+    let kept = together.files.values().any(|f| f.wait);
+    actions.retain(|a| {
+        if a.path() == CHANGES_FILE {
+            return !(kept && matches!(a, Action::Upload(_)));
+        }
+        let Some(shared) = together.files.get(a.path()) else { return true };
+        if !shared.wait && !shared.merge && shared.live.is_some() && matches!(a, Action::Download(_) | Action::Conflict(_)) {
+            unsettled.push(a.path().to_string());
+            return false;
+        }
+        !shared.wait
+    });
+    for p in unsettled {
+        report.unsettled.extend(outside(remote, head.as_deref(), &p, &remote_files[&p], &together.files[&p].known)?);
+    }
     link.commit = None;
     link.files.retain(|p, _| local.contains_key(p) || remote_files.contains_key(p));
     for (p, id) in &local {
@@ -328,6 +493,10 @@ pub fn run(ws: &Workspace, link: &mut Link, remote: &dyn Remote, head: Option<St
             }
             Action::Upload(p) if can_edit => {
                 if let Ok(content) = fs::read(ws.resolve(p)?) {
+                    let live = together.files.get(p).and_then(|f| f.live.as_ref());
+                    if live.is_some_and(|l| as_text(&content).is_none_or(|t| t.replace("\r\n", "\n") != l.text)) {
+                        continue; // edited since the history was taken down; the next sync has both
+                    }
                     changes.push(Change { path: p.clone(), content: Some(content) });
                     report.uploaded.push(p.clone());
                 }
@@ -350,7 +519,11 @@ pub fn run(ws: &Workspace, link: &mut Link, remote: &dyn Remote, head: Option<St
                     continue;
                 }
                 let theirs = remote.blob(&ids.1)?;
-                let chunks = merge_versions(remote, link.files.get(p), &mine, &theirs)?;
+                let chunks = if p == CHANGES_FILE {
+                    Some(vec![Chunk::Same { text: suggest::merge(&mine, &theirs) }])
+                } else {
+                    merge_versions(remote, link.files.get(p), &mine, &theirs)?
+                };
                 let unchanged = || Ok::<_, Error>(local_id(ws, p)?.as_ref() == Some(&ids.0));
                 if let Some(text) = chunks.as_deref().and_then(merge::settled) {
                     if !unchanged()? {
@@ -359,7 +532,7 @@ pub fn run(ws: &Workspace, link: &mut Link, remote: &dyn Remote, head: Option<St
                     write_file(ws, p, text.as_bytes())?;
                     link.files.insert(p.clone(), ids.1);
                     report.merged.push(p.clone());
-                    if can_edit {
+                    if can_edit && !(kept && p == CHANGES_FILE) {
                         changes.push(Change { path: p.clone(), content: Some(text.into_bytes()) });
                     }
                 } else if can_edit {
@@ -385,7 +558,17 @@ pub fn run(ws: &Workspace, link: &mut Link, remote: &dyn Remote, head: Option<St
         head
     } else {
         let sent: Vec<_> = changes.iter().map(|c| (c.path.clone(), c.content.as_deref().map(blob_id))).collect();
-        let commit = remote.commit(head.as_deref(), changes, &commit_message(&report))?;
+        let states: Vec<_> = changes.iter().filter_map(|c| {
+            let live = together.files.get(&c.path)?.live.as_ref()?;
+            let content = c.content.as_deref()?;
+            let same = as_text(content)?.replace("\r\n", "\n") == live.text;
+            same.then(|| (c.path.clone(), LiveState { id: live.id.clone(), blob: blob_id(content), state: live.state.clone() }))
+        }).collect();
+        if !states.is_empty() {
+            // First, so nobody can see the version without its history.
+            remote.publish(states)?;
+        }
+        let commit = remote.commit(head.as_deref(), changes, &(commit_message(&report) + &credits(&together.authors)))?;
         for (p, id) in sent {
             match id {
                 Some(id) => {
@@ -490,13 +673,23 @@ fn write_file(ws: &Workspace, rel: &str, content: &[u8]) -> Result<()> {
     Ok(())
 }
 
+/// Trailers that GitHub reads, so everyone who typed gets credit for the commit.
+fn credits(authors: &[String]) -> String {
+    let valid = |a: &&String| !a.is_empty() && a.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    let lines: String = authors.iter().filter(valid).map(|a| format!("\nCo-authored-by: {a} <{a}@users.noreply.github.com>")).collect();
+    if lines.is_empty() { lines } else { format!("\n{lines}") }
+}
+
 fn commit_message(r: &SyncReport) -> String {
-    if let ([only], []) | ([], [only]) = (&r.uploaded[..], &r.merged[..]) {
-        if r.deleted_remote.is_empty() {
-            return format!("Update {only}");
+    let texts: Vec<&String> = r.uploaded.iter().chain(&r.merged).filter(|p| *p != CHANGES_FILE).collect();
+    if r.deleted_remote.is_empty() {
+        match texts[..] {
+            [] => return "Update suggested changes".into(),
+            [only] => return format!("Update {only}"),
+            _ => {}
         }
     }
-    let changed = r.uploaded.len() + r.merged.len();
+    let changed = texts.len();
     let mut parts = Vec::new();
     if changed > 0 {
         parts.push(format!("update {changed} file{}", if changed == 1 { "" } else { "s" }));
@@ -646,7 +839,7 @@ mod tests {
     }
 
     fn sync(ws: &Workspace, link: &mut Link, remote: &FakeRemote) -> Result<SyncReport> {
-        run(ws, link, remote, remote.head()?)
+        run(ws, link, remote, remote.head()?, &Together::default())
     }
 
     fn read(ws: &Workspace, p: &str) -> String {
@@ -793,7 +986,7 @@ mod tests {
         let remote = FakeRemote::default();
         let mut link = Link::default();
         sync(&ws, &mut link, &remote).unwrap();
-        assert!(run(&ws, &mut link, &remote, None).is_err());
+        assert!(run(&ws, &mut link, &remote, None, &Together::default()).is_err());
         remote.edit("main.tex", None);
         assert!(sync(&ws, &mut link, &remote).is_err());
         assert_eq!(read(&ws, "main.tex"), "hello");
@@ -838,7 +1031,7 @@ mod tests {
         fs::write(ws.resolve("main.tex").unwrap(), "A\nb\nc\n").unwrap();
         remote.edit("main.tex", Some("a\nb\nC\n"));
         let head = remote.head().unwrap();
-        assert!(run(&ws, &mut link, &Offline(&remote), head).is_err());
+        assert!(run(&ws, &mut link, &Offline(&remote), head, &Together::default()).is_err());
         // Someone changes the line that was just merged in; that isn't a conflict with us.
         remote.edit("main.tex", Some("a\nb\nC2\n"));
         let mut link = load_link(&ws).unwrap();

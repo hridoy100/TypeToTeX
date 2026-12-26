@@ -18,7 +18,7 @@ export class Person {
       mkdirSync(config, { recursive: true });
       writeFileSync(join(config, "github.json"), JSON.stringify({ token: `token-${login}`, login }));
     }
-    const env = { ...process.env, HOME: this.home, TYPETOTEX_GITHUB_API: github.url, NO_PROXY: "127.0.0.1", no_proxy: "127.0.0.1" };
+    const env = { ...process.env, HOME: this.home, TYPETOTEX_GITHUB_API: github.url, TYPETOTEX_RELAY: "none", NO_PROXY: "127.0.0.1", no_proxy: "127.0.0.1" };
     delete env.XDG_CONFIG_HOME;
     this.process = spawn(BINARY, ["chrome-extension://test/"], { env, stdio: ["pipe", "pipe", "inherit"] });
     this.waiting = new Map();
@@ -36,7 +36,7 @@ export class Person {
   }
 
   receive(msg) {
-    if (msg.event) return;
+    if (msg.event) return this.onEvent?.(msg.event, msg.payload);
     if (msg.part !== undefined) {
       const got = [...(this.parts.get(msg.id) ?? []), msg.data];
       this.parts.set(msg.id, got);

@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 
 use crate::compile::{self, Engine};
 use crate::error::{Error, Result};
-use crate::{ai, collab, engine, github, index, merge, models, project_config, settings::Settings, sync, synctex, templates, toolchain, trial, AppState};
+use crate::{ai, collab, engine, github, index, merge, models, p2p, project_config, settings::Settings, sync, synctex, templates, toolchain, trial, AppState};
 
 /// Chrome refuses messages from a host larger than 1 MB, so longer replies are
 /// sent in parts that the extension joins back together.
@@ -326,7 +326,24 @@ fn dispatch(state: &AppState, out: &Out, cmd: &str, a: Value) -> Result<Value> {
         "github_create_repo" => to_json(github::Api::new(signed_in(state)?.token).create_repo(&arg::<String>(&a, "name")?, arg(&a, "private")?)?),
         "github_link" => to_json(state.with_workspace(|ws| sync::new_link(ws, arg(&a, "owner")?, arg(&a, "repo")?, arg(&a, "branch")?))?),
         "github_unlink" => to_json(state.with_workspace(sync::remove_link)?),
-        "github_sync" => to_json(collab::sync(&state.collab())?),
+        "github_sync" => to_json(collab::sync(&state.collab(), &arg::<Option<sync::Together>>(&a, "together")?.unwrap_or_default())?),
+        "together_start" => {
+            let out = out.clone();
+            let links = state.links.clone();
+            to_json(tauri::async_runtime::block_on(links.start(move |event| send(&out, &json!({ "event": "together", "payload": event }))))?)
+        }
+        "together_meet" => {
+            state.links.meet(&arg::<Vec<p2p::Address>>(&a, "people")?);
+            Ok(Value::Null)
+        }
+        "together_send" => {
+            state.links.send(arg::<Option<String>>(&a, "to")?.as_deref(), arg(&a, "data")?);
+            Ok(Value::Null)
+        }
+        "together_stop" => {
+            state.links.stop();
+            Ok(Value::Null)
+        }
         "collab" => collab::dispatch(&state.collab(), &arg::<String>(&a, "cmd")?, a.get("args").unwrap_or(&Value::Null)),
         "reveal" => {
             reveal(Path::new(&arg::<String>(&a, "path")?))?;
