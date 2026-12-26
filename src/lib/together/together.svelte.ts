@@ -5,6 +5,7 @@ import { api, onTogether, type Address, type Peer, type SyncReport, type Togethe
 import { app } from "../store.svelte";
 import { isEditable } from "../paths";
 import { Session, type Cursor, type Host, type Kept, type Message, type SharedFile } from "./session";
+import type { Mark } from "../suggest/marks";
 import { changesBetween, type Change } from "./text";
 
 /** Someone connected right now. */
@@ -147,12 +148,14 @@ class Together implements Host {
   isShared = (path: string) => !!this.session?.isShared(path);
   /** A file was opened. */
   opened(path: string) { void this.session?.share(path); }
-  edited(path: string, text: string, changes?: Change[]) {
-    this.session?.edited(path, text, changes);
+  edited(path: string, text: string, changes?: Change[], marks?: Mark[]) {
+    this.session?.edited(path, text, changes, marks);
     this.saveSoon(path);
   }
   renamedHere(from: string, to: string) { this.session?.renamed(from, to); }
   removedHere(path: string) { this.session?.removed(path); }
+  atOnce(path: string, work: () => void) { this.session ? this.session.atOnce(path, work) : work(); }
+  markedHere(path: string, marks: Mark[], settled: Iterable<string>) { this.session?.mark(path, marks, settled); }
   commentsChangedHere() { this.session?.tellComments(); }
 
   cursors(path: string): NamedCursor[] {
@@ -259,6 +262,11 @@ class Together implements Host {
     app.receive(path, text, changes.length ? changes : changesBetween(now ?? "", text));
     this.unsaved.add(path);
     this.saveTimer ??= setTimeout(() => void this.saveNow(), SAVE_AFTER);
+  }
+  marksOf = (path: string) => app.suggest?.marksOf(path) ?? [];
+  marked(path: string) {
+    const live = this.session?.marks(path);
+    if (live) app.suggest?.adopt(path, live.marks, live.known, live.settled);
   }
   renamed(from: string, to: string) { void app.takeRename(from, to); }
   removed(path: string) { void app.takeRemoval(path); }

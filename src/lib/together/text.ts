@@ -40,12 +40,19 @@ export function listOf(set: ChangeSet): Change[] {
  * `theirs` with the edits that made `mine` from `base` on top, letter by letter.
  * Edits both have (such as ones that arrived here before) are not made twice.
  */
-export function rebase(base: string, mine: string, theirs: string): string {
-  if (mine === base || mine === theirs) return theirs;
-  if (theirs === base) return mine;
+export const rebase = (base: string, mine: string, theirs: string) => rebased(base, mine, theirs).text;
+
+/** The same, with what that changes in either text. */
+export function rebased(base: string, mine: string, theirs: string): { text: string; inMine: Change[]; inTheirs: Change[] } {
+  if (mine === base || mine === theirs) return { text: theirs, inMine: changesBetween(mine, theirs), inTheirs: [] };
+  if (theirs === base) return { text: mine, inMine: [], inTheirs: changesBetween(theirs, mine) };
   const other = changesBetween(base, theirs);
   const own = changesBetween(base, mine).filter((m) => !other.some((t) => t.from <= m.from && t.to >= m.to && t.insert.includes(m.insert)));
-  if (!own.length) return theirs;
-  const moved = changeSet(own, base.length).map(changeSet(other, base.length));
-  return moved.apply(Text.of(theirs.split("\n"))).toString();
+  if (!own.length) return { text: theirs, inMine: changesBetween(mine, theirs), inTheirs: [] };
+  const [ours, others] = [changeSet(own, base.length), changeSet(other, base.length)];
+  const moved = ours.map(others);
+  const text = moved.apply(Text.of(theirs.split("\n"))).toString();
+  // Comparing the texts again could take one "the" for another; these are the very edits.
+  const inMine = applyTo(base, own) === mine ? listOf(others.map(ours, true)) : changesBetween(mine, text);
+  return { text, inMine, inTheirs: listOf(moved) };
 }

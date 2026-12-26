@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Role } from "../api";
+import { combine, decide, follow, inOrder, track, type Mark } from "../suggest/marks";
 import { applyTo, changesBetween, rebase } from "./text";
 import { Session, shareable, type Host, type LiveState, type Message, type Outside, type SharedFile } from "./session";
 
 /** Several apps, and messages between them that take a while to arrive but stay in order. */
+let clock = 0;
 class World {
   apps = new Map<string, App>();
   lines = new Map<string, { from: string; to: string; m: Message }[]>();
@@ -65,6 +67,8 @@ class App implements Host {
   history = async (path: string, blob: string) => this.world.states[path]?.find((s) => s.blob === blob) ?? null;
   received(path: string, text: string, changes: { from: number; to: number; insert: string }[]) {
     if (changes.length) expect(applyTo(this.files.get(path)!, changes)).toBe(text);
+    const old = this.files.get(path) ?? "";
+    this.marks = follow(this.marks, changes.length ? changes : changesBetween(old, text), old.length);
     this.files.set(path, text);
   }
   renamed(from: string, to: string) { this.files.set(to, this.files.get(from)!); this.files.delete(from); }
@@ -117,11 +121,50 @@ class App implements Host {
     for (const [key, line] of this.world.lines) if (key.startsWith(this.me + ">") && (!to || key === `${this.me}>${to}`)) line.push({ from: this.me, to: key.split(">")[1], m });
   }
   cursorsMoved() {}
+  // What suggest.svelte.ts does with suggested changes.
+  marks: Mark[] = [];
+  settled = new Set<string>();
+  private made = 0;
+  private author = () => ({ login: this.me, now: ++clock, id: () => `${this.me}${++this.made}` });
+  marksOf = () => this.marks;
+  marked(path: string) {
+    const live = this.session.marks(path)!;
+    for (const id of live.settled) this.settled.add(id);
+    const left = (marks: Mark[]) => marks.filter((m) => !this.settled.has(m.id));
+    this.marks = combine(left(live.marks), new Set(live.known), left(this.marks));
+    this.session.mark(path, this.marks, this.settled);
+  }
+  private keep(marks: Mark[]) {
+    for (const m of this.marks) if (m.kind === "delete" && !marks.some((x) => x.id === m.id)) this.settled.add(m.id);
+    this.marks = marks;
+  }
+  suggest(path: string, at: number, insert: string, remove = 0) {
+    const old = this.files.get(path)!;
+    const change = { from: at, to: at + remove, insert };
+    const marks = track(this.marks, old, [change], this.author());
+    this.session.atOnce(path, () => {
+      this.files.set(path, applyTo(old, [change]));
+      this.keep(marks);
+      this.session.edited(path, this.files.get(path)!, [change], marks);
+      this.session.mark(path, this.marks, this.settled);
+    });
+  }
+  decide(path: string, id: string, accept: boolean) {
+    const now = decide({ text: this.files.get(path)!, marks: this.marks }, id, accept);
+    this.files.set(path, now.text);
+    this.settled.add(id);
+    this.keep(now.marks);
+    this.session.atOnce(path, () => {
+      this.session.edited(path, now.text, now.changes, now.marks);
+      this.session.mark(path, this.marks, this.settled);
+    });
+  }
   commentsChanged() {}
   type(path: string, at: number, insert: string, remove = 0) {
     const old = this.files.get(path)!;
     const changes = [{ from: at, to: Math.min(old.length, at + remove), insert }];
     this.files.set(path, applyTo(old, changes));
+    this.marks = follow(this.marks, changes, old.length);
     this.session.edited(path, this.files.get(path)!, changes);
   }
 }
@@ -356,4 +399,122 @@ test("three people typing, leaving, coming back and syncing always end up with t
     expect(texts[2], `round ${round}`).toBe(texts[0]);
     for (const w of words) expect(texts[0].split(w).length - 1, `${w} in round ${round}: ${texts[0]}`).toBe(1);
   }
+});
+
+test("what was deleted while someone was away stays deleted", async () => {
+  let seed = 9;
+  const next = (n: number) => ((seed = (seed * 1103515245 + 12345) % 2147483648) >> 8) % n;
+  for (let round = 0; round < 40; round++) {
+    const { world, people } = team("a", "b", "c");
+    world.connect("a", "b", "c");
+    await people[0].session.share("main.tex");
+    await world.settle();
+    let away: string | null = null;
+    const back = () => {
+      for (const o of people) if (away && o.me !== away) { world.lines.set(`${o.me}>${away}`, []); world.lines.set(`${away}>${o.me}`, []); }
+      for (const o of people) if (away && o.me !== away) { o.session.up(away); world.apps.get(away)!.session.up(o.me); }
+      away = null;
+    };
+    const [words, gone] = [new Set<string>(), new Set<string>()];
+    for (let i = 0; i < 50; i++) {
+      const who = people[next(3)];
+      const there = [...who.files.get("main.tex")!.matchAll(/<\w+>/g)];
+      const kind = next(12);
+      if (kind < 4) {
+        const word = `<${who.me}${i}>`;
+        words.add(word);
+        who.type("main.tex", there.length ? there[next(there.length)].index : 0, word);
+      } else if (kind < 6 && there.length) {
+        const m = there[next(there.length)];
+        gone.add(m[0]);
+        who.type("main.tex", m.index, "", m[0].length);
+      } else if (kind < 10) for (let n = next(6); n >= 0; n--) world.step(next(6));
+      else if (away) back();
+      else {
+        away = who.me;
+        for (const o of people) if (o.me !== away) world.disconnect(away, o.me);
+      }
+    }
+    back();
+    await world.settle();
+    const texts = people.map((p) => p.files.get("main.tex")!);
+    expect([texts[1], texts[2]], `round ${round}`).toEqual([texts[0], texts[0]]);
+    for (const w of words) expect(texts[0].includes(w), `${w} in round ${round}`).toBe(!gone.has(w));
+  }
+});
+
+describe("suggested changes", () => {
+  test("reach the others, stay with their text, and are decided once", async () => {
+    const { world, people: [ann, bob] } = team("a", "b");
+    world.connect("a", "b");
+    await ann.session.share("main.tex");
+    await world.settle();
+    ann.suggest("main.tex", 6, "bounces", 5);
+    await world.settle();
+    expect(bob.marks).toEqual(ann.marks);
+    expect(bob.marks.map((m) => [m.author, m.kind, m.text, m.from, m.to])).toEqual([["a", "delete", "bends", 6, 6], ["a", "insert", "", 6, 13]]);
+    bob.type("main.tex", 0, "So: ");
+    await world.settle();
+    expect(ann.marks.map((m) => m.from)).toEqual([10, 10]);
+    for (const m of [...bob.marks]) bob.decide("main.tex", m.id, false);
+    await world.settle();
+    expect(ann.files.get("main.tex")).toBe("So: " + TEXT);
+    expect([ann.marks, bob.marks]).toEqual([[], []]);
+  });
+
+  test("one made before connecting is passed on", async () => {
+    const { world, people: [ann, bob] } = team("a", "b");
+    ann.suggest("main.tex", 0, "Hm. ");
+    world.connect("a", "b");
+    await ann.session.share("main.tex");
+    await bob.session.share("main.tex");
+    await world.settle();
+    expect(bob.marks).toEqual(ann.marks);
+    expect(bob.marks.length).toBe(1);
+  });
+
+  test("everyone ends up with the same ones, and rejecting them all gives the old text back", async () => {
+    let seed = 11;
+    const next = (n: number) => ((seed = (seed * 1103515245 + 12345) % 2147483648) >> 8) % n;
+    for (let round = 0; round < 60; round++) {
+      const { world, people } = team("a", "b", "c");
+      world.connect("a", "b", "c");
+      let away: string | null = null;
+      const others = (id: string) => people.filter((p) => p.me !== id);
+      const back = () => {
+        if (!away) return;
+        for (const o of others(away)) { world.lines.set(`${o.me}>${away}`, []); world.lines.set(`${away}>${o.me}`, []); }
+        for (const o of others(away)) { o.session.up(away); world.apps.get(away)!.session.up(o.me); }
+        away = null;
+      };
+      for (let i = 0; i < 50; i++) {
+        const who = people[next(3)];
+        const text = who.files.get("main.tex")!;
+        const kind = next(12);
+        if (kind < 5) who.suggest("main.tex", next(text.length + 1), "wxyz".slice(next(4)));
+        else if (kind < 6) {
+          // One person takes letters of the document out; two at the same moment could both hold the same ones.
+          const at = next(text.length - 3);
+          people[0].suggest("main.tex", Math.min(at, people[0].files.get("main.tex")!.length - 3), "", 3);
+        } else if (kind < 10) for (let n = next(6); n >= 0; n--) world.step(next(6));
+        else if (away) back();
+        else {
+          away = who.me;
+          for (const o of others(away)) world.disconnect(away, o.me);
+        }
+        await vi.advanceTimersByTimeAsync(next(3) ? 0 : 900);
+      }
+      back();
+      await world.settle();
+      const [a, b, c] = people;
+      expect([b.files.get("main.tex"), c.files.get("main.tex")], `round ${round}`).toEqual([a.files.get("main.tex"), a.files.get("main.tex")]);
+      const plain = (p: App) => inOrder(p.marks).map(({ id, author, from, to, text }) => ({ id, author, from, to, text }));
+      expect(plain(b), `round ${round}`).toEqual(plain(a));
+      expect(plain(c), `round ${round}`).toEqual(plain(a));
+      while (b.marks.length) b.decide("main.tex", b.marks[next(b.marks.length)].id, false);
+      await world.settle();
+      expect(a.files.get("main.tex"), `round ${round}`).toBe(TEXT);
+      expect([a.marks, c.marks]).toEqual([[], []]);
+    }
+  });
 });

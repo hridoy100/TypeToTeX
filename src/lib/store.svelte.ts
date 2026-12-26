@@ -9,6 +9,7 @@ import { effectiveMode, isCompileMode, type CompileMode } from "./compileModes";
 import { keySound, play, setKeyboard, setVolume, WordCounter } from "./sounds";
 import { keyboardById } from "./keyboards";
 import { rebase, type Change } from "./together/text";
+import type { Mark } from "./suggest/marks";
 import { arrange, shownAt } from "./pdf/pages";
 
 interface Buffer {
@@ -21,12 +22,30 @@ export interface Sharing {
   has(path: string): boolean;
   isShared(path: string): boolean;
   opened(path: string): void;
-  edited(path: string, text: string, changes?: Change[]): void;
+  edited(path: string, text: string, changes?: Change[], marks?: Mark[]): void;
   renamedHere(from: string, to: string): void;
   removedHere(path: string): void;
+  /** Edits made in `work` reach the others at the same moment. */
+  atOnce(path: string, work: () => void): void;
+  markedHere(path: string, marks: Mark[], settled: Iterable<string>): void;
   /** Save everything and stop, before the project closes. */
   finish(): Promise<void>;
   sync(): Promise<{ report: SyncReport; done: () => Promise<void> }>;
+}
+
+/** Keeps suggested changes with the text they are in; see suggest/suggest.svelte.ts. */
+export interface Suggesting {
+  loaded(path: string, text: string): void;
+  /** The text changed: by the user, who may be suggesting, by someone else, or live by a co-author, whose suggestions follow. */
+  changed(path: string, text: string, by: "me" | "undo" | "other" | "live", changes?: Change[]): void;
+  adopt(path: string, marks: Mark[], known: string[], settled: string[]): void;
+  marksOf(path: string): Mark[];
+  /** Pass them on to the others, who need the text first. */
+  tell(path: string): void;
+  moved(from: string, to: string): void;
+  closed(path: string): void;
+  /** Put them on disk. */
+  write(): Promise<void>;
 }
 
 export type Notice = { id: number; kind: "info" | "error"; text: string };
@@ -92,6 +111,7 @@ class AppStore {
   syncError = $state<string | null>(null);
   conflicts = $state<Conflict[]>([]);
   share: Sharing | null = null;
+  suggest: Suggesting | null = null;
   /** Shows a co-author's edits to an open file; set by the editor. */
   onReceived: ((path: string, changes: Change[]) => void) | null = null;
   /** Called after the user changes files, so background sync can run soon. */
@@ -277,7 +297,9 @@ class AppStore {
   /** Read a file in. Files edited live are kept in `buffers` even without a tab. */
   async load(path: string) {
     const text = await api.readFile(path);
-    this.buffers[path] ??= { text, saved: text };
+    if (this.buffers[path]) return;
+    this.buffers[path] = { text, saved: text };
+    this.suggest?.loaded(path, plain(text));
   }
 
   closeFile(path: string) {
@@ -286,15 +308,20 @@ class AppStore {
     this.openPaths.splice(i, 1);
     if (!this.share?.has(path)) {
       delete this.buffers[path];
+      this.suggest?.closed(path);
       this.conflicts = this.conflicts.filter((c) => c.source !== "disk" || c.path !== path);
     }
     if (this.active === path) this.active = this.openPaths[Math.min(i, this.openPaths.length - 1)] ?? null;
   }
 
   /** `changes` says what was done to the text, if that's known. */
-  edit(path: string, text: string, changes?: Change[]) {
+  edit(path: string, text: string, changes?: Change[], undo = false) {
     this.put(path, text);
-    this.share?.edited(path, text, changes);
+    this.atOnce(path, () => {
+      this.suggest?.changed(path, text, undo ? "undo" : "me", changes);
+      this.share?.edited(path, text, changes, this.suggest?.marksOf(path));
+      this.suggest?.tell(path);
+    });
     this.typedCount++;
     this.onTyped?.();
   }
@@ -309,6 +336,7 @@ class AppStore {
   receive(path: string, text: string, changes: Change[]) {
     this.buffers[path] ??= { text: "", saved: "" }; // a new file
     this.put(path, text);
+    this.suggest?.changed(path, text, "live", changes);
     this.onReceived?.(path, changes);
     this.typedCount++;
     this.onStale?.();
@@ -489,7 +517,15 @@ class AppStore {
     this.conflicts = this.conflicts.filter((c) => c.path !== path || c.source !== "disk");
     this.buffers[path] = { text, saved: disk };
     this.diskReload = { path, seq: ++this.revealSeq };
-    this.share?.edited(path, plain(text));
+    this.atOnce(path, () => {
+      this.suggest?.changed(path, plain(text), "other");
+      this.share?.edited(path, plain(text), undefined, this.suggest?.marksOf(path));
+      this.suggest?.tell(path);
+    });
+  }
+
+  private atOnce(path: string, work: () => void) {
+    this.share ? this.share.atOnce(path, work) : work();
   }
 
   /** Copy files from elsewhere on disk into a project folder. */
@@ -616,9 +652,7 @@ class AppStore {
     if (show) await this.openFile(show.path);
     for (const [path, text] of Object.entries(changes)) {
       if (this.buffers[path]) {
-        this.edit(path, text);
-        this.diskReload = { path, seq: ++this.revealSeq, undo: true };
-        await tick();
+        await this.replaceText(path, text);
         await this.save(path);
       } else {
         await this.attempt(async () => {
@@ -633,6 +667,13 @@ class AppStore {
     await this.compile();
   }
 
+  /** Put text into the editor as a step of its own that Undo takes back. */
+  async replaceText(path: string, text: string) {
+    this.edit(path, text);
+    this.diskReload = { path, seq: ++this.revealSeq, undo: true };
+    await tick();
+  }
+
   /** Bumped to ask the app to show the AI part of Settings. */
   settingsAsk = $state(0);
   openSettings() {
@@ -641,6 +682,7 @@ class AppStore {
 
   async saveAll() {
     for (const p of Object.keys(this.buffers)) await this.save(p);
+    await this.suggest?.write();
   }
 
   async create(path: string, isDir: boolean) {
@@ -678,6 +720,7 @@ class AppStore {
     const buffers: Record<string, Buffer> = {};
     for (const [p, b] of Object.entries(this.buffers)) buffers[movedPath(p, from, to)] = b;
     this.buffers = buffers;
+    this.suggest?.moved(from, to);
     this.openPaths = this.openPaths.map((p) => movedPath(p, from, to));
     if (this.active) this.active = movedPath(this.active, from, to);
     if (this.mainFile) this.mainFile = movedPath(this.mainFile, from, to);

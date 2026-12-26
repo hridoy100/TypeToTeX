@@ -17,7 +17,8 @@
 // While people are connected, one of them (the "keeper") syncs the shared files
 // with GitHub for everybody. The others have those edits already.
 import * as Y from "yjs";
-import { applyTo, changesBetween, rebase, type Change } from "./text";
+import { applyTo, changesBetween, rebased, type Change } from "./text";
+import { gaps, inTurn, type Mark } from "../suggest/marks";
 import type { Role } from "../api";
 
 export interface Host {
@@ -34,6 +35,10 @@ export interface Host {
   history(path: string, blob: string): Promise<LiveState | null>;
   /** Someone else changed a shared file: `text` is all of it now. */
   received(path: string, text: string, changes: Change[]): void;
+  /** The suggested changes of a shared file may be others now; `marks` has them. */
+  marked(path: string): void;
+  /** The suggested changes in the text here. */
+  marksOf(path: string): Mark[];
   renamed(from: string, to: string): void;
   removed(path: string): void;
   /** Sync with GitHub soon. */
@@ -43,14 +48,31 @@ export interface Host {
   commentsChanged(): void;
 }
 
+/**
+ * A suggested change in a shared document.
+ *
+ * Yjs keeps for every letter which writer made it. The letters of an addition are
+ * made by a writer of its own, listed in the map `writers`, so they stay part of it
+ * whatever others do meanwhile. Letters that were in the text before (when
+ * suggestions come from the project folder) are listed in `letters` instead, as
+ * writer, first number and count.
+ *
+ * Removed text isn't in the document. Its place is in the map `places`, apart from
+ * the text, so that moving it doesn't undo what its author adds to it.
+ */
+type LiveMark = Pick<Mark, "author" | "at" | "kind" | "text"> & { letters?: [number, number, number][] };
+/** Between letters of the shared text instead of at a number. */
+interface Place { at: unknown; n: number }
+
 /** The document as it was at a GitHub version. */
 interface Version { blob: string; state: string }
-interface Offer { path: string; id: string; shared: boolean; sv: string; known: string[] }
+/** `sv` says which insertions a document has, `gone` which deletions. */
+interface Offer { path: string; id: string; shared: boolean; sv: string; gone: number; known: string[] }
 export type Message =
   | { t: "have"; docs: Offer[] }
   | { t: "want"; path: string }
   | { t: "doc"; path: string; id: string; state: string; known: string[]; versions: Version[] }
-  | { t: "edit"; path: string; id: string; update: string }
+  | { t: "edit"; path: string; id: string; update: string; known?: string[] }
   | { t: "known"; path: string; id: string; blob: string; sv: string; state?: string }
   | { t: "sync" }
   | { t: "rename"; from: string; to: string }
@@ -65,6 +87,13 @@ interface Shared {
   id: string;
   doc: Y.Doc;
   text: Y.Text;
+  /** Suggested changes by id, or 0 once they are accepted or rejected. */
+  marks: Y.Map<LiveMark | 0>;
+  places: Y.Map<Place>;
+  /** The suggested additions by writer. */
+  writers: Y.Map<Pick<Mark, "id" | "author" | "at">>;
+  /** The writers that are ours to use, by suggestion. */
+  ours: Map<string, number>;
   /** Whether anyone else has had this document. */
   shared: boolean;
   /** GitHub versions the text includes. */
@@ -115,6 +144,9 @@ export function personFor(what: string): number {
   for (let i = 0; i < what.length; i++) h = Math.imul(h ^ what.charCodeAt(i), 0x01000193) >>> 0;
   return h;
 }
+
+/** The same number for documents in which the same letters were deleted. */
+const deletions = (doc: Y.Doc) => personFor(encode(Y.encodeSnapshot(Y.createSnapshot(Y.snapshot(doc).ds, new Map()))));
 
 const VERSIONS_KEPT = 4;
 function remember(d: Shared, v: Version | undefined) {
@@ -172,6 +204,9 @@ export class Session {
   down(peer: string) {
     const path = this.peers.get(peer)?.cursor?.path;
     this.peers.delete(peer);
+    // What they were asked for may not come any more.
+    this.joining.clear();
+    for (const key of this.told.keys()) if (key.startsWith(peer + " ")) this.told.delete(key);
     if (path) this.host.cursorsMoved(path);
   }
 
@@ -185,12 +220,12 @@ export class Session {
   // ---------- Files ----------
 
   private offer(path: string, d: Shared): Offer {
-    return { path, id: d.id, shared: d.shared, sv: encode(Y.encodeStateVector(d.doc)), known: [...d.known] };
+    return { path, id: d.id, shared: d.shared, sv: encode(Y.encodeStateVector(d.doc)), gone: deletions(d.doc), known: [...d.known] };
   }
 
   private install(path: string, id: string, doc: Y.Doc, known: Iterable<string>, shared: boolean): Shared {
     this.docs.get(path)?.doc.destroy();
-    const d: Shared = { id, doc, text: doc.getText("text"), shared, known: new Set(known), soon: [], versions: [] };
+    const d: Shared = { id, doc, text: doc.getText("text"), marks: doc.getMap("marks"), places: doc.getMap("places"), writers: doc.getMap("writers"), ours: new Map(), shared, known: new Set(known), soon: [], versions: [] };
     this.docs.set(path, d);
     d.text.observe((event, transaction) => {
       if (!(transaction.origin instanceof From)) return;
@@ -207,7 +242,10 @@ export class Session {
           else change.insert += step.insert as string;
         }
       }
-      if (this.docs.get(path) === d) this.host.received(path, d.text.toString(), changes);
+      if (changes.length && this.docs.get(path) === d) this.host.received(path, d.text.toString(), changes);
+    });
+    doc.on("afterTransaction", (transaction: Y.Transaction) => {
+      if (transaction.origin instanceof From && transaction.changed.size && this.docs.get(path) === d) this.host.marked(path);
     });
     // Passed on to everyone but the sender, so people who can only reach each
     // other through a third still see each other's edits.
@@ -242,30 +280,74 @@ export class Session {
       }
       const d = this.install(path, rooted ? (history?.id ?? base!) : randomId(), doc, base ? [base] : [], false);
       if (rooted && base) remember(d, { blob: base, state: encode(Y.encodeStateAsUpdate(doc)) });
-      this.write(d, changesBetween(d.text.toString(), text));
+      doc.transact(() => {
+        this.write(d, changesBetween(d.text.toString(), text), this.host.marksOf(path));
+        this.host.marked(path);
+      });
       this.host.send(null, { t: "have", docs: [this.offer(path, d)] });
     })().finally(() => this.starting.delete(path));
     this.starting.set(path, work);
     return work;
   }
 
-  /** The file here was edited: `text` is all of it now, `changes` what was done if that's known. */
-  edited(path: string, text: string, changes?: Change[]) {
+  /** Edits and suggested changes made in `work` reach the others at the same moment. */
+  atOnce(path: string, work: () => void) {
+    const d = this.docs.get(path);
+    if (d) d.doc.transact(work);
+    else work();
+  }
+
+  /** The file here was edited: `text` is all of it now, `changes` what was done if that's known, `marks` the suggested changes in it. */
+  edited(path: string, text: string, changes?: Change[], marks: Mark[] = []) {
     const d = this.docs.get(path);
     if (!d) return void this.share(path);
     const now = d.text.toString();
     if (now === text) return;
     if (!changes || applyTo(now, changes) !== text) changes = changesBetween(now, text);
-    this.write(d, changes);
+    this.write(d, changes, marks);
   }
 
-  private write(d: Shared, changes: Change[]) {
+  /** `marks` are the suggested changes in the text as it will be. */
+  private write(d: Shared, changes: Change[], marks: Mark[]) {
+    let grown = 0;
+    const starts = changes.map((c) => {
+      const from = c.from + grown;
+      grown += c.insert.length - (c.to - c.from);
+      return from;
+    });
     d.doc.transact(() => {
+      let i = changes.length;
       for (const c of [...changes].reverse()) {
         if (c.to > c.from) d.text.delete(c.from, c.to - c.from);
-        if (c.insert) d.text.insert(c.from, c.insert);
+        const start = starts[--i];
+        for (let at = 0; at < c.insert.length; ) {
+          const m = marks.find((m) => m.kind === "insert" && m.to > start + at && m.from < start + c.insert.length);
+          const inside = !!m && m.from <= start + at;
+          const end = Math.min(c.insert.length, m ? (inside ? m.to : m.from) - start : Infinity);
+          this.writeAs(d, inside ? m : null, () => d.text.insert(c.from + at, c.insert.slice(at, end)));
+          at = end;
+        }
       }
     });
+  }
+
+  /** Write as part of a suggested addition. */
+  private writeAs(d: Shared, m: Mark | null, work: () => void) {
+    if (!m) return work();
+    const me = d.doc.clientID;
+    // A new one each time the document is opened: a writer must know all it wrote before.
+    let writer = d.ours.get(m.id);
+    const first = writer === undefined;
+    writer ??= crypto.getRandomValues(new Uint32Array(1))[0];
+    d.ours.set(m.id, writer);
+    d.doc.clientID = writer;
+    try {
+      // It introduces itself: what one writer does arrives in order, so nobody sees its letters without this.
+      if (first) d.writers.set(String(writer), { id: m.id, author: m.author, at: m.at });
+      work();
+    } finally {
+      d.doc.clientID = me;
+    }
   }
 
   /** The user renamed or deleted a file or folder. */
@@ -444,6 +526,7 @@ export class Session {
         d.shared = true;
         this.typed.add(login);
         Y.applyUpdate(d.doc, decode(m.update), new From(peer));
+        for (const blob of m.known ?? []) d.known.add(blob);
         return this.learn(d);
       }
       case "known": {
@@ -483,11 +566,11 @@ export class Session {
     if (d?.id === o.id) {
       d.shared = true;
       const theirs = decode(o.sv);
-      if (!includes(theirs, Y.encodeStateVector(d.doc))) this.host.send(peer, { t: "edit", path: o.path, id: d.id, update: encode(Y.encodeStateAsUpdate(d.doc, theirs)) });
-      if (mayEdit) {
-        d.soon.push(...o.known.filter((b) => !d.known.has(b)).map((blob) => ({ blob, sv: theirs })));
-        this.learn(d);
-      }
+      const ours = Y.encodeStateVector(d.doc);
+      const differ = o.gone !== deletions(d.doc);
+      if (differ || !includes(theirs, ours)) this.host.send(peer, { t: "edit", path: o.path, id: d.id, update: encode(Y.encodeStateAsUpdate(d.doc, theirs)), known: [...d.known] });
+      // If they have more than we do, the versions it includes come with it.
+      if (mayEdit && !differ && includes(ours, theirs)) for (const blob of o.known) d.known.add(blob);
       return;
     }
     if (mayEdit && (!d || this.yields(d, o))) this.want(peer, o.path);
@@ -528,6 +611,7 @@ export class Session {
     Y.applyUpdate(doc, decode(m.state));
     const theirs = doc.getText("text").toString();
     let merged = theirs;
+    let [here, there]: Change[][] = [[], []];
     for (;;) {
       const mine = await this.host.text(path);
       if (mine === null || mine === theirs || !this.host.canEdit()) break;
@@ -547,7 +631,7 @@ export class Session {
         return;
       }
       if ((await this.host.text(path)) !== mine) continue; // typed meanwhile
-      merged = rebase(from, mine, theirs);
+      ({ text: merged, inMine: here, inTheirs: there } = rebased(from, mine, theirs));
       break;
     }
     this.joining.delete(path);
@@ -555,11 +639,134 @@ export class Session {
     if (this.closed || !this.peers.has(peer) || (ours && (ours.id === m.id || !this.yields(ours, { id: m.id, shared: true, known: m.known })))) return;
     const d = this.install(path, m.id, doc, known, true);
     d.versions = m.versions;
-    this.host.received(path, merged, []);
+    this.host.received(path, merged, here);
     // Edits typed since they sent it come with this, and ours go out.
     for (const id of this.peers.keys()) this.host.send(id, { t: "have", docs: [this.offer(path, d)] });
-    this.write(d, changesBetween(theirs, merged));
+    doc.transact(() => {
+      this.write(d, there, this.host.marksOf(path));
+      this.host.marked(path);
+    });
     this.host.cursorsMoved(path);
+  }
+
+  // ---------- Suggested changes ----------
+
+  /**
+   * The suggested changes of a shared file. An addition that others typed in is in
+   * several parts, with the same id. `known` has the ids of all there have been here,
+   * `settled` of those that were decided on.
+   */
+  marks(path: string): { marks: Mark[]; known: string[]; settled: string[] } | null {
+    const d = this.docs.get(path);
+    if (!d) return null;
+    const settled: string[] = [];
+    const known: string[] = [];
+    const removed: Mark[] = [];
+    for (const [id, m] of d.marks) {
+      if (m === 0) settled.push(id);
+      if (m && m.kind === "delete") {
+        const place = d.places.get(id);
+        const at = place && Y.createAbsolutePositionFromRelativePosition(Y.createRelativePositionFromJSON(place.at), d.doc)?.index;
+        // The letters it belongs to can still be on their way from someone else.
+        if (at === undefined) continue;
+        removed.push({ ...m, id, from: at, to: at, n: place!.n });
+      }
+      known.push(id);
+    }
+    return { marks: [...this.sorted(d, removed), ...this.added(d)], known, settled };
+  }
+
+  /** The parts of the text that are suggested additions. */
+  private added(d: Shared): Mark[] {
+    const listed = new Map<number, { from: number; to: number; id: string }[]>();
+    for (const [id, m] of d.marks) {
+      for (const [writer, from, count] of (m && m.letters) || []) listed.set(writer, [...(listed.get(writer) ?? []), { from, to: from + count, id }]);
+    }
+    if (!listed.size && !d.writers.size) return [];
+    const list: Mark[] = [];
+    const add = ({ id, author, at }: Pick<Mark, "id" | "author" | "at">, from: number, to: number) => {
+      const last = list[list.length - 1];
+      if (d.marks.get(id) === 0) return;
+      if (last?.id === id && last.to === from) last.to = to;
+      else list.push({ id, author, at, kind: "insert", text: "", from, to, n: 0 });
+    };
+    this.eachItem(d, ({ client, clock }, from, to) => {
+      const writer = d.writers.get(String(client));
+      if (writer) return add(writer, from, to);
+      const start = clock - from;
+      const parts = (listed.get(client) ?? []).map((l) => ({ id: l.id, from: Math.max(from, l.from - start), to: Math.min(to, l.to - start) }));
+      for (const p of parts.sort((a, b) => a.from - b.from)) {
+        const m = d.marks.get(p.id);
+        if (m && p.from < p.to) add({ ...m, id: p.id }, p.from, p.to);
+      }
+    });
+    return list;
+  }
+
+  /** The letters in the text, as runs by one writer that are numbered through. */
+  private eachItem(d: Shared, work: (id: { client: number; clock: number }, from: number, to: number) => void) {
+    let at = 0;
+    for (let item = d.text._start; item; item = item.right) {
+      if (item.deleted || !item.countable) continue;
+      work(item.id, at, at + item.length);
+      at += item.length;
+    }
+  }
+
+  /** The suggested changes were changed here. The text must be shared already. */
+  mark(path: string, marks: Mark[], settled: Iterable<string>) {
+    const d = this.docs.get(path);
+    if (!d || !this.host.canEdit()) return;
+    const now = this.marks(path)!.marks;
+    const removed = new Map(now.map((m) => [m.id, m]));
+    d.doc.transact(() => {
+      for (const id of settled) if (d.marks.get(id)) d.marks.set(id, 0);
+      for (const { id, author, at, kind, text, from, n } of marks) {
+        const old = d.marks.get(id);
+        const newer = !old ? old !== 0 : kind === "delete" && at > old.at;
+        if (newer) d.marks.set(id, { author, at, kind, text });
+        if (kind === "insert" || old === 0) continue;
+        const place = removed.get(id);
+        if (!newer && !place) continue; // its place is on the way
+        // Before what is typed there.
+        if (place?.from !== from || place.n !== n) d.places.set(id, { n, at: Y.relativePositionToJSON(Y.createRelativePositionFromTypeIndex(d.text, from, -1)) });
+      }
+      for (const m of marks) {
+        const old = m.kind === "insert" && d.marks.get(m.id);
+        if (!old) continue;
+        const letters: [number, number, number][] = [];
+        for (const gap of gaps(this.added(d), m.from, m.to)) {
+          this.eachItem(d, ({ client, clock }, from, to) => {
+            const [a, b] = [Math.max(from, gap.from), Math.min(to, gap.to)];
+            if (a < b) letters.push([client, clock + a - from, b - a]);
+          });
+        }
+        if (letters.length) d.marks.set(m.id, { ...old, letters: [...(old.letters ?? []), ...letters] });
+      }
+    });
+  }
+
+  /** Marks by their place. Where the text between two is deleted, that still tells which came first. */
+  private sorted(d: Shared, marks: Mark[]): Mark[] {
+    const counts = new Map<number, number>();
+    for (const m of marks) if (m.kind === "delete") counts.set(m.from, (counts.get(m.from) ?? 0) + 1);
+    const before = new Map<string, number>();
+    if ([...counts.values()].some((c) => c > 1)) {
+      const starts: { client: number; clock: number; length: number; at: number }[] = [];
+      let at = 0;
+      for (let item = d.text._start; item; item = item.right) {
+        starts.push({ ...item.id, length: item.length, at });
+        at += item.length;
+      }
+      for (const m of marks) {
+        if (m.kind !== "delete" || counts.get(m.from) === 1) continue;
+        const left = Y.createRelativePositionFromJSON(d.places.get(m.id)!.at).item;
+        const run = left && starts.find((s) => s.client === left.client && s.clock <= left.clock && left.clock < s.clock + s.length);
+        before.set(m.id, run ? run.at + left!.clock - run.clock + 1 : 0);
+      }
+    }
+    const spot = (m: Mark) => before.get(m.id) ?? 0;
+    return inTurn([...marks].sort((a, b) => a.from - b.from || spot(a) - spot(b) || a.n - b.n || (a.id < b.id ? -1 : 1)));
   }
 
   // ---------- Cursors ----------
