@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
-use rten::Model;
+use rten::{Model, NodeId, ValueOrView};
 use rten_tensor::prelude::*;
 use rten_tensor::{NdTensor, Tensor};
 use serde::Deserialize;
@@ -107,10 +107,34 @@ fn say(voice: &Loaded, tokens: &[i32], speed: f32) -> std::result::Result<Vec<f3
     let style = NdTensor::from_data([1, STYLE], voice.style[from..from + STYLE].to_vec());
     let speed = NdTensor::from([speed]);
     let model = &voice.model;
-    let inputs = [(model.node_id("input_ids")?, input.into()), (model.node_id("style")?, style.into()), (model.node_id("speed")?, speed.into())];
-    let [sound] = model.run_n(inputs.into(), [model.node_id("waveform")?], None)?;
+    let mut inputs: Vec<(NodeId, ValueOrView)> = vec![(model.node_id("input_ids")?, input.view().into()), (model.node_id("style")?, style.view().into()), (model.node_id("speed")?, speed.view().into())];
+    // The model settles the melody first; the sound is then made with a calmer one.
+    let melody = model.node_id(MELODY)?;
+    let [pitch] = model.run_n(inputs.clone(), [melody], None)?;
+    let pitch: Tensor<f32> = pitch.try_into()?;
+    let calmer = Tensor::from_data(&pitch.shape().to_vec(), calm(pitch.to_vec()));
+    inputs.push((melody, calmer.view().into()));
+    let [sound] = model.run_n(inputs, [model.node_id("waveform")?], None)?;
     let sound: Tensor<f32> = sound.try_into()?;
     Ok(sound.to_vec())
+}
+
+/// Where the model has the pitch, in hertz, for each moment of what it says.
+const MELODY: &str = "/encoder/Squeeze_output_0";
+
+/// The voice lifts the first strong word of every sentence by half, which is tiring in a table
+/// or a list. What's well above its usual pitch is brought halfway back.
+fn calm(mut pitch: Vec<f32>) -> Vec<f32> {
+    let mut voiced: Vec<f32> = pitch.iter().copied().filter(|p| *p > 60.0).collect();
+    if voiced.is_empty() {
+        return pitch;
+    }
+    voiced.sort_by(f32::total_cmp);
+    let high = voiced[voiced.len() / 2] * 1.1;
+    for p in pitch.iter_mut().filter(|p| **p > high) {
+        *p = high + (*p - high) * 0.5;
+    }
+    pitch
 }
 
 /// Waits until the voice hasn't been used for a while, and gives its memory back.
@@ -143,5 +167,10 @@ mod tests {
     fn refuses_what_the_model_cannot_take() {
         assert!(speak(&[0, 0], 1.0).is_err());
         assert!(speak(&vec![1; LONGEST + 1], 1.0).is_err());
+    }
+    #[test]
+    fn evens_out_only_the_highest_pitch() {
+        assert_eq!(calm(vec![0.0, 200.0, 200.0, 200.0, 180.0, 300.0]), vec![0.0, 200.0, 200.0, 200.0, 180.0, 260.0]);
+        assert_eq!(calm(vec![0.0, 0.0]), vec![0.0, 0.0]);
     }
 }
