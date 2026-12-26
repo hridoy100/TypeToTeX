@@ -111,8 +111,14 @@ export interface Speaking {
   formula: Formula;
 }
 
+const GREEK: Record<string, string> = Object.fromEntries("α alpha β beta γ gamma δ delta ε epsilon ϵ epsilon ζ zeta η eta θ theta ϑ theta ι iota κ kappa λ lambda μ mu ν nu ξ xi π pi ρ rho σ sigma ς sigma τ tau υ upsilon φ phi ϕ phi χ chi ψ psi ω omega Γ Gamma Δ Delta Θ Theta Λ Lambda Ξ Xi Π Pi Σ Sigma Φ Phi Ψ Psi Ω Omega".split(" ").flatMap((w, i, all) => (i % 2 ? [] : [[w, all[i + 1]]])));
+
 /** Symbols that voices skip or misread. */
 export const symbols = (text: string) => text
+  .replace(/[μµ](?=[msg]\b)([msg])/g, (_m, unit: string) => ` micro${{ m: "meters", s: "seconds", g: "grams" }[unit]}`)
+  // A letter by itself, not a word in Greek.
+  .replace(/(?<!\p{Script=Greek})\p{Script=Greek}(?!\p{Script=Greek})(?=(\w)?)/gu, (c, more?: string) => (GREEK[c] ? GREEK[c] + (more ? " " : "") : c))
+  .replace(/\s*=\s*/g, " equals ")
   .replace(/(\d)\s*[–-]\s*(?=\d+(?:[.,]\d+)?(?![\d–-]))(?<![–-]\d+\s*[–-]\s*)/g, "$1 to ")
   .replace(/(\d)\s*–\s*(?=(?:Equation|Figure|Table|Section)\s)/g, "$1 to ")
   .replace(/\s*±\s*/g, " plus or minus ").replace(/(\d)\s*×(?!\s*\d)/g, "$1 times").replace(/\s*×\s*/g, " by ")

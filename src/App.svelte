@@ -27,7 +27,7 @@
   import { pictures } from "./lib/pictures/pictures.svelte";
   import { reader } from "./lib/voice/reader.svelte";
   import ReadingBar from "./lib/components/ReadingBar.svelte";
-  import { chat } from "./lib/chat/chat.svelte";
+  import { chat, withCare } from "./lib/chat/chat.svelte";
   import { writing } from "./lib/writing/writing.svelte";
   import { draw } from "./lib/draw/draw.svelte";
   import { aiOn } from "./lib/ai/on";
@@ -209,6 +209,14 @@
     chatAsks = chat.asks;
     railOpen = true;
     railTab = "chat";
+  });
+  // Read each new answer aloud, for those who asked for it in Settings, whatever panel is open.
+  $effect(() => {
+    if (!chat.announced) return;
+    untrack(() => {
+      const last = chat.messages.at(-1);
+      if (app.settings.readAnswers && last?.role === "assistant") void reader.answer(withCare(last));
+    });
   });
   $effect(() => {
     const path = app.project?.root ?? "";
