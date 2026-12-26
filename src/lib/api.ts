@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { demoBackend } from "./demo";
 import { inExtension, nativeCall, onNativeEvent } from "./native";
 import type { AiSettings } from "./ai/settings";
+import type { LiveState, Outside, SharedFile } from "./together/session";
 import { ENDLESS, problemsIn, type Sources } from "./tex/problems";
 
 export { inExtension };
@@ -73,6 +74,8 @@ export interface Settings {
   soundMilestones: boolean;
   /** 0 to 1. */
   soundVolume: number;
+  /** Edit shared projects live with co-authors who have them open. */
+  liveEditing: boolean;
   /** List words while writing, and show how a common phrase goes on. */
   wordHints: boolean;
   /** The language models behind the AI features. */
@@ -173,6 +176,8 @@ export interface SyncReport {
   conflicts: string[];
   /** Without edit access: where the user's own versions were moved to. */
   setAside: string[];
+  /** Versions of files that were edited live, for live editing to take in. */
+  unsettled: Outside[];
   commit: string | null;
 }
 
@@ -190,7 +195,10 @@ export type Choice = { keep: "text"; text: string } | { keep: "mine" | "theirs" 
 export interface Person { login: string; role: Role; admin: boolean; invitation: number | null }
 export interface Team { people: Person[]; canManage: boolean; org: boolean; private: boolean }
 export interface Invitation { id: number; fullName: string; inviter: string }
-export interface Peer { login: string; file: string | null; at: string }
+/** Where someone's app can be reached for live editing. */
+export interface Address { id: string; relay: string | null; direct?: string[] }
+export interface Peer { login: string; file: string | null; at: string; role?: Role; live?: Address | null }
+export type TogetherEvent = { kind: "up" | "down" | "unknown"; id: string } | { kind: "message"; id: string; data: string }
 
 /** The text a comment is about, and a little around it to find it again. */
 export interface Anchor { path: string; line: number; quote: string; before: string; after: string }
@@ -221,13 +229,17 @@ function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
 const collab = <T>(cmd: string, args: Record<string, unknown> = {}) => call<T>("collab", { cmd, args });
 
 /** Files changed on disk outside TypeToTeX. Returns a function that stops listening. */
-export function onProjectChanged(fn: (paths: string[]) => void): () => void {
-  if (inExtension) return onNativeEvent("project-changed", fn);
+export const onProjectChanged = (fn: (paths: string[]) => void) => listenFor("project-changed", fn);
+/** Co-authors' apps connecting, leaving and saying something. */
+export const onTogether = (fn: (e: TogetherEvent) => void) => listenFor("together", fn);
+
+function listenFor<T>(event: string, fn: (payload: T) => void): () => void {
+  if (inExtension) return onNativeEvent(event, fn);
   if (!inDesktopApp) return () => {};
   let stop: (() => void) | undefined;
   let stopped = false;
   import("@tauri-apps/api/event").then(({ listen }) =>
-    listen<string[]>("project-changed", (e) => fn(e.payload)).then((u) => (stopped ? u() : (stop = u))),
+    listen<T>(event, (e) => fn(e.payload)).then((u) => (stopped ? u() : (stop = u))),
   );
   return () => { stopped = true; stop?.(); };
 }
@@ -358,6 +370,7 @@ export const api = {
   },
   projectTree: () => call<Entry[]>("project_tree"),
   readFile: (path: string) => call<string>("read_file", { path }),
+  writeFile: (path: string, contents: string) => call<void>("write_file", { path, contents }),
   /** Save an edit that started from `expected`. False: the file has changed on disk since, and nothing was written. */
   saveFile: (path: string, contents: string, expected: string) => call<boolean>("save_file", { path, contents, expected }),
   mergeText: (base: string, mine: string, theirs: string) => call<Chunk[]>("merge_text", { base, mine, theirs }),
@@ -411,7 +424,14 @@ export const api = {
   githubCreateRepo: (name: string, isPrivate: boolean) => call<RepoInfo>("github_create_repo", { name, private: isPrivate }),
   githubLink: (owner: string, repo: string, branch: string) => call<GitHubLink>("github_link", { owner, repo, branch }),
   githubUnlink: () => call<void>("github_unlink"),
-  githubSync: () => call<SyncReport>("github_sync"),
+  githubSync: (together: { files: Record<string, SharedFile>; authors: string[] } | null = null) => call<SyncReport>("github_sync", { together }),
+  togetherStart: () => call<Address>("together_start"),
+  togetherMeet: (people: Address[]) => call<void>("together_meet", { people }),
+  togetherSend: (to: string | null, data: string) => call<void>("together_send", { to, data }),
+  togetherStop: () => call<void>("together_stop"),
+  bases: () => collab<Record<string, string>>("bases"),
+  baseText: (path: string) => collab<string>("base_text", { path }),
+  liveStates: () => collab<Record<string, LiveState[]>>("live_states"),
   setAutoSync: (auto: boolean) => collab<void>("set_auto", { auto }),
   conflict: (path: string) => collab<ConflictDetail>("conflict", { path }),
   resolveConflict: (d: ConflictDetail, choice: Choice) => collab<string[]>("resolve_conflict", { path: d.path, mineId: d.mineId, theirsId: d.theirsId, choice }),
@@ -422,7 +442,7 @@ export const api = {
   invitations: () => collab<Invitation[]>("invitations"),
   acceptInvitation: (id: number) => collab<void>("accept_invitation", { id }),
   join: (parent: string, owner: string, repo: string, branch: string) => collab<string>("join", { parent, owner, repo, branch }),
-  announce: (file: string | null) => collab<void>("announce", { file }),
+  announce: (file: string | null, live: Address | null) => collab<void>("announce", { file, live }),
   leave: () => collab<void>("leave"),
   peers: () => collab<{ peers: Peer[]; now: string | null }>("peers"),
   comments: (full: boolean) => collab<Thread[]>("comments", { full }),

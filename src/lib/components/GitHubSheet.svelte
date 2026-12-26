@@ -2,6 +2,7 @@
   // Connect a GitHub account, link the open project to a repository, and sync.
   import Sheet from "./Sheet.svelte";
   import Icon from "./Icon.svelte";
+  import { sharing } from "../together/together.svelte";
   import { collab } from "../collab.svelte";
   import { app } from "../store.svelte";
   import { api, confirmAction, openExternal, type DeviceCode, type RepoInfo } from "../api";
@@ -212,6 +213,11 @@
         <span>Sync automatically<small>Saves your open files and syncs within seconds of a save, and every minute or less otherwise.</small></span>
         <input type="checkbox" checked={l.auto} disabled={busy} onchange={(e) => setAuto(e.currentTarget.checked)} />
       </label>
+      <label class="row">
+        <span>Live editing<small>See co-authors type and edit the same file together. Your computers connect to each other directly, encrypted, or through a public relay that can't read the text.</small></span>
+        <input type="checkbox" checked={app.settings.liveEditing} disabled={!l.auto} onchange={(e) => app.updateSettings({ liveEditing: e.currentTarget.checked })} />
+      </label>
+      {#if l.auto && app.settings.liveEditing && sharing.error}<p class="error">{sharing.error}</p>{/if}
       <p class="note">Edits to different lines are combined. If you and a co-author change the same lines, you choose what to keep. Build output and LaTeX auxiliary files are never uploaded.</p>
       <div class="row"><span>Stop syncing this project</span><button class="btn" disabled={busy} onclick={unlink}>Unlink</button></div>
     {:else}

@@ -63,7 +63,7 @@
   // Background sync, presence and comments follow the project, its link and the account.
   const collabKey = $derived.by(() => {
     const { link, login } = app.github;
-    return app.project && link && login ? [app.project.root, link.owner, link.repo, link.branch, link.auto, login].join("\n") : "";
+    return app.project && link && login ? [app.project.root, link.owner, link.repo, link.branch, link.auto, login, app.settings.liveEditing].join("\n") : "";
   });
   $effect(() => {
     void collabKey;

@@ -2,6 +2,7 @@
 import { api, type Anchor, type Peer, type Thread } from "./api";
 import { locate } from "./anchors";
 import { app } from "./store.svelte";
+import { sharing } from "./together/together.svelte";
 
 const SECOND = 1000;
 /** How often to sync: more often while someone else is here. */
@@ -44,7 +45,7 @@ class CollabStore {
   private runAgain = false;
   /** Goes up when the project, account or link changes, so late answers are dropped. */
   private session = 0;
-  private announced = { file: undefined as string | null | undefined, at: 0 };
+  private announced = { file: undefined as string | null | undefined, at: 0, live: null as string | null };
 
   /** Whether this project is linked and someone is signed in. */
   get connected() {
@@ -69,8 +70,13 @@ class CollabStore {
     this.commentsError = null;
     this.draft = null;
     this.focused = null;
-    this.announced = { file: undefined, at: 0 };
+    this.announced = { file: undefined, at: 0, live: null };
+    sharing.stop();
     if (!this.connected) return;
+    if (app.github.link?.auto && app.settings.liveEditing) {
+      await sharing.start();
+      if (session !== this.session) return;
+    }
     const saved = await api.savedComments().catch(() => []);
     if (session !== this.session) return;
     this.threads = saved;
@@ -81,7 +87,8 @@ class CollabStore {
   /** Say goodbye to co-authors before the project closes. */
   leave() {
     if (this.announced.at) api.leave().catch(() => {});
-    this.announced = { file: undefined, at: 0 };
+    this.announced = { file: undefined, at: 0, live: null };
+    sharing.stop();
   }
 
   /** Something was saved: sync shortly, unless GitHub is unreachable and we're waiting it out. */
@@ -155,14 +162,34 @@ class CollabStore {
   private async refreshPeers() {
     const session = this.session;
     const file = app.active;
+    const live = sharing.address?.id ?? null;
     // Without permission to write to the repository nobody can check in; that's fine.
-    if (file !== this.announced.file || Date.now() - this.announced.at > CHECK_IN_EVERY) {
-      const ok = await api.announce(file).then(() => true, () => false);
+    if (file !== this.announced.file || live !== this.announced.live || Date.now() - this.announced.at > CHECK_IN_EVERY) {
+      const ok = await api.announce(file, sharing.address).then(() => true, () => false);
       if (session !== this.session) return;
-      this.announced = { file, at: ok ? Date.now() : 0 };
+      this.announced = { file, at: ok ? Date.now() : 0, live };
     }
     const found = await api.peers().catch(() => null);
-    if (found && session === this.session) this.peers = present(found.peers, found.now, app.github.login);
+    if (!found || session !== this.session) return;
+    this.peers = present(found.peers, found.now, app.github.login);
+    sharing.meet(this.peers);
+  }
+
+  private lookTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Someone new is trying to connect: see who has checked in, without waiting for the next round. */
+  look() {
+    this.lookTimer ??= setTimeout(() => {
+      this.lookTimer = undefined;
+      if (this.connected) void this.refreshPeers();
+    }, 500);
+  }
+
+  /** Go to where a co-author is working. */
+  async follow(login: string, file: string) {
+    const person = sharing.people.find((p) => p.login === login);
+    const at = person && sharing.whereIs(person.id);
+    if (at) await app.revealLine(at.path, at.line);
+    else await app.openFile(file);
   }
 
   // ---------- Comments ----------
@@ -184,7 +211,10 @@ class CollabStore {
     const session = this.session;
     try {
       const threads = await work();
-      if (session === this.session) this.threads = threads;
+      if (session === this.session) {
+        this.threads = threads;
+        sharing.commentsChangedHere();
+      }
       return true;
     } catch (e) {
       app.notify(String(e), "error");
@@ -219,6 +249,10 @@ class CollabStore {
 
 export const collab = new CollabStore();
 app.onEdited = () => collab.soon();
+app.onStillOpen = () => void collab.start();
+sharing.onSync = () => collab.soon();
+sharing.onUnknown = () => collab.look();
+sharing.onComments = () => void collab.refreshComments();
 
 /** "5 min ago", or the date for older things. */
 export function ago(iso: string, now = Date.now()): string {

@@ -148,6 +148,78 @@ pub enum Action {
     Conflict(String),
 }
 
+impl Action {
+    fn path(&self) -> &str {
+        match self {
+            Action::Upload(p) | Action::DeleteRemote(p) | Action::Download(p) | Action::DeleteLocal(p) | Action::Conflict(p) => p,
+        }
+    }
+}
+
+/// Files being edited live with others while a sync runs.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Together {
+    pub files: BTreeMap<String, SharedFile>,
+    /// Co-authors whose edits are in this folder and not on GitHub yet; the commit names them.
+    pub authors: Vec<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct SharedFile {
+    /// GitHub versions whose text is already part of what is here.
+    pub known: Vec<String>,
+    /// Leave this file to the person who syncs it for everyone.
+    pub wait: bool,
+    /// Edits here are all other people's, so GitHub's version simply replaces them.
+    pub follow: bool,
+    /// The editing history of the text on disk. With it, GitHub versions that aren't
+    /// known are left for the interface, which may be able to join the histories.
+    pub live: Option<LiveText>,
+    /// It couldn't: merge the texts like any others.
+    pub merge: bool,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct LiveText {
+    pub id: String,
+    pub state: String,
+    /// The text it stands for, with plain line breaks.
+    pub text: String,
+}
+
+/// A version that came about without live editing, right after version `base`.
+/// Without a base or text, live editing can't take it in and it has to be merged.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct Outside {
+    pub path: String,
+    pub blob: String,
+    pub base: Option<String>,
+    pub text: Option<String>,
+}
+
+fn outside(remote: &dyn Remote, head: Option<&str>, path: &str, blob: &str, known: &[String]) -> Result<Vec<Outside>> {
+    let versions = match head {
+        Some(head) => remote.versions(head, path, known)?,
+        None => Vec::new(),
+    };
+    let steps: Option<Vec<Outside>> = versions
+        .windows(2)
+        .map(|w| Some(Outside { path: path.into(), blob: w[1].0.clone(), base: Some(w[0].0.clone()), text: Some(as_text(&w[1].1)?.into()) }))
+        .collect();
+    Ok(steps.filter(|s| !s.is_empty()).unwrap_or_else(|| vec![Outside { path: path.into(), blob: blob.into(), base: None, text: None }]))
+}
+
+/// The editing history behind a version of a file, for co-authors who were away
+/// when it was written. See src/lib/together/session.ts.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LiveState {
+    pub id: String,
+    pub blob: String,
+    pub state: String,
+}
+
 /// Decide what to do with every file, given the base, local and remote views.
 pub fn plan(
     base: &BTreeMap<String, String>,
@@ -220,6 +292,15 @@ pub trait Remote {
     fn blob(&self, id: &str) -> Result<Vec<u8>>;
     /// Commit the changes on top of `parent` and move the branch there. Returns the new commit.
     fn commit(&self, parent: Option<&str>, changes: Vec<Change>, message: &str) -> Result<String>;
+    /// The versions of a file up to `head`, oldest first, starting from the latest that
+    /// is in `known`. Empty if that is too far back.
+    fn versions(&self, _head: &str, _path: &str, _known: &[String]) -> Result<Vec<(String, Vec<u8>)>> {
+        Ok(Vec::new())
+    }
+    /// Keep the editing histories behind versions about to be committed.
+    fn publish(&self, _states: Vec<(String, LiveState)>) -> Result<()> {
+        Ok(())
+    }
 }
 
 #[derive(Debug, Default, Serialize, PartialEq)]
@@ -233,6 +314,8 @@ pub struct SyncReport {
     pub merged: Vec<String>,
     /// Changed on both sides in the same place; waiting for the user to choose.
     pub conflicts: Vec<String>,
+    /// Edited live here, with a version on GitHub that live editing doesn't know.
+    pub unsettled: Vec<Outside>,
     /// Read-only access: the user's own version was moved to these files.
     pub set_aside: Vec<String>,
     pub commit: Option<String>,
@@ -267,7 +350,7 @@ fn merge_versions(remote: &dyn Remote, base: Option<&String>, mine: &[u8], their
 ///
 /// Files here are only replaced if they still are what was compared, so an edit
 /// saved while the sync runs is never lost; the next sync picks it up.
-pub fn run(ws: &Workspace, link: &mut Link, remote: &dyn Remote, head: Option<String>) -> Result<SyncReport> {
+pub fn run(ws: &Workspace, link: &mut Link, remote: &dyn Remote, head: Option<String>, together: &Together) -> Result<SyncReport> {
     let can_edit = link.role == Role::Edit;
     if head.is_none() && !link.files.is_empty() {
         // Losing access looks the same as a missing branch. Never treat it as "everything was deleted".
@@ -296,10 +379,37 @@ pub fn run(ws: &Workspace, link: &mut Link, remote: &dyn Remote, head: Option<St
         local.remove(p);
     }
 
+    for (p, shared) in &together.files {
+        if let Some(id) = local.get(p).filter(|_| shared.follow && !can_edit) {
+            base.insert(p.clone(), id.clone());
+            continue;
+        }
+        // A version that live editing has already brought in here is behind us, not beside us.
+        if let Some(id) = remote_files.get(p).filter(|id| shared.known.contains(id)) {
+            if local.contains_key(p) {
+                base.insert(p.clone(), id.clone());
+                link.files.insert(p.clone(), id.clone());
+            }
+        }
+    }
+
     let mut report = SyncReport::default();
     let mut changes = Vec::new();
     let mut conflicts = BTreeMap::new();
-    let actions = plan(&base, &local, &remote_files);
+    let mut unsettled = Vec::new();
+    let mut actions = plan(&base, &local, &remote_files);
+    // Someone else in the live session syncs these; their edits and versions arrive that way.
+    actions.retain(|a| {
+        let Some(shared) = together.files.get(a.path()) else { return true };
+        if !shared.wait && !shared.merge && shared.live.is_some() && matches!(a, Action::Download(_) | Action::Conflict(_)) {
+            unsettled.push(a.path().to_string());
+            return false;
+        }
+        !shared.wait
+    });
+    for p in unsettled {
+        report.unsettled.extend(outside(remote, head.as_deref(), &p, &remote_files[&p], &together.files[&p].known)?);
+    }
     link.commit = None;
     link.files.retain(|p, _| local.contains_key(p) || remote_files.contains_key(p));
     for (p, id) in &local {
@@ -328,6 +438,10 @@ pub fn run(ws: &Workspace, link: &mut Link, remote: &dyn Remote, head: Option<St
             }
             Action::Upload(p) if can_edit => {
                 if let Ok(content) = fs::read(ws.resolve(p)?) {
+                    let live = together.files.get(p).and_then(|f| f.live.as_ref());
+                    if live.is_some_and(|l| as_text(&content).is_none_or(|t| t.replace("\r\n", "\n") != l.text)) {
+                        continue; // edited since the history was taken down; the next sync has both
+                    }
                     changes.push(Change { path: p.clone(), content: Some(content) });
                     report.uploaded.push(p.clone());
                 }
@@ -385,7 +499,17 @@ pub fn run(ws: &Workspace, link: &mut Link, remote: &dyn Remote, head: Option<St
         head
     } else {
         let sent: Vec<_> = changes.iter().map(|c| (c.path.clone(), c.content.as_deref().map(blob_id))).collect();
-        let commit = remote.commit(head.as_deref(), changes, &commit_message(&report))?;
+        let states: Vec<_> = changes.iter().filter_map(|c| {
+            let live = together.files.get(&c.path)?.live.as_ref()?;
+            let content = c.content.as_deref()?;
+            let same = as_text(content)?.replace("\r\n", "\n") == live.text;
+            same.then(|| (c.path.clone(), LiveState { id: live.id.clone(), blob: blob_id(content), state: live.state.clone() }))
+        }).collect();
+        if !states.is_empty() {
+            // First, so nobody can see the version without its history.
+            remote.publish(states)?;
+        }
+        let commit = remote.commit(head.as_deref(), changes, &(commit_message(&report) + &credits(&together.authors)))?;
         for (p, id) in sent {
             match id {
                 Some(id) => {
@@ -488,6 +612,13 @@ fn write_file(ws: &Workspace, rel: &str, content: &[u8]) -> Result<()> {
     fs::write(&tmp, content)?;
     fs::rename(tmp, full)?;
     Ok(())
+}
+
+/// Trailers that GitHub reads, so everyone who typed gets credit for the commit.
+fn credits(authors: &[String]) -> String {
+    let valid = |a: &&String| !a.is_empty() && a.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    let lines: String = authors.iter().filter(valid).map(|a| format!("\nCo-authored-by: {a} <{a}@users.noreply.github.com>")).collect();
+    if lines.is_empty() { lines } else { format!("\n{lines}") }
 }
 
 fn commit_message(r: &SyncReport) -> String {
@@ -646,7 +777,7 @@ mod tests {
     }
 
     fn sync(ws: &Workspace, link: &mut Link, remote: &FakeRemote) -> Result<SyncReport> {
-        run(ws, link, remote, remote.head()?)
+        run(ws, link, remote, remote.head()?, &Together::default())
     }
 
     fn read(ws: &Workspace, p: &str) -> String {
@@ -793,7 +924,7 @@ mod tests {
         let remote = FakeRemote::default();
         let mut link = Link::default();
         sync(&ws, &mut link, &remote).unwrap();
-        assert!(run(&ws, &mut link, &remote, None).is_err());
+        assert!(run(&ws, &mut link, &remote, None, &Together::default()).is_err());
         remote.edit("main.tex", None);
         assert!(sync(&ws, &mut link, &remote).is_err());
         assert_eq!(read(&ws, "main.tex"), "hello");
@@ -838,7 +969,7 @@ mod tests {
         fs::write(ws.resolve("main.tex").unwrap(), "A\nb\nc\n").unwrap();
         remote.edit("main.tex", Some("a\nb\nC\n"));
         let head = remote.head().unwrap();
-        assert!(run(&ws, &mut link, &Offline(&remote), head).is_err());
+        assert!(run(&ws, &mut link, &Offline(&remote), head, &Together::default()).is_err());
         // Someone changes the line that was just merged in; that isn't a conflict with us.
         remote.edit("main.tex", Some("a\nb\nC2\n"));
         let mut link = load_link(&ws).unwrap();

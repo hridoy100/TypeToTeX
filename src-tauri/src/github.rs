@@ -10,10 +10,11 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use crate::error::{Error, Result};
-use crate::sync::{Change, Remote};
+use crate::sync::{Change, LiveState, Remote};
 
 const API: &str = "https://api.github.com";
 
@@ -329,7 +330,37 @@ pub struct GitHubBranch<'a> {
     branch: String,
 }
 
+/// Editing histories live in a file of a commit that a hidden ref points to. Each
+/// one replaces the last, so the repository doesn't grow with them.
+const LIVE_REF: &str = "typetotex/live";
+/// How many versions of each file to keep histories for.
+const LIVE_KEPT: usize = 3;
+type LiveStates = BTreeMap<String, Vec<LiveState>>;
+static LIVE: Mutex<Option<(String, LiveStates)>> = Mutex::new(None);
+
 impl GitHubBranch<'_> {
+    /// The editing histories behind recent versions of files, newest first.
+    pub fn live_states(&self) -> Result<LiveStates> {
+        let res = self.api.req(reqwest::Method::GET, &self.path(&format!("/git/ref/{LIVE_REF}"))).send()?;
+        if matches!(res.status(), StatusCode::NOT_FOUND | StatusCode::CONFLICT) {
+            return Ok(BTreeMap::new());
+        }
+        let v: Value = Api::check(res)?.json()?;
+        let sha = v["object"]["sha"].as_str().unwrap_or_default().to_string();
+        if let Some((seen, states)) = &*LIVE.lock().unwrap() {
+            if *seen == sha {
+                return Ok(states.clone());
+            }
+        }
+        let files = self.files(&sha)?;
+        let states: LiveStates = match files.get("live.json") {
+            Some(id) => serde_json::from_slice(&self.blob(id)?).unwrap_or_default(),
+            None => BTreeMap::new(),
+        };
+        *LIVE.lock().unwrap() = Some((sha, states.clone()));
+        Ok(states)
+    }
+
     fn path(&self, rest: &str) -> String {
         format!("{}{rest}", self.base)
     }
@@ -365,6 +396,45 @@ impl Remote for GitHubBranch<'_> {
     fn blob(&self, id: &str) -> Result<Vec<u8>> {
         let v = self.api.get(&self.path(&format!("/git/blobs/{id}")))?;
         decode(&v["content"])
+    }
+
+    fn versions(&self, head: &str, path: &str, known: &[String]) -> Result<Vec<(String, Vec<u8>)>> {
+        let res = self.api.req(reqwest::Method::GET, &self.path("/commits")).query(&[("sha", head), ("path", path), ("per_page", "12")]).send()?;
+        let commits: Value = Api::check(res)?.json()?;
+        let mut versions: Vec<(String, Vec<u8>)> = Vec::new();
+        for commit in commits.as_array().into_iter().flatten().filter_map(|c| c["sha"].as_str()) {
+            let Some((bytes, id)) = self.api.content(&self.base, path, commit)? else { break };
+            let done = known.contains(&id);
+            if versions.last().is_none_or(|(last, _)| *last != id) {
+                versions.push((id, bytes));
+            }
+            if done {
+                versions.reverse();
+                return Ok(versions);
+            }
+        }
+        Ok(Vec::new())
+    }
+
+    fn publish(&self, states: Vec<(String, LiveState)>) -> Result<()> {
+        let mut all = self.live_states()?;
+        for (path, state) in states {
+            let kept = all.entry(path).or_default();
+            kept.retain(|s| s.blob != state.blob);
+            kept.insert(0, state);
+            kept.truncate(LIVE_KEPT);
+        }
+        let content = serde_json::to_vec(&all)?;
+        let send = |path: &str, body: Value| self.api.send(reqwest::Method::POST, &self.path(path), body);
+        let blob = send("/git/blobs", json!({ "content": B64.encode(content), "encoding": "base64" }))?;
+        let tree = send("/git/trees", json!({ "tree": [{ "path": "live.json", "mode": "100644", "type": "blob", "sha": blob["sha"] }] }))?;
+        let commit = send("/git/commits", json!({ "message": "TypeToTeX live editing", "tree": tree["sha"], "parents": [] }))?;
+        let sha = commit["sha"].as_str().unwrap_or_default();
+        if !self.api.move_ref(&self.path(&format!("/git/refs/{LIVE_REF}")), sha)? {
+            send("/git/refs", json!({ "ref": format!("refs/{LIVE_REF}"), "sha": sha }))?;
+        }
+        *LIVE.lock().unwrap() = Some((sha.into(), all));
+        Ok(())
     }
 
     fn commit(&self, parent: Option<&str>, mut changes: Vec<Change>, message: &str) -> Result<String> {

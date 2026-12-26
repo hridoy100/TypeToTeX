@@ -19,7 +19,8 @@ use std::sync::Mutex;
 
 use crate::error::{Error, Result};
 use crate::github::{Account, Api};
-use crate::sync::{self, Link, Remote, SyncReport};
+use crate::p2p::Address;
+use crate::sync::{self, Link, Remote, SyncReport, Together};
 use crate::workspace::Workspace;
 use crate::review;
 
@@ -103,10 +104,7 @@ pub fn dispatch(ctx: &Ctx, cmd: &str, a: &Value) -> Result<Value> {
         }
         "join" => json!(join(ctx.account()?, &arg::<String>(a, "parent")?, &arg::<String>(a, "owner")?, &arg::<String>(a, "repo")?, &arg::<String>(a, "branch")?)?),
         "announce" => {
-            let link = ctx.link()?;
-            if link.role != Role::View {
-                announce(&ctx.api()?, &link, &ctx.account()?.login, arg(a, "file")?)?;
-            }
+            announce(&ctx.api()?, &ctx.link()?, &ctx.account()?.login, arg(a, "file")?, arg(a, "live")?)?;
             Value::Null
         }
         "leave" => {
@@ -115,6 +113,22 @@ pub fn dispatch(ctx: &Ctx, cmd: &str, a: &Value) -> Result<Value> {
             Value::Null
         }
         "peers" => serde_json::to_value(peers(&ctx.api()?, &ctx.link()?)?)?,
+        "live_states" => {
+            let (api, link) = (ctx.api()?, ctx.link()?);
+            json!(api.branch(&link.owner, &link.repo, &link.branch).live_states()?)
+        }
+        "bases" => json!(ctx.link()?.files),
+        "base_text" => {
+            // The GitHub version of a file that this folder last took in.
+            let (api, link) = (ctx.api()?, ctx.link()?);
+            let path = arg::<String>(a, "path")?;
+            let id = link.files.get(&path).ok_or_else(|| Error::GitHub("This file isn't on GitHub yet.".into()))?;
+            let here = std::fs::read(ctx.ws()?.resolve(&path)?).unwrap_or_default();
+            if sync::blob_id(&here) == *id {
+                return Ok(json!(String::from_utf8_lossy(&here)));
+            }
+            json!(String::from_utf8_lossy(&api.branch(&link.owner, &link.repo, &link.branch).blob(id)?))
+        }
         "comments" => serde_json::to_value(review::refresh(&ctx.api()?, ctx.ws()?, &ctx.link()?, arg::<Option<bool>>(a, "full")?.unwrap_or(false))?)?,
         "saved_comments" => serde_json::to_value(review::saved(ctx.ws()?, &ctx.link()?))?,
         "comment" => serde_json::to_value(review::create(&ctx.api()?, ctx.ws()?, &commenting(ctx)?, arg(a, "anchor")?, &arg::<String>(a, "body")?)?)?,
@@ -136,11 +150,11 @@ fn commenting(ctx: &Ctx) -> Result<Link> {
 // ---------- Sync ----------
 
 /// Sync the open project, checking first what this person may do.
-pub fn sync(ctx: &Ctx) -> Result<SyncReport> {
-    sync_with(&ctx.api()?, ctx.account()?, ctx.ws()?)
+pub fn sync(ctx: &Ctx, together: &Together) -> Result<SyncReport> {
+    sync_with(&ctx.api()?, ctx.account()?, ctx.ws()?, together)
 }
 
-fn sync_with(api: &Api, account: &Account, ws: &Workspace) -> Result<SyncReport> {
+fn sync_with(api: &Api, account: &Account, ws: &Workspace, together: &Together) -> Result<SyncReport> {
     let _lock = sync::lock(ws)?;
     let mut tries = 0;
     loop {
@@ -151,7 +165,7 @@ fn sync_with(api: &Api, account: &Account, ws: &Workspace) -> Result<SyncReport>
             link.role = access(api, &link, &account.login)?.role;
             link.role_at = sync::now();
         }
-        match sync::run(ws, &mut link, &remote, head) {
+        match sync::run(ws, &mut link, &remote, head, together) {
             // A co-author's sync got in first: take in their change and go again.
             Err(Error::PushRace) if tries < 3 => tries += 1,
             done => return done,
@@ -169,7 +183,7 @@ fn join(account: &Account, parent: &str, owner: &str, repo: &str, branch: &str) 
     let work = || {
         let ws = Workspace::open(&dir)?;
         sync::save_link(&ws, &Link { owner: owner.into(), repo: repo.into(), branch: branch.into(), auto: true, ..Default::default() })?;
-        sync_with(&Api::new(account.token.clone()), account, &ws)
+        sync_with(&Api::new(account.token.clone()), account, &ws, &Together::default())
     };
     if let Err(e) = work() {
         // The folder is ours and new, so a half-finished download can go.
@@ -400,6 +414,10 @@ fn invitations(api: &Api) -> Result<Vec<Invitation>> {
 struct Peer {
     login: String,
     file: Option<String>,
+    /// Where their app can be reached for live editing.
+    live: Option<Address>,
+    /// Only people who can push can check in, so this is what they may do.
+    role: Role,
     /// When they last checked in, by GitHub's clock (ISO 8601).
     at: String,
 }
@@ -417,7 +435,7 @@ static SEEN: Mutex<Option<HashMap<String, Peer>>> = Mutex::new(None);
 /// Repository -> a tree that exists there, for the check-in commits to point at.
 static TREES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 
-fn announce(api: &Api, link: &Link, login: &str, file: Option<String>) -> Result<()> {
+fn announce(api: &Api, link: &Link, login: &str, file: Option<String>, live: Option<Address>) -> Result<()> {
     let base = repo_path(link);
     let known = TREES.lock().unwrap().as_ref().and_then(|t| t.get(&base).cloned());
     let tree = match known {
@@ -429,7 +447,7 @@ fn announce(api: &Api, link: &Link, login: &str, file: Option<String>) -> Result
             tree
         }
     };
-    let message = json!({ "app": "TypeToTeX presence", "file": file }).to_string();
+    let message = json!({ "app": "TypeToTeX presence", "file": file, "live": live }).to_string();
     let commit = api.send(reqwest::Method::POST, &format!("{base}/git/commits"), json!({ "message": message, "tree": tree, "parents": [] }))?;
     let name = format!("{PRESENCE}/{login}");
     if !api.move_ref(&format!("{base}/git/refs/{name}"), commit["sha"].as_str().unwrap_or_default())? {
@@ -454,6 +472,8 @@ fn peers(api: &Api, link: &Link) -> Result<Peers> {
                 Peer {
                     login: name.rsplit('/').next().unwrap_or_default().into(),
                     file: said["file"].as_str().map(String::from),
+                    live: serde_json::from_value(said["live"].clone()).ok(),
+                    role: Role::View,
                     at: c["committer"]["date"].as_str().unwrap_or_default().into(),
                 }
             }
@@ -462,6 +482,14 @@ fn peers(api: &Api, link: &Link) -> Result<Peers> {
         peers.push(peer);
     }
     *SEEN.lock().unwrap() = Some(seen);
+    if !peers.is_empty() {
+        let (access, _) = read_access_file(api, link)?;
+        for p in &mut peers {
+            // The owner can always edit, whatever the file says.
+            let owner = p.login.eq_ignore_ascii_case(&link.owner);
+            p.role = access.roles.get(&p.login.to_lowercase()).copied().filter(|_| !owner).unwrap_or_default();
+        }
+    }
     Ok(Peers { peers, now })
 }
 

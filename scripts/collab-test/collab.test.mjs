@@ -130,9 +130,9 @@ test("losing access leaves the files here alone", async (t) => {
 
 test("people see who else is here", async (t) => {
   const { github, ann, bob } = await shared(t);
-  await ann.collab("announce", { file: "main.tex" });
-  await bob.collab("announce", { file: null });
-  await ann.collab("announce", { file: "refs.bib" });
+  await ann.collab("announce", { file: "main.tex", live: null });
+  await bob.collab("announce", { file: null, live: null });
+  await ann.collab("announce", { file: "refs.bib", live: null });
   const { peers, now } = await bob.collab("peers");
   assert.deepEqual(peers.map((p) => [p.login, p.file]), [["ann", "refs.bib"], ["bob", null]]);
   assert.ok(Math.abs(Date.parse(now) - Date.parse(peers[0].at)) < 10_000);
@@ -161,4 +161,107 @@ test("offline, a sync fails without touching anything", async (t) => {
   github.offline = false;
   await ann.sync();
   assert.match(github.read("main.tex"), /% more/);
+});
+
+/** What a person's app hears from the others', to wait for. */
+function listen(p) {
+  const heard = (p.heard = []);
+  const waiting = [];
+  p.onEvent = (event, payload) => {
+    if (event !== "together") return;
+    heard.push(payload);
+    for (const w of [...waiting]) if (w.test(payload)) w.done(payload);
+  };
+  return (test) => heard.find(test) ?? new Promise((done, fail) => {
+    const timer = setTimeout(() => fail(new Error(`not heard; only ${JSON.stringify(heard)}`)), 20_000);
+    waiting.push({ test, done: (x) => { clearTimeout(timer); done(x); } });
+  });
+}
+const live = async (p) => (await p.collab("peers")).peers.map((x) => x.live);
+
+test("apps find each other through GitHub and talk directly", async (t) => {
+  const { ann, bob } = await shared(t);
+  const [annHears, bobHears] = [listen(ann), listen(bob)];
+  const [a, b] = await Promise.all([ann.call("together_start"), bob.call("together_start")]);
+  await ann.collab("announce", { file: "main.tex", live: a });
+  await ann.call("together_meet", { people: await live(ann) });
+  await bob.collab("announce", { file: null, live: b });
+  await bob.call("together_meet", { people: await live(bob) });
+  // Whoever calls first is turned away until the other has looked at GitHub again.
+  await ann.call("together_meet", { people: await live(ann) });
+  await Promise.all([annHears((e) => e.kind === "up" && e.id === b.id), bobHears((e) => e.kind === "up" && e.id === a.id)]);
+
+  const long = "é".repeat(140_000);
+  await ann.call("together_send", { to: null, data: "one" });
+  await ann.call("together_send", { to: b.id, data: long });
+  assert.equal((await bobHears((e) => e.kind === "message" && e.data.length > 9)).data, long);
+  await bob.call("together_send", { to: a.id, data: "two" });
+  assert.equal((await annHears((e) => e.kind === "message")).data, "two");
+  await bob.call("together_stop");
+  await annHears((e) => e.kind === "down");
+});
+
+test("strangers can't connect", async (t) => {
+  const { ann, bob } = await shared(t);
+  const annHears = listen(ann);
+  listen(bob);
+  const [a, b] = await Promise.all([ann.call("together_start"), bob.call("together_start")]);
+  // Whichever of them would call, the one who isn't known yet is turned away, and noticed.
+  await bob.call("together_meet", { people: [a] });
+  await annHears((e) => e.kind === "unknown" && e.id === b.id);
+  await ann.call("together_send", { to: null, data: "hello?" });
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(bob.heard.filter((e) => e.kind !== "unknown").length, 0);
+});
+
+/** What the interface passes to a sync for a file that is edited live. */
+const together = (known, live, more = {}) => ({ together: { files: { "main.tex": { known, wait: false, follow: false, merge: false, live, ...more } }, authors: ["bob", "not a name\nX: y"] } });
+
+test("versions known from live editing aren't merged again, and histories travel with them", async (t) => {
+  const { github, ann, bob } = await shared(t);
+  const base = (await ann.collab("bases"))["main.tex"];
+  assert.equal(await ann.collab("base_text", { path: "main.tex" }), PAPER);
+  const both = PAPER.replace("Light bends.", "Light bends a lot.");
+  await ann.edit("main.tex", () => both);
+  await bob.edit("main.tex", () => both.replace("a lot", "a lot, always"));
+  // Bob leaves the file to ann, who syncs for both.
+  assert.deepEqual((await bob.call("github_sync", together([base], null, { wait: true }))).uploaded, []);
+  const report = await ann.call("github_sync", together([base], { id: "x", state: "S1", text: both }));
+  assert.deepEqual(report.uploaded, ["main.tex"]);
+  const commit = github.commits.get(github.refs.get("refs/heads/main"));
+  assert.match(commit.message, /\n\nCo-authored-by: bob <bob@users\.noreply\.github\.com>$/);
+  const blob = (await ann.collab("bases"))["main.tex"];
+  assert.deepEqual(await bob.collab("live_states"), { "main.tex": [{ id: "x", blob, state: "S1" }] });
+  // Bob knows that version: his newer text goes up as it is, although the same line differs.
+  const next = await bob.call("github_sync", together([base, blob], { id: "x", state: "S2", text: both.replace("a lot", "a lot, always") }));
+  assert.deepEqual([next.uploaded, next.merged, next.conflicts], [["main.tex"], [], []]);
+  assert.match(github.read("main.tex"), /a lot, always/);
+});
+
+test("versions from outside live editing are handed over step by step", async (t) => {
+  const { github, ann } = await shared(t);
+  const base = (await ann.collab("bases"))["main.tex"];
+  github.commit("main", "cat", { "main.tex": PAPER + "one\n" });
+  github.commit("main", "cat", { "notes.md": "x" });
+  github.commit("main", "cat", { "main.tex": PAPER + "one\ntwo\n" });
+  const live = { id: "x", state: "S", text: PAPER };
+  const { unsettled, downloaded } = await ann.call("github_sync", together([base], live));
+  assert.deepEqual(downloaded, ["notes.md"]);
+  assert.deepEqual(unsettled.map((u) => u.text), [PAPER + "one\n", PAPER + "one\ntwo\n"]);
+  assert.equal(unsettled[0].base, base);
+  assert.equal(unsettled[1].base, unsettled[0].blob);
+  assert.equal(await ann.read("main.tex"), PAPER);
+  // Live editing couldn't use them: an ordinary sync does.
+  assert.deepEqual((await ann.call("github_sync", together([base], live, { merge: true }))).downloaded, ["main.tex"]);
+});
+
+test("someone who only views follows along without copies of their own", async (t) => {
+  const { github, ann, bob } = await shared(t, { role: "view" });
+  await bob.sync();
+  await bob.edit("main.tex", () => PAPER.replace("bends", "ben"));
+  await ann.edit("main.tex", () => PAPER.replace("bends", "bent"));
+  await ann.sync();
+  const r = await bob.call("github_sync", together([], null, { follow: true }));
+  assert.deepEqual([r.downloaded, r.setAside], [["main.tex"], []]);
+  assert.equal(await bob.read("main.tex"), github.read("main.tex"));
 });

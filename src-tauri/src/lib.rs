@@ -14,6 +14,7 @@ mod live;
 mod mend;
 mod merge;
 mod models;
+mod p2p;
 mod project_config;
 mod review;
 mod settings;
@@ -42,6 +43,7 @@ struct AppState {
     account_path: PathBuf,
     build: BuildHandle,
     live: Arc<live::Live>,
+    links: Arc<p2p::Links>,
     /// Dropped (and so stopped) when another project opens.
     watcher: Mutex<Option<watcher::ProjectWatcher>>,
 }
@@ -58,6 +60,7 @@ impl AppState {
             account_path: github::account_file(&config_dir),
             build: BuildHandle::default(),
             live: Arc::default(),
+            links: Arc::default(),
             watcher: Mutex::new(None),
         }
     }
@@ -66,6 +69,7 @@ impl AppState {
     fn open(&self, path: &str, on_change: impl Fn(Vec<String>) + Send + 'static) -> Result<OpenedProject> {
         let ws = Workspace::open(path)?;
         self.live.stop();
+        self.links.stop();
         let opened = OpenedProject {
             root: ws.root().display().to_string(),
             name: ws
@@ -454,9 +458,36 @@ fn github_unlink(state: State<AppState>) -> Result<()> {
 }
 
 #[tauri::command]
-async fn github_sync(state: State<'_, AppState>) -> Result<sync::SyncReport> {
+async fn github_sync(together: Option<sync::Together>, state: State<'_, AppState>) -> Result<sync::SyncReport> {
     let ctx = state.collab();
-    blocking(move || collab::sync(&ctx)).await
+    blocking(move || collab::sync(&ctx, &together.unwrap_or_default())).await
+}
+
+/// Live editing with co-authors: see p2p.rs. Returns where this app can be reached.
+#[tauri::command]
+async fn together_start(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<p2p::Address> {
+    use tauri::Emitter;
+    let links = state.links.clone();
+    links
+        .start(move |event| {
+            let _ = app.emit("together", event);
+        })
+        .await
+}
+
+#[tauri::command]
+fn together_meet(people: Vec<p2p::Address>, state: State<AppState>) {
+    state.links.meet(&people);
+}
+
+#[tauri::command]
+fn together_send(to: Option<String>, data: String, state: State<AppState>) {
+    state.links.send(to.as_deref(), data);
+}
+
+#[tauri::command]
+fn together_stop(state: State<AppState>) {
+    state.links.stop();
 }
 
 /// Sharing, presence, conflicts and review comments: see collab::dispatch.
@@ -535,6 +566,10 @@ pub fn run() {
             github_link,
             github_unlink,
             github_sync,
+            together_start,
+            together_meet,
+            together_send,
+            together_stop,
             collab,
             chrome_status,
         ])
