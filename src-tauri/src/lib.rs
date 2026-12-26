@@ -18,6 +18,7 @@ mod p2p;
 mod project_config;
 mod review;
 mod settings;
+mod suggest;
 mod sync;
 mod synctex;
 mod templates;

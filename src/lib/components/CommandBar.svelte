@@ -9,7 +9,7 @@
   import { sharing } from "../together/together.svelte";
   import CompileButton from "./CompileButton.svelte";
 
-  let { dark, onToggleTheme, onPalette, onSettings, onGitHub, onShare, onConflicts, layout, onLayout }: { layout: Layout; onLayout: (l: Layout) => void; dark: boolean; onToggleTheme: () => void; onPalette: () => void; onSettings: () => void; onGitHub: () => void; onShare: () => void; onConflicts: () => void } = $props();
+  let { dark, onToggleTheme, onPalette, onSettings, onGitHub, onShare, onConflicts, onHistory, layout, onLayout }: { layout: Layout; onLayout: (l: Layout) => void; dark: boolean; onToggleTheme: () => void; onPalette: () => void; onSettings: () => void; onGitHub: () => void; onShare: () => void; onConflicts: () => void; onHistory: () => void } = $props();
 
   async function openFolder() {
     const path = await pickFolder();
@@ -99,6 +99,7 @@
           onclick={() => collab.syncNow()}
           oncontextmenu={(e) => { e.preventDefault(); onGitHub(); }}
         >{#if app.syncing}<span class="spin"></span>{:else}<Icon name={app.syncError ? "alert" : "sync"} />{/if} {app.syncError ? "Not synced" : app.github.link.auto && app.github.link.syncedAt ? "Synced" : "Sync"}</button>
+        <button class="btn" aria-label="History" title="History: see who changed what, and restore earlier versions" onclick={onHistory}><Icon name="history" /></button>
         <button class="btn" title="Invite people and choose what they can do" onclick={onShare}><Icon name="share" /> Share</button>
       {:else}
         <button class="btn" title="Connect this project to GitHub" onclick={onGitHub}><Icon name="sync" /> GitHub</button>

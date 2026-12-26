@@ -364,6 +364,41 @@ impl GitHubBranch<'_> {
     fn path(&self, rest: &str) -> String {
         format!("{}{rest}", self.base)
     }
+
+    /// The branch's commits, newest first, 50 to a page from 1.
+    pub fn history(&self, page: u32) -> Result<Vec<Version>> {
+        let page = page.to_string();
+        let res = self.api.req(reqwest::Method::GET, &self.path("/commits")).query(&[("sha", self.branch.as_str()), ("per_page", "50"), ("page", page.as_str())]).send()?;
+        let commits: Value = Api::check(res)?.json()?;
+        let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
+        Ok(commits.as_array().into_iter().flatten().map(|c| {
+            let message = text(&c["commit"]["message"]);
+            let mut people = vec![c["author"]["login"].as_str().map(String::from).unwrap_or_else(|| text(&c["commit"]["author"]["name"]))];
+            for name in message.lines().filter_map(|l| l.strip_prefix("Co-authored-by: ")?.split(" <").next()) {
+                if !people.iter().any(|p| p.eq_ignore_ascii_case(name)) {
+                    people.push(name.into());
+                }
+            }
+            Version {
+                sha: text(&c["sha"]),
+                parent: c["parents"][0]["sha"].as_str().map(String::from),
+                title: message.lines().next().unwrap_or_default().into(),
+                people,
+                at: text(&c["commit"]["author"]["date"]),
+            }
+        }).collect())
+    }
+}
+
+/// A version of the project: a commit.
+#[derive(Debug, Serialize)]
+pub struct Version {
+    pub sha: String,
+    pub parent: Option<String>,
+    pub title: String,
+    /// Everyone who has edits in it.
+    pub people: Vec<String>,
+    pub at: String,
 }
 
 impl Remote for GitHubBranch<'_> {

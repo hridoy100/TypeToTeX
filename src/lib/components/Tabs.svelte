@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import ModeSwitch from "./ModeSwitch.svelte";
   import { app } from "../store.svelte";
   import { basename } from "../paths";
   import { confirmAction } from "../api";
@@ -12,6 +13,7 @@
 </script>
 
 {#if app.openPaths.length}
+  <div class="row">
   <div class="tabs" role="tablist">
     {#each app.openPaths as path (path)}
       <div class="tab" class:active={app.active === path} role="tab" tabindex="0" aria-selected={app.active === path}
@@ -24,10 +26,14 @@
       </div>
     {/each}
   </div>
+  {#if app.canEdit}<div class="mode"><ModeSwitch compact /></div>{/if}
+  </div>
 {/if}
 
 <style>
-  .tabs { display: flex; gap: 2px; padding: 6px 8px 0; background: var(--paper); border-bottom: 1px solid var(--rule); overflow-x: auto; }
+  .row { display: flex; background: var(--paper); }
+  .tabs { flex: 1; min-width: 0; display: flex; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid var(--rule); overflow-x: auto; }
+  .mode { flex: none; display: flex; align-items: center; padding: 0 8px; border-bottom: 1px solid var(--rule); }
   .tab {
     display: flex; align-items: center; gap: 6px;
     height: 30px; padding: 0 6px 0 12px;

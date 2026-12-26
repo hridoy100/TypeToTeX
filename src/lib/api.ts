@@ -196,6 +196,10 @@ export interface Person { login: string; role: Role; admin: boolean; invitation:
 export interface Team { people: Person[]; canManage: boolean; org: boolean; private: boolean }
 export interface Invitation { id: number; fullName: string; inviter: string }
 /** Where someone's app can be reached for live editing. */
+/** A version of the project: a commit on GitHub. */
+export interface Version { sha: string; parent: string | null; title: string; people: string[]; at: string }
+/** A file that differs between two versions, as the id of its contents in each. */
+export interface Difference { path: string; before: string | null; after: string | null }
 export interface Address { id: string; relay: string | null; direct?: string[] }
 export interface Peer { login: string; file: string | null; at: string; role?: Role; live?: Address | null }
 export type TogetherEvent = { kind: "up" | "down" | "unknown"; id: string } | { kind: "message"; id: string; data: string }
@@ -432,6 +436,12 @@ export const api = {
   bases: () => collab<Record<string, string>>("bases"),
   baseText: (path: string) => collab<string>("base_text", { path }),
   liveStates: () => collab<Record<string, LiveState[]>>("live_states"),
+  history: (page: number) => collab<Version[]>("history", { page }),
+  versionChanges: (sha: string, parent: string | null) => collab<Difference[]>("version_changes", { sha, parent }),
+  sinceVersion: (sha: string) => collab<Difference[]>("since_version", { sha }),
+  /** A file in some version, or null if it isn't text. */
+  blobText: (id: string) => collab<string | null>("blob_text", { id }),
+  restoreFile: (path: string, id: string) => collab<void>("restore_file", { path, id }),
   setAutoSync: (auto: boolean) => collab<void>("set_auto", { auto }),
   conflict: (path: string) => collab<ConflictDetail>("conflict", { path }),
   resolveConflict: (d: ConflictDetail, choice: Choice) => collab<string[]>("resolve_conflict", { path: d.path, mineId: d.mineId, theirsId: d.theirsId, choice }),

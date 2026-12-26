@@ -5,6 +5,9 @@
   import Icon from "./Icon.svelte";
   import { openExternal, type Thread } from "../api";
   import { ago, collab } from "../collab.svelte";
+  import { suggest } from "../suggest/suggest.svelte";
+  import ModeSwitch from "./ModeSwitch.svelte";
+  import SuggestionList from "./SuggestionList.svelte";
   import { app } from "../store.svelte";
 
   let { onShare }: { onShare: () => void } = $props();
@@ -59,6 +62,14 @@
 </script>
 
 <div class="review">
+  {#if app.canEdit}<div class="mode"><ModeSwitch /></div>{/if}
+  {#if suggest.files.length}
+    <h2>Suggested changes</h2>
+    <SuggestionList />
+    <h2>Comments</h2>
+  {:else if suggest.reviewing}
+    <p class="hint">What you type and delete now becomes a suggestion. It appears here, for you and your co-authors to accept or reject.</p>
+  {/if}
   {#if !collab.connected}
     <p class="hint">Comments let co-authors review your text without changing it. They are kept in the project's GitHub repository.</p>
     <button class="btn primary" onclick={onShare}>Share this project</button>
@@ -124,6 +135,8 @@
 
 <style>
   .review { height: 100%; overflow: auto; padding: 10px 12px 20px; }
+  .mode { display: flex; margin-bottom: 12px; }
+  h2 { margin: 16px 0 8px; font: 600 13px var(--font-ui); }
   .hint { color: var(--ink-faint); line-height: 1.5; margin: 6px 0 12px; }
   .here { display: grid; gap: 5px; margin-bottom: 12px; }
   .here div { display: flex; align-items: center; gap: 6px; min-width: 0; }

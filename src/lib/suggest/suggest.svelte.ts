@@ -7,11 +7,10 @@
 // less what was decided on (sync.rs does the same).
 import { api } from "../api";
 import { movedPath } from "../paths";
-import { app, type Suggesting } from "../store.svelte";
+import { app, CHANGES_FILE, type Suggesting } from "../store.svelte";
 import { changesBetween, applyTo, type Change } from "../together/text";
 import { combine, decide, follow, inOrder, place, read, store, suggestions, track, undone, write, type Mark, type Marked, type Stored } from "./marks";
 
-export const CHANGES_FILE = ".typetotex/changes.json";
 const SAVE_AFTER = 700;
 
 /** Starts with the time, so that the oldest decisions are forgotten first. */
@@ -44,6 +43,8 @@ class Suggest implements Suggesting {
     });
     return [...open, ...rest].filter((f) => f.list.length);
   });
+
+  readonly count = $derived(this.files.reduce((n, f) => n + f.list.length, 0));
 
   get author() {
     return app.github.login ?? "you";
@@ -194,6 +195,11 @@ class Suggest implements Suggesting {
     this.showPanel++;
   }
 
+  /** The other half of a replacement goes with it. */
+  withPartner(path: string, id: string): string[] {
+    return suggestions({ text: "", marks: this.marksOf(path) }).find((s) => s.ids.includes(id))?.ids ?? [id];
+  }
+
   async decide(path: string, ids: string[], accept: boolean) {
     if (!app.canEdit) return;
     try {
@@ -209,7 +215,7 @@ class Suggest implements Suggesting {
     let shown: Promise<void> | null = null;
     const work = () => {
       this.put(path, now.text, now.marks);
-      if (now.text !== before) shown = app.replaceText(path, now.text);
+      if (now.text !== before) shown = app.replaceText(path, now.text, "other");
       this.tell(path);
     };
     app.share ? app.share.atOnce(path, work) : work();

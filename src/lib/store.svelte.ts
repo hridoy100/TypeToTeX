@@ -1,6 +1,6 @@
 // App state shared by every component, using Svelte 5 runes.
 import { tick } from "svelte";
-import { api, type GitHubStatus, type SyncReport, type BuildOutcome, type Engine, type Entry, type OpenedProject, type PdfSpot, type ProjectIndex, type LiveOutcome, type LiveSlice, type Settings } from "./api";
+import { api, type GitHubStatus, type SyncReport, type BuildOutcome, type Difference, type Engine, type Entry, type OpenedProject, type PdfSpot, type ProjectIndex, type LiveOutcome, type LiveSlice, type Settings } from "./api";
 import { settledText } from "./conflicts";
 import { DEFAULT_AI } from "./ai/settings";
 import { isEditable, isWithin, movedPath, viewKind } from "./paths";
@@ -11,6 +11,9 @@ import { keyboardById } from "./keyboards";
 import { rebase, type Change } from "./together/text";
 import type { Mark } from "./suggest/marks";
 import { arrange, shownAt } from "./pdf/pages";
+
+/** Where suggested changes are kept in the project folder. */
+export const CHANGES_FILE = ".typetotex/changes.json";
 
 interface Buffer {
   text: string;
@@ -35,6 +38,10 @@ export interface Sharing {
 
 /** Keeps suggested changes with the text they are in; see suggest/suggest.svelte.ts. */
 export interface Suggesting {
+  /** Begin for the project at `root`, or stop for null. */
+  start(root: string | null): Promise<void>;
+  /** A sync brought a newer file with suggestions. */
+  load(): Promise<void>;
   loaded(path: string, text: string): void;
   /** The text changed: by the user, who may be suggesting, by someone else, or live by a co-author, whose suggestions follow. */
   changed(path: string, text: string, by: "me" | "undo" | "other" | "live", changes?: Change[]): void;
@@ -179,6 +186,7 @@ class AppStore {
   async openProject(path: string) {
     const sharing = this.share;
     await sharing?.finish();
+    await this.suggest?.write();
     const opened = await this.attempt(() => api.openProject(path));
     if (!opened) return void (sharing && this.onStillOpen?.());
     this.project = opened;
@@ -200,6 +208,7 @@ class AppStore {
     this.settings.recentProjects = [opened.root, ...this.settings.recentProjects.filter((p) => p !== opened.root)].slice(0, 12);
     this.refreshIndex();
     await this.refreshGitHub(); // before a file opens, so a read-only project never looks editable
+    await this.suggest?.start(opened.root);
     if (this.mainFile) {
       await this.openFile(this.mainFile);
       this.compile();
@@ -256,6 +265,8 @@ class AppStore {
 
   async closeProject() {
     await this.share?.finish();
+    await this.suggest?.write();
+    void this.suggest?.start(null);
     this.project = null;
     this.github = { ...this.github, link: null };
     this.conflicts = [];
@@ -314,11 +325,11 @@ class AppStore {
     if (this.active === path) this.active = this.openPaths[Math.min(i, this.openPaths.length - 1)] ?? null;
   }
 
-  /** `changes` says what was done to the text, if that's known. */
-  edit(path: string, text: string, changes?: Change[], undo = false) {
+  /** `changes` says what was done to the text, if that's known. By "other" it's never a suggestion. */
+  edit(path: string, text: string, changes?: Change[], by: "me" | "undo" | "other" = "me") {
     this.put(path, text);
     this.atOnce(path, () => {
-      this.suggest?.changed(path, text, undo ? "undo" : "me", changes);
+      this.suggest?.changed(path, text, by, changes);
       this.share?.edited(path, text, changes, this.suggest?.marksOf(path));
       this.suggest?.tell(path);
     });
@@ -467,6 +478,7 @@ class AppStore {
   /** Files changed on disk outside TypeToTeX: refresh the tree and reload open files. */
   async onDiskChange(changed: string[]) {
     await this.refreshTree();
+    if (changed.includes(CHANGES_FILE)) await this.suggest?.load();
     for (const path of new Set([...this.openPaths, ...Object.keys(this.buffers)])) {
       if (!changed.some((c) => isWithin(path, c))) continue;
       if (viewKind(path)) {
@@ -668,10 +680,30 @@ class AppStore {
   }
 
   /** Put text into the editor as a step of its own that Undo takes back. */
-  async replaceText(path: string, text: string) {
-    this.edit(path, text);
+  async replaceText(path: string, text: string, by: "me" | "other" = "me") {
+    this.edit(path, text, undefined, by);
     this.diskReload = { path, seq: ++this.revealSeq, undo: true };
     await tick();
+  }
+
+  /** Put files back to an earlier version (`before`). */
+  async restore(files: Difference[]) {
+    for (const { path, before, after } of files) {
+      if (!before) {
+        await api.deleteEntry(path);
+        this.forget(path);
+        continue;
+      }
+      const text = this.buffers[path] && after ? await api.blobText(before) : null;
+      if (text === null) await api.restoreFile(path, before);
+      else {
+        await this.replaceText(path, plain(text), "other");
+        await this.save(path);
+      }
+    }
+    await this.onDiskChange(files.filter((f) => f.before).map((f) => f.path));
+    this.onEdited?.();
+    await this.compile();
   }
 
   /** Bumped to ask the app to show the AI part of Settings. */
@@ -726,13 +758,17 @@ class AppStore {
     if (this.mainFile) this.mainFile = movedPath(this.mainFile, from, to);
   }
 
+  private forget(path: string) {
+    this.share?.removedHere(path);
+    for (const p of this.openPaths.filter((p) => isWithin(p, path))) this.closeFile(p);
+    for (const p of Object.keys(this.buffers)) if (isWithin(p, path)) delete this.buffers[p];
+  }
+
   async remove(path: string) {
     if (!this.mayEdit()) return;
     const ok = await this.attempt(async () => (await api.deleteEntry(path), true));
     if (!ok) return;
-    this.share?.removedHere(path);
-    for (const p of this.openPaths.filter((p) => isWithin(p, path))) this.closeFile(p);
-    for (const p of Object.keys(this.buffers)) if (isWithin(p, path)) delete this.buffers[p];
+    this.forget(path);
     await this.refreshTree();
     this.onEdited?.();
   }

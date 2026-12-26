@@ -14,9 +14,11 @@
   import { diff } from "@codemirror/merge";
   import { comments, setComments } from "./comments";
   import { makeAnchor } from "../anchors";
-  import { collab } from "../collab.svelte";
+  import { ago, collab } from "../collab.svelte";
   import { aiButtons } from "./aiButtons";
   import { peerCursors, setCursors } from "../together/cursors";
+  import { trackedChanges, setMarks } from "../suggest/tracked";
+  import { suggest } from "../suggest/suggest.svelte";
   import { sharing } from "../together/together.svelte";
   import { listOf, type Change } from "../together/text";
   import { ghostText } from "./ghost";
@@ -105,6 +107,15 @@
       highlightSelectionMatches(),
       flashField,
       peerCursors(),
+      trackedChanges({
+        picked: (id) => suggest.pick(id),
+        describe: (id) => {
+          const m = suggest.marksOf(path).find((m) => m.id === id);
+          return m ? { author: m.author, when: ago(new Date(m.at).toISOString()) } : null;
+        },
+        canDecide: () => app.canEdit,
+        decide: (id, accept) => void suggest.decide(path, suggest.withPartner(path, id), accept),
+      }),
       comments({
         canComment: () => collab.canComment,
         begin: (state) => beginComment(path, state),
@@ -142,6 +153,7 @@
       Prec.high(keymap.of(["Mod-Shift-e", "Ctrl-Shift-e"].map((key) => ({ key, run: () => aiOn() && (chat.open(), true) })))),
       keymap.of([
         ...(tex ? [{ key: "Mod-Shift-g", run: () => aiOn() && app.canEdit && (void writing.open(path), true), preventDefault: true }] : []),
+        { key: "Mod-Shift-a", run: () => app.canEdit && (suggest.setReviewing(!suggest.reviewing), true), preventDefault: true },
         { key: "Mod-s", run: () => (app.saveAndMaybeCompile(path), true), preventDefault: true },
         { key: "Mod-Enter", run: () => (app.compile(), true), preventDefault: true },
         { key: "Mod-Shift-Enter", run: () => (app.compile("draft"), true), preventDefault: true },
@@ -165,7 +177,7 @@
           learnTimer = setTimeout(() => learn(path), 1200);
         }
         if (u.selectionSet || u.docChanged) noteCursor(u.state);
-        if (u.docChanged && !u.transactions.some((t) => t.annotation(fromPeer))) app.edit(path, u.state.doc.toString(), listOf(u.changes));
+        if (u.docChanged && !u.transactions.some((t) => t.annotation(fromPeer))) app.edit(path, u.state.doc.toString(), listOf(u.changes), u.transactions.some((t) => t.isUserEvent("undo") || t.isUserEvent("redo")) ? "undo" : "me");
       }),
     ];
   }
@@ -198,9 +210,19 @@
     view.dispatch({ effects: access.reconfigure(app.canEdit ? [] : locked) });
     showComments();
     showCursors();
+    showMarks();
     noteCursor(view.state);
     view.focus();
   }
+
+  function showMarks() {
+    if (view && shown) view.dispatch({ effects: setMarks.of(suggest.marksOf(shown)) });
+  }
+
+  $effect(() => {
+    void suggest.marks;
+    showMarks();
+  });
 
   function showCursors() {
     if (view && shown) view.dispatch({ effects: setCursors.of(sharing.cursors(shown)) });

@@ -129,6 +129,22 @@ pub fn dispatch(ctx: &Ctx, cmd: &str, a: &Value) -> Result<Value> {
             }
             json!(String::from_utf8_lossy(&api.branch(&link.owner, &link.repo, &link.branch).blob(id)?))
         }
+        "history" => {
+            let (api, link) = (ctx.api()?, ctx.link()?);
+            serde_json::to_value(api.branch(&link.owner, &link.repo, &link.branch).history(arg(a, "page")?)?)?
+        }
+        "version_changes" | "since_version" | "blob_text" | "restore_file" => {
+            let (api, link) = (ctx.api()?, ctx.link()?);
+            let remote = api.branch(&link.owner, &link.repo, &link.branch);
+            match cmd {
+                "version_changes" => json!(sync::version_changes(&remote, &arg::<String>(a, "sha")?, arg::<Option<String>>(a, "parent")?.as_deref())?),
+                "since_version" => json!(sync::since_version(ctx.ws()?, &remote, &arg::<String>(a, "sha")?)?),
+                // Null for a file that isn't text.
+                "blob_text" => json!(String::from_utf8(remote.blob(&arg::<String>(a, "id")?)?).ok().filter(|t| !t.contains('\0'))),
+                _ if link.role != Role::Edit => return Err(Error::GitHub("You can't change files in this project.".into())),
+                _ => json!(sync::restore_file(ctx.ws()?, &remote, &arg::<String>(a, "path")?, &arg::<String>(a, "id")?)?),
+            }
+        }
         "comments" => serde_json::to_value(review::refresh(&ctx.api()?, ctx.ws()?, &ctx.link()?, arg::<Option<bool>>(a, "full")?.unwrap_or(false))?)?,
         "saved_comments" => serde_json::to_value(review::saved(ctx.ws()?, &ctx.link()?))?,
         "comment" => serde_json::to_value(review::create(&ctx.api()?, ctx.ws()?, &commenting(ctx)?, arg(a, "anchor")?, &arg::<String>(a, "body")?)?)?,

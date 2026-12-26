@@ -91,6 +91,12 @@ function demoCollab(cmd: string, a: Record<string, any>): unknown {
     case "accept_invitation": case "announce": case "leave": return;
     case "join": gh.link = { owner: a.owner, repo: a.repo, branch: a.branch, commit: null, syncedAt: null, auto: true, role: "edit" }; return `/demo/${a.repo}`;
     case "peers": return { peers: [{ login: "ada-l", file: "chapters/method.tex", at: now }], now };
+    case "history": return a.page > 1 ? [] : [
+      { sha: "4f2c9e1", parent: "a1", title: "Update chapters/method.tex", people: ["ada-l", me], at: now },
+      { sha: "a1", parent: null, title: "Upload from TypeToTeX", people: [me], at: "2026-01-04T09:12:00Z" }];
+    case "version_changes": case "since_version": return [{ path: "chapters/method.tex", before: "old", after: "new" }];
+    case "blob_text": return a.id === "old" ? "We measured the angle by hand.\n" : "We measured the angle with a laser.\n";
+    case "bases": case "live_states": return {};
     case "comments": case "saved_comments": return structuredClone(threads);
     case "comment": threads.push({ number: threads.length + 1, anchor: a.anchor, author: me, body: a.body, at: now, resolved: false, url: "https://github.com", replies: {} }); return structuredClone(threads);
     case "reply": threads.find((t) => t.number === a.number)!.replies[Date.now()] = { author: me, body: a.body, at: now }; return structuredClone(threads);
@@ -221,7 +227,7 @@ export async function demoBackend<T>(cmd: string, a: Record<string, any>): Promi
       await new Promise((done) => setTimeout(done, 900));
       const first = !gh.link!.commit;
       gh.link = { ...gh.link!, commit: "4f2c9e1", syncedAt: Math.floor(Date.now() / 1000) };
-      return r({ uploaded: first ? [...files.keys()] : [], downloaded: [], deletedRemote: [], deletedLocal: [], merged: [], conflicts: [], setAside: [], commit: "4f2c9e1" });
+      return r({ uploaded: first ? [...files.keys()] : [], downloaded: [], deletedRemote: [], deletedLocal: [], merged: [], conflicts: [], unsettled: [], setAside: [], commit: "4f2c9e1" });
     }
   }
   throw `unknown command ${cmd}`;
