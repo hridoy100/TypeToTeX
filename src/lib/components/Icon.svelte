@@ -45,6 +45,10 @@
     alert: "M8 2.5 14 13H2z M8 6.5v3 M8 11.2v.1",
     copy: "M5.5 5.5h7.5v8H5.5z M3 10.5V2.5h7.5",
     "panel-left": "M2.5 3h11v10h-11z M6 3v10",
+    pause: "M5.5 3.5v9 M10.5 3.5v9",
+    "section-back": "M12.5 3L7.5 8l5 5 M4 3v10",
+    "section-next": "M3.5 3l5 5-5 5 M12 3v10",
+    speaker: "M2.5 6h2.5l3.5-3v10L5 10H2.5z M10.8 5.8a3 3 0 0 1 0 4.4 M12.6 4a5.6 5.6 0 0 1 0 8",
     sparkle: "M8 2l1.5 4.5L14 8l-4.5 1.5L8 14l-1.5-4.5L2 8l4.5-1.5z",
   };
   // Filled shapes, drawn with fill instead of a stroke.

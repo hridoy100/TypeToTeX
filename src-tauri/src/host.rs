@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 
 use crate::compile::{self, Engine};
 use crate::error::{Error, Result};
-use crate::{ai, collab, engine, github, index, merge, models, p2p, project_config, settings::Settings, sync, synctex, templates, toolchain, trial, AppState};
+use crate::{ai, collab, engine, github, index, merge, models, p2p, project_config, settings::Settings, sync, synctex, templates, toolchain, trial, voice, AppState};
 
 /// Chrome refuses messages from a host larger than 1 MB, so longer replies are
 /// sent in parts that the extension joins back together.
@@ -268,6 +268,12 @@ fn dispatch(state: &AppState, out: &Out, cmd: &str, a: Value) -> Result<Value> {
         "engine_start" => to_json(engine::start(&arg::<String>(&a, "id")?)?),
         "engine_stop" => {
             engine::stop();
+            Ok(Value::Null)
+        }
+        "voice_list" => to_json(voice::list()?),
+        "voice_speak" => to_json(voice::speak(&arg::<String>(&a, "text")?, &arg::<String>(&a, "voice")?, &arg::<String>(&a, "language")?, arg(&a, "speed")?)?),
+        "voice_stop" => {
+            voice::stop();
             Ok(Value::Null)
         }
         "model_download" => to_json(models::download(&arg::<String>(&a, "id")?, |p| send(out, &json!({ "event": "model-progress", "payload": p })))?),

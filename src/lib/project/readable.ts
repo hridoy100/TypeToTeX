@@ -19,9 +19,11 @@ const symbols = (text: string) => text.replace(/\\([A-Za-z]+)(?![A-Za-z])(\s?)/g
 export function readable(latex: string, names?: Names): string {
   return latex
     .split("\n").map(uncommented).join("\n")
-    .replace(/(?:\b(?:Figs?|Figures?|Tabs?|Tables?|Secs?|Sections?|Eqs?|Equations?|Chapters?|Appendix|Alg|Algorithms?|figure|table|section|equation|chapter)\.?[~\s]*)?\(?\\(?:c|C|auto|eq|name|label|page|v)?c?ref\*?\s*\{([^{}]*)\}\)?/g, (m, keys: string) => {
+    .replace(/(?:\b(?:Figs?|Figures?|Tabs?|Tables?|Secs?|Sections?|Eqs?|Equations?|Chapters?|Appendix|Alg|Algorithms?|figure|table|section|equation|chapter)\.?[~\s]*)?(\()?\\(?:c|C|auto|eq|name|label|page|v)?c?ref\*?\s*\{([^{}]*)\}(\))?/g, (m, open: string | undefined, keys: string, close: string | undefined) => {
+      // "(\ref{x})" loses its brackets; one that opened earlier keeps its own.
+      const rest = close && !open ? close : "";
       const known = keys.split(",").map((k) => names?.label(k.trim())).filter(Boolean);
-      return known.length ? known.join(" and ") : m.replace(/\\[A-Za-z]+\*?\s*\{[^{}]*\}/, "(unknown)");
+      return known.length ? known.join(" and ") + rest : m.replace(/\\[A-Za-z]+\*?\s*\{[^{}]*\}/, "(unknown)");
     })
     .replace(/[~\s]*\\([A-Za-z]*cite[A-Za-z]*)\*?\s*(?:\[[^\]]*\]\s*)*\{([^{}]*)\}/g, (_m, command: string, keys: string) => {
       const known = keys.split(",").map((k) => names?.cite(k.trim()) ?? k.trim()).join("; ");

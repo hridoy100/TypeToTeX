@@ -8,6 +8,8 @@
   import { COMPILE_MODES, type CompileMode } from "../compileModes";
   import { updater } from "../updater.svelte";
   import { preview } from "../sounds";
+  import { reader, SPEEDS } from "../voice/reader.svelte";
+  import { english, voices, type Voice } from "../voice/speaker";
   import { KEYBOARDS, keyboardById } from "../keyboards";
 
   const SOUNDS = [
@@ -22,6 +24,14 @@
   $effect(() => {
     if (open && inDesktopApp) api.chromeStatus().then((s) => (chrome = s)).catch(() => (chrome = null));
   });
+
+  // The voices of this computer, looked for when they are first shown.
+  let found = $state.raw<Voice[] | null>(null);
+  let usual = $state("");
+  $effect(() => {
+    if (open && section === "Sounds") void voices().then(async (v) => { found = v; usual = (await reader.voice())?.name ?? ""; });
+  });
+  const groups = $derived([["English", found?.filter(english) ?? []], ["Other languages", found?.filter((v) => !english(v)) ?? []]] as Array<[string, Voice[]]>);
 
   const updateStatus = $derived(
     updater.phase === "checking" ? "Checking…"
@@ -124,6 +134,32 @@
       oninput={(e) => app.updateSettings({ soundVolume: +e.currentTarget.value })}
       onchange={() => preview("success")} />
   </div>
+  <h3>Read aloud</h3>
+  <p class="note">Ctrl+Alt+R reads the selection, or your paper from the cursor, with formulas in words. It uses your computer's own voices, so nothing leaves it.</p>
+  {#if found && !found.length}
+    <p class="note" role="status">No voice was found on this computer. Add one in your system's speech settings. On Linux, install speech-dispatcher and espeak-ng.</p>
+  {:else}
+    <div class="row">
+      <label class="lab" for="readVoice">Voice<small>Formulas are said in English.</small></label>
+      <span class="ctl">
+        <button class="btn ghost try" aria-label="Hear this voice" title="Hear it" onclick={() => reader.sample()}>▶</button>
+        <select id="readVoice" value={found?.some((v) => v.id === app.settings.readVoice) ? app.settings.readVoice : ""} onchange={(e) => reader.change({ readVoice: e.currentTarget.value })}>
+          <option value="">Automatic{usual && !app.settings.readVoice ? ` (${usual})` : ""}</option>
+          {#each groups as [name, list] (name)}{#if list.length}<optgroup label={name}>{#each list as v (v.id)}<option value={v.id}>{v.name} ({v.language})</option>{/each}</optgroup>{/if}{/each}
+        </select>
+      </span>
+    </div>
+    <div class="row">
+      <label class="lab" for="readSpeed">Speed</label>
+      <select id="readSpeed" value={String(app.settings.readSpeed)} onchange={(e) => reader.change({ readSpeed: +e.currentTarget.value })}>
+        {#each SPEEDS as s (s)}<option value={String(s)}>{s}×</option>{/each}
+      </select>
+    </div>
+    <div class="row">
+      <label class="lab" for="readAnswers">Read the AI's answers aloud<small>Leave this off if you use a screen reader, which reads them already.</small></label>
+      <input id="readAnswers" type="checkbox" checked={app.settings.readAnswers} onchange={(e) => app.updateSettings({ readAnswers: e.currentTarget.checked })} />
+    </div>
+  {/if}
   {:else}
   <h3>Editor</h3>
   <div class="row">

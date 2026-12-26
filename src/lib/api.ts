@@ -74,6 +74,12 @@ export interface Settings {
   soundMilestones: boolean;
   /** 0 to 1. */
   soundVolume: number;
+  /** The voice that reads aloud, or "" for the one that fits. */
+  readVoice: string;
+  /** 1 is the voice's normal speed. */
+  readSpeed: number;
+  /** Read the AI's answers aloud as they come. */
+  readAnswers: boolean;
   /** Edit shared projects live with co-authors who have them open. */
   liveEditing: boolean;
   /** List words while writing, and show how a common phrase goes on. */
@@ -81,6 +87,8 @@ export interface Settings {
   /** The language models behind the AI features. */
   ai: AiSettings;
 }
+
+export interface SystemVoice { name: string; language: string }
 
 export type Engine = "pdflatex" | "xelatex" | "lualatex";
 
@@ -375,6 +383,11 @@ export const api = {
   engineInfo: () => (hasBackend ? call<EngineInfo>("engine_info") : Promise.resolve({ available: false, memory: 0, models: [], own: [] } as EngineInfo)),
   /** Run a downloaded model; returns the engine's address once it answers. */
   engineStart: (id: string) => call<string>("engine_start", { id }),
+  /** The voices of Linux's speech service, which a window there can't use by itself. */
+  voiceList: () => (hasBackend ? call<SystemVoice[]>("voice_list") : Promise.resolve([] as SystemVoice[])),
+  /** Says it, and answers when it has: false if it was stopped, or a screen reader spoke instead. */
+  voiceSpeak: (text: string, voice: string, language: string, speed: number) => call<boolean>("voice_speak", { text, voice, language, speed }),
+  voiceStop: () => (hasBackend ? call<void>("voice_stop") : Promise.resolve()),
   engineStop: () => (hasBackend ? call<void>("engine_stop") : Promise.resolve()),
   modelDownload: (id: string) => call<void>("model_download", { id }),
   modelStopDownload: (id: string) => call<void>("model_stop_download", { id }),

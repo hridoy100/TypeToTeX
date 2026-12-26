@@ -2,9 +2,10 @@
   // Chat: questions about the document, and answers whose LaTeX can be put into it.
   import { tick } from "svelte";
   import { app } from "../store.svelte";
-  import { chat, placeIn, type Message, type Scope } from "../chat/chat.svelte";
+  import { chat, placeIn, withCare, type Message, type Scope } from "../chat/chat.svelte";
   import type { TableData } from "../project/map";
   import { fits, inline, partsOf } from "../chat/chat";
+  import { reader } from "../voice/reader.svelte";
   import ModelGate from "./ModelGate.svelte";
   import Icon from "./Icon.svelte";
 
@@ -69,7 +70,7 @@
 
 <div class="chat">
   <!-- The whole answer once it's there: hearing it grow word by word would be useless. -->
-  <div class="unseen" aria-live="polite">{chat.run.phase === "working" && !chat.announced ? "Thinking" : chat.announced}</div>
+  <div class="unseen" aria-live="polite">{chat.run.phase === "working" && !chat.announced ? "Thinking" : app.settings.readAnswers ? "" : chat.announced}</div>
   <div class="list" bind:this={list} onscroll={() => (follow = list.scrollHeight - list.scrollTop - list.clientHeight < 40)}>
     {#if !chat.messages.length}
       <p class="hello">Ask about your project and get answers with links to the places they come from. Ask about a figure, LaTeX or an error too. Select text first to ask about just that part.</p>
@@ -119,6 +120,9 @@
               </div>
             {/if}
           {/each}
+          {#if m.text.trim() && !(answering && i === chat.messages.length - 1)}
+            <button class="listen" onclick={() => reader.answer(withCare(m))}><Icon name="speaker" size={14} />Read aloud</button>
+          {/if}
           {#if m.care}<p class="care">{m.care}</p>{/if}
           {#if m.sources?.length}{@render places(m)}{/if}
         </div>
@@ -167,6 +171,8 @@
   .places small { display: block; color: var(--ink-soft); font-size: 11px; }
   .found { margin-bottom: 14px; }
   .found p { margin: 0; color: var(--ink-soft); font-size: 12px; }
+  .listen { display: flex; align-items: center; gap: 5px; margin: -2px 0 6px; padding: 2px 6px 2px 2px; border-radius: 6px; color: var(--ink-soft); font-size: 12px; }
+  .listen:hover { color: var(--accent); }
   .care { margin: 4px 0 6px; padding: 5px 9px; border-left: 3px solid var(--danger); background: var(--paper-sunk); font-size: 12px; }
   select { min-width: 0; flex: 1; padding: 4px 6px; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper-raised); color: var(--ink); font: 12px var(--font-ui); }
   .chat { height: 100%; display: flex; flex-direction: column; font-size: 13px; line-height: 1.5; }

@@ -23,6 +23,8 @@
   import { listOf, type Change } from "../together/text";
   import { ghostText } from "./ghost";
   import { pictureDrop } from "./pictureDrop";
+  import { reader } from "../voice/reader.svelte";
+  import { nearest } from "../voice/paper";
   import { isProse, wordCompletions, wordKeys } from "./wordHints";
   import { WordIndex } from "../words/words";
   import { aiOn } from "../ai/on";
@@ -45,6 +47,19 @@
       for (const e of tr.effects) {
         if (e.is(flashLine)) deco = e.value === null ? Decoration.none : Decoration.set([flashMark.range(e.value)]);
       }
+      return deco;
+    },
+    provide: (f) => EditorView.decorations.from(f),
+  });
+
+  // The sentence that's being read aloud. The cursor stays where the user left it.
+  const markReading = StateEffect.define<{ from: number; to: number } | null>();
+  const readingMark = Decoration.mark({ class: "cm-reading" });
+  const readingField = StateField.define({
+    create: () => Decoration.none,
+    update(deco, tr) {
+      deco = deco.map(tr.changes);
+      for (const e of tr.effects) if (e.is(markReading)) deco = e.value ? Decoration.set([readingMark.range(e.value.from, e.value.to)]) : Decoration.none;
       return deco;
     },
     provide: (f) => EditorView.decorations.from(f),
@@ -107,6 +122,7 @@
       closeBrackets(),
       highlightSelectionMatches(),
       flashField,
+      readingField,
       peerCursors(),
       trackedChanges({
         picked: (id) => suggest.pick(id),
@@ -163,6 +179,7 @@
         { key: "Mod-Alt-j", run: () => (app.syncToPdf(path), true), preventDefault: true },
         { key: "Mod-Alt-m", run: (v) => (collab.canComment ? beginComment(path, v.state) : app.notify("Connect this project to GitHub to add comments"), true), preventDefault: true },
         ...completionKeymap,
+        { key: "Escape", run: () => reader.active && (reader.stop(), true) },
         { key: "Mod-b", run: wrapSelection("\\textbf{", "}") },
         { key: "Mod-i", run: wrapSelection("\\textit{", "}") },
         { key: "Mod-m", run: wrapSelection("$", "$") },
@@ -214,6 +231,7 @@
     showComments();
     showCursors();
     showMarks();
+    showReading();
     noteCursor(view.state);
     view.focus();
   }
@@ -274,6 +292,31 @@
     setTimeout(() => { if (app.reveal?.seq === seq && v === view) v.dispatch({ effects: flashLine.of(null) }); }, 1600);
   });
 
+  let readBefore = false;
+  function showReading() {
+    if (!view || !shown) return;
+    const place = reader.place?.file === shown ? reader.place : null;
+    const was = view.state.field(readingField, false)?.iter().value ? view.state.field(readingField).iter() : null;
+    if (!place) {
+      readBefore = false;
+      if (was) view.dispatch({ effects: markReading.of(null) });
+      return;
+    }
+    const at = nearest(view.state.doc.toString(), place.source, place.from);
+    if (at === null || !place.source) return view.dispatch({ effects: markReading.of(null) });
+    // Follow the reading, unless the user went to another part of the file.
+    const { top, height } = view.scrollDOM.getBoundingClientRect();
+    const seen = was && view.coordsAtPos(was.from);
+    const follow = !readBefore || !was || (seen && seen.bottom > top && seen.top < top + height);
+    readBefore = true;
+    view.dispatch({ effects: [markReading.of({ from: at, to: at + place.source.length }), ...(follow ? [EditorView.scrollIntoView(at, { y: "nearest", yMargin: 90 })] : [])] });
+  }
+
+  $effect(() => {
+    void [reader.place, app.active];
+    showReading();
+  });
+
   // The open file changed on disk: change only what differs, so the cursor, the
   // scroll position and comments stay put. Undo skips over a
   // co-author's edits, but takes back a change the user applied (from AI Fix, say).
@@ -323,6 +366,7 @@
     background: color-mix(in srgb, var(--accent) 22%, transparent);
     animation: line-fade 1.6s ease-out forwards;
   }
+  .editor :global(.cm-reading) { background: color-mix(in srgb, var(--accent) 20%, transparent); border-radius: 3px; }
   .editor :global(.cm-comment) { background: color-mix(in srgb, #f5b301 26%, transparent); border-bottom: 2px solid #f5b301; cursor: pointer; }
   .editor :global(.cm-comment-on) { background: color-mix(in srgb, #f5b301 50%, transparent); }
   .editor :global(.cm-tooltip:has(.cm-comment-add)), .editor :global(.cm-tooltip.cm-comment-add) { border: 0; background: none; }

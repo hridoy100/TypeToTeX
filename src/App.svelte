@@ -25,7 +25,9 @@
   import DrawSheet from "./lib/components/DrawSheet.svelte";
   import SuggestionsChip from "./lib/components/SuggestionsChip.svelte";
   import { pictures } from "./lib/pictures/pictures.svelte";
-  import { chat } from "./lib/chat/chat.svelte";
+  import { reader } from "./lib/voice/reader.svelte";
+  import ReadingBar from "./lib/components/ReadingBar.svelte";
+  import { chat, withCare } from "./lib/chat/chat.svelte";
   import { writing } from "./lib/writing/writing.svelte";
   import { draw } from "./lib/draw/draw.svelte";
   import { aiOn } from "./lib/ai/on";
@@ -134,6 +136,9 @@
         { id: "sync", title: "Show this line in the PDF", hint: "Ctrl Alt J", run: () => app.syncToPdf() },
       );
       list.push(
+        { id: "read", title: reader.phase === "reading" ? "Pause reading aloud" : reader.phase === "paused" ? "Go on reading aloud" : "Read aloud from the cursor, or the selection", hint: "Ctrl Alt R", run: () => reader.toggle() },
+        { id: "read-all", title: "Read the paper aloud from the beginning", run: () => void reader.paper("start") },
+        ...(reader.active ? [{ id: "read-stop", title: "Stop reading aloud", hint: "Esc", run: () => reader.stop() }] : []),
         { id: "files", title: "Show files", run: () => { railOpen = true; railTab = "files"; } },
         { id: "outline", title: "Show outline", run: () => { railOpen = true; railTab = "outline"; } },
         { id: "review", title: "Show review comments", run: () => { railOpen = true; railTab = "review"; } },
@@ -205,9 +210,20 @@
     railOpen = true;
     railTab = "chat";
   });
+  // Read each new answer aloud, for those who asked for it in Settings, whatever panel is open.
+  $effect(() => {
+    if (!chat.announced) return;
+    untrack(() => {
+      const last = chat.messages.at(-1);
+      if (app.settings.readAnswers && last?.role === "assistant") void reader.answer(withCare(last));
+    });
+  });
   $effect(() => {
     const path = app.project?.root ?? "";
-    untrack(() => chat.watch(path));
+    untrack(() => {
+      chat.watch(path);
+      reader.stop();
+    });
   });
 
   /** Activity bar: a second click on the open panel's icon closes the panel. */
@@ -329,9 +345,18 @@
 
   async function onKey(e: KeyboardEvent) {
     if (e.defaultPrevented) return; // the editor already handled it (Ctrl+S, Ctrl+Enter)
+    // Not while a dialog is open, which closes with Esc itself.
+    if (e.key === "Escape" && reader.active && !document.querySelector('[role="dialog"]')) {
+      e.preventDefault();
+      return reader.stop();
+    }
     const mod = e.ctrlKey || e.metaKey;
     if (!mod) return;
     // Ctrl+Alt+1..4 (Cmd+Option on a Mac) switch layouts. e.code, since Option changes e.key.
+    if (e.altKey && e.code === "KeyR" && app.project) {
+      e.preventDefault();
+      return reader.toggle();
+    }
     if (e.altKey && e.code === "Digit0" && app.project) {
       e.preventDefault();
       app.updateSettings({ swapPanes: !app.settings.swapPanes });
@@ -395,6 +420,7 @@
         <button class="act" class:on={railOpen && railTab === "outline"} aria-label="Outline" title="Outline" aria-pressed={railOpen && railTab === "outline"} onclick={() => showPanel("outline")}><Icon name="outline" size={18} /></button>
         <button class="act" class:on={railOpen && railTab === "review"} aria-label="Review" title="Review: suggested changes and comments" aria-pressed={railOpen && railTab === "review"} onclick={() => showPanel("review")}><Icon name="comment" size={18} />{#if toReview}<span class="count">{toReview > 99 ? "99+" : toReview}</span>{/if}</button>
         {#if aiOn()}<button class="act" class:on={railOpen && railTab === "chat"} aria-label="Chat" title="Chat with the AI (Ctrl+Shift+E)" aria-pressed={railOpen && railTab === "chat"} onclick={() => (railOpen && railTab === "chat" ? showPanel("chat") : chat.open())}><Icon name="sparkle" size={18} /></button>{/if}
+        <button class="act" class:on={reader.active} aria-label={reader.phase === "reading" ? "Pause reading aloud" : reader.phase === "paused" ? "Go on reading aloud" : "Read aloud"} title="Read aloud from the cursor, or the selection (Ctrl+Alt+R)" onclick={() => reader.toggle()}><Icon name="speaker" size={18} /></button>
         <button class="act" aria-label="Search" title="Search commands and files (Ctrl+K)" onclick={() => (paletteOpen = true)}><Icon name="search" size={18} /></button>
         <span class="grow"></span>
         {#if inDesktopApp}
@@ -451,6 +477,7 @@
   {/if}
 </div>
 
+<ReadingBar beside={app.project && railOpen ? 44 + (railTab === "chat" ? chatWidth : railWidth) : 0} />
 <Notices />
 <UpdateBanner />
 <CommandPalette bind:open={paletteOpen} {actions} />

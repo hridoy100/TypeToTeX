@@ -23,6 +23,10 @@
   - Figures without a description for screen readers are listed with the problems, and Describe drafts one. Each picture of a figure gets its own where the document class expects that.
   - Figures for blind and low-vision authors: press Ctrl+Shift+F to ask about the figure at the cursor or the open image. Have it described from the whole to the details, get a chart's data as a table, or check how it looks: words that are cut off, overlap or are too small are measured in PDF figures. Follow-up questions keep to the figure, and figures with several pictures and TikZ drawings are looked at whole.
   - The command palette and dialogs work with screen readers: the chosen command is read out, and the keyboard stays in a dialog until you close it.
+- Read aloud (Ctrl+Alt+R): hear the selection, or your paper from the cursor on. Formulas are read in words ("x squared plus y squared"), references by their number, tables row by row and figures with their description. The sentence being read is marked in the editor.
+  - Pause, go back or forward by sentence or section, and change the speed in the bar at the bottom. Esc stops.
+  - Answers in the chat have a Read aloud button. Settings › Sounds chooses the voice and can read every new answer; this is off by default, so it doesn't talk over a screen reader.
+  - It uses your computer's own voices and works offline. Voices that would send your text to a website aren't offered. On Linux it uses Speech Dispatcher.
 - Words are suggested while you write, from your project first. Tab takes the first one.
 - Problems point at the line with the mistake more often, such as the `\begin` that is never closed.
 - On Linux, TypeToTeX no longer re-reads the project over and over while it is open.

@@ -25,6 +25,7 @@ mod synctex;
 mod templates;
 mod toolchain;
 mod trial;
+mod voice;
 mod watcher;
 mod workspace;
 
@@ -276,6 +277,21 @@ async fn engine_stop() -> Result<()> {
         Ok(())
     })
     .await
+}
+
+#[tauri::command]
+async fn voice_list() -> Result<Vec<voice::Voice>> {
+    blocking(voice::list).await
+}
+
+#[tauri::command]
+async fn voice_speak(text: String, voice: String, language: String, speed: f64) -> Result<bool> {
+    blocking(move || voice::speak(&text, &voice, &language, speed)).await
+}
+
+#[tauri::command]
+fn voice_stop() {
+    voice::stop();
 }
 
 #[tauri::command]
@@ -554,6 +570,9 @@ pub fn run() {
             engine_info,
             engine_start,
             engine_stop,
+            voice_list,
+            voice_speak,
+            voice_stop,
             model_download,
             model_stop_download,
             model_add,
