@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 
 use crate::error::Result;
 use crate::models::{self, failed};
+use crate::own_models;
 
 /// The argument that starts this program as the guard.
 const GUARD: &str = "--model-engine";
@@ -51,6 +52,8 @@ pub struct Info {
     /// The computer's memory, in GB.
     pub memory: u64,
     pub models: Vec<models::Status>,
+    /// Model files of the user's own.
+    pub own: Vec<own_models::Status>,
 }
 
 pub fn info() -> Info {
@@ -58,7 +61,7 @@ pub fn info() -> Info {
     system.refresh_memory();
     // Some of it is often set aside, so 16 GB reads as a little less.
     let memory = (system.total_memory() as f64 / f64::from(1 << 30)).ceil() as u64;
-    Info { available: program().is_some(), memory, models: models::list() }
+    Info { available: program().is_some(), memory, models: models::list(), own: own_models::list() }
 }
 
 /// The engine's program, in the folder the installer put it in.
@@ -79,16 +82,27 @@ pub fn key_for(url: &reqwest::Url) -> Option<String> {
     running.as_ref().filter(|r| url.host_str() == Some("127.0.0.1") && url.port() == Some(r.port)).map(|r| r.key.clone())
 }
 
-/// Run a downloaded model, and return the engine's address once it answers. Another model
+/// What the engine loads.
+pub struct Files {
+    pub weights: PathBuf,
+    /// What lets the model look at pictures.
+    pub vision: Option<PathBuf>,
+    pub size: u64,
+}
+
+/// Run a downloaded model or one of the user's own, and return the engine's address once it answers. Another model
 /// that is running makes way.
 pub fn start(id: &str) -> Result<String> {
-    let folder = models::folder();
-    let model = models::find(id)?;
-    if !model.ready(&folder) {
-        return Err(failed("This model isn't downloaded."));
-    }
+    let files = if own_models::is_own(id) {
+        own_models::files(id)?
+    } else {
+        let (folder, model) = (models::folder(), models::find(id)?);
+        if !model.ready(&folder) {
+            return Err(failed("This model isn't downloaded."));
+        }
+        Files { weights: model.path(&folder, &model.weights), vision: Some(model.path(&folder, &model.vision)), size: model.weights.size }
+    };
     let program = program().ok_or_else(|| failed("This copy of TypeToTeX has no model engine for this computer."))?;
-    let files = [model.path(&folder, &model.weights), model.path(&folder, &model.vision)];
     match run(&program, id, &files, false) {
         // A graphics driver it can't work with: the processor is slower, but always there.
         Err(Failure::Ended(_)) => run(&program, id, &files, true).map_err(Failure::into),
@@ -111,7 +125,7 @@ impl From<Failure> for crate::error::Error {
     }
 }
 
-fn run(program: &Path, id: &str, [weights, vision]: &[PathBuf; 2], no_gpu: bool) -> std::result::Result<String, Failure> {
+fn run(program: &Path, id: &str, files: &Files, no_gpu: bool) -> std::result::Result<String, Failure> {
     let other = |e: &dyn std::fmt::Display| Failure::Other(e.to_string());
     let port = {
         let mut running = RUNNING.lock().unwrap();
@@ -128,7 +142,10 @@ fn run(program: &Path, id: &str, [weights, vision]: &[PathBuf; 2], no_gpu: bool)
                 let port = TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map_err(|e| other(&e))?.port();
                 let key = random_key().map_err(|e| other(&e))?;
                 let mut command = Command::new(std::env::current_exe().map_err(|e| other(&e))?);
-                command.arg(GUARD).arg(program).arg("--model").arg(weights).arg("--mmproj").arg(vision);
+                command.arg(GUARD).arg(program).arg("--model").arg(&files.weights);
+                if let Some(vision) = &files.vision {
+                    command.arg("--mmproj").arg(vision);
+                }
                 command.args(["--host", "127.0.0.1", "--port", &port.to_string(), "--ctx-size", CONTEXT, "--parallel", "1"]);
                 command.args(["--reasoning", "off", "--sleep-idle-seconds", IDLE, "--offline", "--no-ui"]);
                 if no_gpu {
@@ -147,6 +164,8 @@ fn run(program: &Path, id: &str, [weights, vision]: &[PathBuf; 2], no_gpu: bool)
     };
     let client = reqwest::blocking::Client::builder().no_proxy().timeout(Duration::from_secs(2)).build().map_err(|e| other(&e))?;
     let began = Instant::now();
+    // A large one from a slow disk takes a while: 50 MB a second is a hard disk having a bad day.
+    let patience = Duration::from_secs(300 + files.size / 50_000_000);
     loop {
         // It answers 503 while the model loads.
         if client.get(format!("http://127.0.0.1:{port}/health")).send().is_ok_and(|r| r.status().is_success()) {
@@ -164,7 +183,7 @@ fn run(program: &Path, id: &str, [weights, vision]: &[PathBuf; 2], no_gpu: bool)
             *running = None;
             return Err(Failure::Ended(said));
         }
-        if began.elapsed() > Duration::from_secs(300) {
+        if began.elapsed() > patience {
             *running = None;
             return Err(Failure::Other("The model took too long to start. Try a smaller one.".into()));
         }

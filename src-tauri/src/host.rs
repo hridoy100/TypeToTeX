@@ -187,7 +187,10 @@ fn show_dialog(cmd: &str, args: &Value) -> Result<Value> {
     let paths: Vec<PathBuf> = match cmd {
         "pick_folder" => dialog.pick_folder().into_iter().collect(),
         _ if args.get("folders").and_then(Value::as_bool) == Some(true) => dialog.pick_folders().unwrap_or_default(),
-        _ => dialog.pick_files().unwrap_or_default(),
+        _ => match args.get("extension").and_then(Value::as_str) {
+            Some(e) => dialog.add_filter(e.to_uppercase(), &[e]).pick_file().into_iter().collect(),
+            None => dialog.pick_files().unwrap_or_default(),
+        },
     };
     let paths: Vec<String> = paths.into_iter().map(|p| p.display().to_string()).collect();
     Ok(if cmd == "pick_folder" { json!(paths.first()) } else { json!(paths) })
@@ -272,6 +275,7 @@ fn dispatch(state: &AppState, out: &Out, cmd: &str, a: Value) -> Result<Value> {
             models::stop_download(&arg::<String>(&a, "id")?);
             Ok(Value::Null)
         }
+        "model_add" => to_json(crate::own_models::add(&arg::<PathBuf>(&a, "path")?)?),
         "model_delete" => to_json(crate::delete_model(&arg::<String>(&a, "id")?)?),
         "cancel_compile" => {
             state.build.cancel();
