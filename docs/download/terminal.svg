@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="124" viewBox="0 0 440 124" role="img" aria-labelledby="title desc">
+  <title id="title">Install TypeToTeX on a Mac with one line in Terminal</title>
+  <desc id="desc">The command curl -fsSL https://typetotex.com/install.sh | bash is pasted into Terminal. It downloads and installs TypeToTeX, then opens it.</desc>
+  <style>
+    text { font: 12.5px "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; fill: #e8e6f7; white-space: pre }
+    .soft { fill: #a5a1c9 }
+    .ui { font: 600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; text-anchor: middle }
+    .key, .cursor { opacity: 0 }
+    @media (prefers-reduced-motion: no-preference) {
+      .key, .cursor, .cmd, .l1, .l2, .l3, .bar, .app { animation: 8s linear infinite }
+      .cursor { animation-name: cursor }
+      .key { animation-name: key; transform-origin: 400px 74px }
+      .cmd { animation-name: cmd }
+      .l1 { animation-name: l1 }
+      .bar { animation-name: bar; transform-origin: 208px 0 }
+      .l2 { animation-name: l2 }
+      .l3 { animation-name: l3 }
+      .app { animation-name: app; transform-origin: 402px 88px }
+    }
+    @keyframes cursor { 0%, 5% { opacity: 1 } 5.1%, 9% { opacity: 0 } 9.1%, 16% { opacity: 1 } 16.1%, 100% { opacity: 0 } }
+    @keyframes key { 0%, 9% { opacity: 0; transform: scale(.8) } 11%, 14% { opacity: 1; transform: none } 16% { opacity: 1; transform: scale(.9) } 18%, 23% { opacity: 1; transform: none } 26%, 100% { opacity: 0 } }
+    @keyframes cmd { 0%, 16% { opacity: 0 } 16.1%, 96% { opacity: 1 } 99%, 100% { opacity: 0 } }
+    @keyframes l1 { 0%, 28% { opacity: 0 } 28.1%, 96% { opacity: 1 } 99%, 100% { opacity: 0 } }
+    @keyframes bar { 0%, 30% { transform: scaleX(0) } 38% { transform: scaleX(.45) } 43% { transform: scaleX(.6) } 50%, 100% { transform: none } }
+    @keyframes l2 { 0%, 52% { opacity: 0 } 52.1%, 96% { opacity: 1 } 99%, 100% { opacity: 0 } }
+    @keyframes l3 { 0%, 61% { opacity: 0 } 61.1%, 96% { opacity: 1 } 99%, 100% { opacity: 0 } }
+    @keyframes app { 0%, 64% { opacity: 0; transform: scale(.5) } 67% { opacity: 1; transform: scale(1.12) } 69%, 96% { opacity: 1; transform: none } 99%, 100% { opacity: 0 } }
+  </style>
+  <rect x=".5" y=".5" width="439" height="123" rx="10" fill="#17142b" stroke="#4a4575"/>
+  <path d="M1 25V11A10 10 0 0 1 11 1H429A10 10 0 0 1 439 11V25Z" fill="#2a2647"/>
+  <circle cx="15" cy="13" r="4.5" fill="#ff5f57"/><circle cx="30" cy="13" r="4.5" fill="#febc2e"/><circle cx="45" cy="13" r="4.5" fill="#28c840"/>
+  <text class="ui soft" x="220" y="17">Terminal</text>
+  <text x="14" y="46" fill="#a5b4fc" style="fill:#a5b4fc">$</text>
+  <rect class="cursor" x="29" y="35" width="7" height="14" fill="#e8e6f7"/>
+  <text class="cmd" x="29" y="46" textLength="376" lengthAdjust="spacingAndGlyphs">curl -fsSL https://typetotex.com/install.sh | bash</text>
+  <g class="l1">
+    <text class="soft" x="14" y="68" textLength="180" lengthAdjust="spacingAndGlyphs">Downloading TypeToTeX...</text>
+    <rect x="208" y="61" width="120" height="6" rx="3" fill="#39345f"/>
+    <rect class="bar" x="208" y="61" width="120" height="6" rx="3" fill="#a5b4fc"/>
+  </g>
+  <text class="l2 soft" x="14" y="89" textLength="225" lengthAdjust="spacingAndGlyphs">Installing to /Applications...</text>
+  <text class="l3" x="14" y="110" textLength="188" lengthAdjust="spacingAndGlyphs">Done. Opening TypeToTeX.</text>
+  <g class="key">
+    <rect x="376" y="61" width="48" height="26" rx="6" fill="#3b3666" stroke="#6d67a3"/>
+    <text class="ui" x="400" y="78.5" style="font-size:13px">⌘ V</text>
+  </g>
+  <g class="app"><g transform="translate(378 64)"><svg width="48" height="48" viewBox="0 0 256 256"><rect width="256" height="256" rx="56" fill="#1E1B4B"/><g stroke-linecap="round"><path d="M84 156H172" stroke="#818CF8" stroke-width="20"/><path d="M128 120V192" stroke="#1E1B4B" stroke-width="44" stroke-linecap="butt"/><path d="M128 96V204" stroke="#F8FAFC" stroke-width="28"/><path d="M60 86H196" stroke="#1E1B4B" stroke-width="44"/><path d="M60 86H196" stroke="#A5B4FC" stroke-width="28"/></g></svg></g></g>
+</svg>

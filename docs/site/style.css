@@ -53,6 +53,10 @@ nav img{width:34px;height:34px;border-radius:8px;box-shadow:0 0 0 1px #ffffff33}
 .ways .ext p{color:#ffdedb}
 .ways .get{margin-top:auto}
 .ways .get a{padding-inline:16px}
+.term{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px;margin-top:20px}
+.term>div{flex:1 1 380px;font-size:15px}
+.hero .term p{font-size:16px;margin:0 0 8px}
+.term pre{background:#2d2968;padding:10px 14px;margin:0 0 6px}
 .red{background:#2a0509;color:#fff5f3}
 .red p{max-width:72ch;color:#f3cfcd}
 .red .get{margin-top:24px}
