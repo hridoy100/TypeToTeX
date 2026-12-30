@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="#opening-typetotex-on-a-mac"><img src="docs/download/terminal.svg" alt="On a Mac, paste one line in Terminal to download, install and open TypeToTeX" width="400"></a><br>
+  <a href="#opening-typetotex-on-a-mac"><img src="docs/download/terminal.svg" alt="On a Mac, paste one line in Terminal to download, install and open TypeToTeX" width="420"></a><br>
   <sub>On a Mac, you can also install it with one line in Terminal. <a href="#opening-typetotex-on-a-mac">Copy the command</a></sub>
 </p>
 
