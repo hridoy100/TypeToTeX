@@ -69,7 +69,11 @@ winget install --id StrawberryPerl.StrawberryPerl --exact</code></pre>
 <p>Then open MiKTeX Console and set <strong>Install missing packages</strong> to <strong>Always</strong>, so packages your documents use are fetched for you.</p>
 
 <h2 id="mac">Mac</h2>
-<h3>Install the app</h3>
+<h3>Install the app with one line in Terminal</h3>
+<p>Paste this into Terminal and press Return:</p>
+<pre><code>curl -fsSL https://typetotex.com/install.sh | bash</code></pre>
+<p>It downloads the latest version, checks that the file is intact, puts TypeToTeX in Applications and opens it, without the macOS warning described below. Run it again any time to update. You can <a href="https://github.com/hridoy100/TypeToTeX/blob/main/docs/install.sh">read the script</a> first.</p>
+<h3>Or install it from the .dmg</h3>
 <ol class="steps"><li>Open <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.dmg">TypeToTeX.dmg</a> and drag TypeToTeX onto Applications.</li><li>Open TypeToTeX. When macOS says it could not verify the app, click <strong>Done</strong>. TypeToTeX isn’t signed with an Apple developer certificate yet.</li><li>Open <strong>System Settings › Privacy &amp; Security</strong>, scroll to Security, and click <strong>Open Anyway</strong>. From then on it opens normally.</li></ol>
 <img loading="lazy" src="../mac-install.png" width="2400" height="900" alt="Drag TypeToTeX to Applications, click Done on the Not Opened message, then click Open Anyway in Privacy and Security">
 <p>On macOS 14 or older, you can instead right-click the app, choose Open, then Open again. If macOS says TypeToTeX is damaged, run this in Terminal and open it again:</p>
