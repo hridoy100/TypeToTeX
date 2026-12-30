@@ -17,8 +17,12 @@
 
 <p align="center">
   <a href="#opening-typetotex-on-a-mac"><img src="docs/download/terminal.svg" alt="On a Mac, paste one line in Terminal to download, install and open TypeToTeX" width="420"></a><br>
-  <sub>On a Mac, you can also install it with one line in Terminal. <a href="#opening-typetotex-on-a-mac">Copy the command</a></sub>
+  <sub>On a Mac, you can also install it with one line in Terminal. <a href="#opening-typetotex-on-a-mac">What it does</a></sub>
 </p>
+
+```bash
+curl -fsSL https://typetotex.com/install.sh | bash
+```
 
 <p align="center"><a href="https://hridoy100.github.io/TypeToTeX/"><b>Website</b></a> · <a href="https://hridoy100.github.io/TypeToTeX/install/"><b>Install guide</b></a> · <a href="#chrome-extension"><b>Chrome setup</b></a></p>
 
