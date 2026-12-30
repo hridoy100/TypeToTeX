@@ -5,12 +5,16 @@
   </picture>
 </p>
 
+<p>
+  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/download/heading-dark.svg"><img src="docs/download/heading.svg" alt="Download TypeToTeX · Latest release" width="285"></picture></a>
+</p>
+
 <p align="center">
-  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.dmg"><img src="docs/download/macos.svg" alt="Download TypeToTeX for macOS (Apple Silicon and Intel)" width="154"></a>
-  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.exe"><img src="docs/download/windows.svg" alt="Download TypeToTeX for Windows" width="154"></a>
-  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.AppImage"><img src="docs/download/linux-appimage.svg" alt="Download TypeToTeX for Linux (AppImage)" width="154"></a>
-  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.deb"><img src="docs/download/linux-deb.svg" alt="Download TypeToTeX for Linux (.deb)" width="154"></a>
-  <a href="#chrome-extension"><img src="docs/download/chrome.svg" alt="Get TypeToTeX for Chrome (extension)" width="154"></a>
+  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.dmg"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/download/macos-dark.svg"><img src="docs/download/macos.svg" alt="Download the universal macOS DMG for Apple Silicon and Intel" width="160"></picture></a>
+  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/download/windows-dark.svg"><img src="docs/download/windows.svg" alt="Download the Windows x64 installer" width="160"></picture></a>
+  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.AppImage"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/download/linux-appimage-dark.svg"><img src="docs/download/linux-appimage.svg" alt="Download the Linux x64 AppImage" width="160"></picture></a>
+  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.deb"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/download/linux-deb-dark.svg"><img src="docs/download/linux-deb.svg" alt="Download the Debian and Ubuntu x64 DEB package" width="160"></picture></a>
+  <a href="#chrome-extension"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/download/chrome-dark.svg"><img src="docs/download/chrome.svg" alt="Set up the Chrome extension with the TypeToTeX app" width="160"></picture></a>
 </p>
 
 <p align="center"><a href="https://hridoy100.github.io/TypeToTeX/"><b>Website</b></a> · <a href="https://hridoy100.github.io/TypeToTeX/install/"><b>Install guide</b></a></p>
@@ -18,7 +22,6 @@
 <p align="center"><sub>Free for non-commercial use · No account · Works offline · <a href="#download">All downloads</a> · <a href="https://github.com/hridoy100/TypeToTeX/releases/latest">Release notes</a></sub></p>
 
 <p align="center">
-  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest"><img src="https://img.shields.io/github/v/release/hridoy100/TypeToTeX?style=for-the-badge&color=6D28D9&label=Release" alt="Latest release"></a>
   <a href="https://github.com/hridoy100/TypeToTeX/releases"><img src="https://img.shields.io/github/downloads/hridoy100/TypeToTeX/total?style=for-the-badge&color=047857&label=Downloads" alt="Total downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial-0369A1?style=for-the-badge" alt="PolyForm Noncommercial license"></a>
   <a href="https://github.com/hridoy100/TypeToTeX/stargazers"><img src="https://img.shields.io/github/stars/hridoy100/TypeToTeX?style=for-the-badge&color=3A3A48&label=Stars" alt="GitHub stars"></a>
