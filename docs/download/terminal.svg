@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="82" viewBox="0 0 420 82" role="img" aria-labelledby="title desc">
+  <title id="title">Install TypeToTeX on a Mac with one line in Terminal</title>
+  <desc id="desc">The command curl -fsSL https://typetotex.com/install.sh | bash is pasted into Terminal. After Return, TypeToTeX downloads and opens.</desc>
+  <style>
+    text { font: 12px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; fill: #e6e8f0; white-space: pre }
+    .name { font: 600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #a9a6c4; text-anchor: middle }
+    .key text { font: 600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; text-anchor: middle }
+    .key rect { fill: #37335c; stroke: #5d5790 }
+    .caret, .paste, .return, .load { opacity: 0 }
+    @media (prefers-reduced-motion: no-preference) {
+      .caret, .command, .paste, .return, .load, .bar, .done { animation: 7s linear infinite }
+      .caret { animation-name: caret }
+      .command { animation-name: command }
+      .paste { animation-name: paste }
+      .return { animation-name: return }
+      .load { animation-name: load }
+      .bar { animation-name: bar; transform-origin: 186px 0 }
+      .done { animation-name: done }
+    }
+    @keyframes caret { 0%, 5%, 10%, 17% { opacity: 1 } 5.1%, 9.9%, 17.1%, 100% { opacity: 0 } }
+    @keyframes command { 0%, 17% { opacity: 0 } 17.1%, 96% { opacity: 1 } 99%, 100% { opacity: 0 } }
+    @keyframes paste {
+      0%, 7% { opacity: 0; transform: none } 10%, 14% { opacity: 1; transform: none }
+      17% { opacity: 1; transform: translateY(2px) } 20% { opacity: 1; transform: none } 23%, 100% { opacity: 0; transform: none }
+    }
+    @keyframes return {
+      0%, 25% { opacity: 0; transform: none } 28%, 32% { opacity: 1; transform: none }
+      35% { opacity: 1; transform: translateY(2px) } 37% { opacity: 1; transform: none } 38%, 100% { opacity: 0; transform: none }
+    }
+    @keyframes load { 0%, 38% { opacity: 0 } 38.1%, 58% { opacity: 1 } 58.1%, 100% { opacity: 0 } }
+    @keyframes bar { 0%, 39% { transform: scaleX(0) } 56%, 100% { transform: scaleX(1) } }
+    @keyframes done { 0%, 58% { opacity: 0 } 58.1%, 96% { opacity: 1 } 99%, 100% { opacity: 0 } }
+  </style>
+  <rect x=".5" y=".5" width="419" height="81" rx="10" fill="#1b1830" stroke="#45406b"/>
+  <circle cx="15" cy="13" r="4" fill="#ff5f57"/><circle cx="28" cy="13" r="4" fill="#febc2e"/><circle cx="41" cy="13" r="4" fill="#28c840"/>
+  <text class="name" x="210" y="17">Mac Terminal</text>
+  <text x="14" y="43" style="fill:#a78bfa">$</text>
+  <rect class="caret" x="28" y="32" width="7" height="14" fill="#e6e8f0"/>
+  <text class="command" x="28" y="43" textLength="376" lengthAdjust="spacingAndGlyphs">curl -fsSL https://typetotex.com/install.sh | bash</text>
+  <g class="key paste"><rect x="28.5" y="54.5" width="22" height="18" rx="4"/><text x="39.5" y="67.5">⌘</text><rect x="54.5" y="54.5" width="22" height="18" rx="4"/><text x="65.5" y="67.5">V</text></g>
+  <g class="key return"><rect x="28.5" y="54.5" width="54" height="18" rx="4"/><text x="55.5" y="67.5">return</text></g>
+  <g class="load"><text x="28" y="67" textLength="150" lengthAdjust="spacingAndGlyphs">Downloading TypeToTeX</text>
+    <rect x="186" y="60" width="218" height="5" rx="2.5" fill="#37335c"/><rect class="bar" x="186" y="60" width="218" height="5" rx="2.5" fill="#a78bfa"/></g>
+  <text class="done" x="28" y="67" style="fill:#6ee7b7">Done. Opening TypeToTeX.</text>
+</svg>

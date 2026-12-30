@@ -15,6 +15,15 @@
   <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX-Chrome.zip"><img src="docs/download/chrome.svg" alt="Download the Chrome extension ZIP (requires the desktop app)" width="160"></a>
 </p>
 
+<p align="center">
+  <a href="#opening-typetotex-on-a-mac"><img src="docs/download/terminal.svg" alt="On a Mac, paste one line in Terminal to download, install and open TypeToTeX" width="420"></a><br>
+  <sub>On a Mac, you can also install it with one line in Terminal. <a href="#opening-typetotex-on-a-mac">What it does</a></sub>
+</p>
+
+```bash
+curl -fsSL https://typetotex.com/install.sh | bash
+```
+
 <p align="center"><a href="https://hridoy100.github.io/TypeToTeX/"><b>Website</b></a> · <a href="https://hridoy100.github.io/TypeToTeX/install/"><b>Install guide</b></a> · <a href="#chrome-extension"><b>Chrome setup</b></a></p>
 
 <p align="center"><sub>Free for non-commercial use · No account · Works offline · <a href="#download">All downloads</a> · <a href="https://github.com/hridoy100/TypeToTeX/releases/latest">Release notes</a></sub></p>

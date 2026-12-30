@@ -23,6 +23,11 @@ code,pre{font-family:var(--mono);font-size:.88em}
 code{overflow-wrap:anywhere}
 pre{overflow-x:auto;background:var(--tint);border-radius:8px;padding:14px 16px;margin:0 0 1.2em}
 pre code{overflow-wrap:normal}
+.cmd{display:flex;align-items:stretch;gap:8px;margin:0 0 1.2em}
+.cmd pre{flex:1;margin:0;scrollbar-width:none}
+.cmd button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:104px;min-height:44px;padding:6px 14px;border:0;border-radius:8px;background:#4338ca;color:#fff;font:inherit;font-size:15px;font-weight:650;line-height:1;cursor:pointer}
+.cmd button:hover{background:#3730a3}
+.cmd button:focus-visible{outline:3px solid #818cf8;outline-offset:3px}
 .band{padding:clamp(48px,7vw,96px) max(5vw,16px)}
 .in{max-width:1180px;margin:auto}
 .tint{background:var(--tint)}
@@ -53,6 +58,14 @@ nav img{width:34px;height:34px;border-radius:8px;box-shadow:0 0 0 1px #ffffff33}
 .ways .ext p{color:#ffdedb}
 .ways .get{margin-top:auto}
 .ways .get a{padding-inline:16px}
+.term{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px;margin-top:20px}
+.term>div{flex:1 1 min(520px,100%);font-size:15px}
+.hero .term p{font-size:16px;margin:0 0 8px}
+.term pre{background:#2d2968;padding:10px 14px;margin:0 0 6px}
+.term .cmd{margin:0 0 6px}
+.term .cmd pre{margin:0}
+.term .cmd button{background:#fff;color:#1e1b4b}
+.term .cmd button:hover{background:#c7d2fe}
 .red{background:#2a0509;color:#fff5f3}
 .red p{max-width:72ch;color:#f3cfcd}
 .red .get{margin-top:24px}
