@@ -142,7 +142,7 @@ Models make mistakes: read what they suggest before you keep it.
 | Your computer | Download | Notes |
 |---|---|---|
 | **Windows** 10 / 11 | [TypeToTeX.exe](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.exe) | If SmartScreen appears: [More info, then Run anyway](#opening-typetotex-on-windows) |
-| **Mac** (Apple Silicon or Intel) | [TypeToTeX.dmg](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.dmg) | macOS 11 or later. **First launch needs one extra step:** see [Opening TypeToTeX on a Mac](#opening-typetotex-on-a-mac) |
+| **Mac** (Apple Silicon or Intel) | [TypeToTeX.dmg](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.dmg) | macOS 11 or later. Or [install it with one line in Terminal](#opening-typetotex-on-a-mac), which skips the first-launch warning |
 | **Linux** x64 | [TypeToTeX.AppImage](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.AppImage) | Any distribution: [make it executable, then run](#opening-typetotex-on-linux) |
 | **Debian / Ubuntu** x64 | [TypeToTeX.deb](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.deb) | [`sudo apt install ./TypeToTeX.deb`](#opening-typetotex-on-linux) |
 | **Chrome**, Brave, Edge | [TypeToTeX-Chrome.zip](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX-Chrome.zip) | Needs the app above; see [Chrome extension](#chrome-extension) |
@@ -162,8 +162,24 @@ Setting up takes two steps: **install the app** for your system, then **install 
 
 ### Opening TypeToTeX on a Mac
 
+**With one line in Terminal.** Paste this into Terminal and press Return:
+
+```bash
+curl -fsSL https://typetotex.com/install.sh | bash
+```
+
+It downloads the latest version, checks that the file is intact, puts TypeToTeX in Applications and opens it, without the warning below. Run it again any time to update. You can [read the script](docs/install.sh) first.
+
+Some work and university networks block typetotex.com. The same script is also on GitHub:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/hridoy100/TypeToTeX/main/docs/install.sh | bash
+```
+
+**With the .dmg.**
+
 > [!IMPORTANT]
-> TypeToTeX isn't signed with an Apple developer certificate yet, so **macOS blocks it the first time you open it**. This is expected, and you only do it once.
+> TypeToTeX isn't signed with an Apple developer certificate yet, so **macOS blocks the downloaded .dmg version the first time you open it**. This is expected, and you only do this once.
 
 <p align="center"><img src="docs/mac-install.png" alt="Three steps: drag TypeToTeX to Applications; open it and click Done on the 'Not Opened' message; then in System Settings, Privacy and Security, click Open Anyway" width="900"></p>
 
