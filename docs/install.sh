@@ -6,7 +6,8 @@
 # It downloads TypeToTeX.dmg from the GitHub release, checks it, copies the app
 # to Applications and opens it. It never asks for your password: if you can't
 # write to /Applications, or TypeToTeX is already in the Applications folder in
-# your home folder, the app goes there. To choose another folder, put TYPETOTEX_DIR=/some/folder before "bash".
+# your home folder, the app goes there. To choose another folder, put
+# TYPETOTEX_DIR=/some/folder before "bash".
 
 set -euo pipefail
 
