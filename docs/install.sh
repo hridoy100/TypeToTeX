@@ -5,8 +5,8 @@
 #
 # It downloads TypeToTeX.dmg from the GitHub release, checks it, copies the app
 # to Applications and opens it. It never asks for your password: if you can't
-# write to /Applications, the app goes to the Applications folder in your home
-# folder. To choose another folder, put TYPETOTEX_DIR=/some/folder before "bash".
+# write to /Applications, or TypeToTeX is already in the Applications folder in
+# your home folder, the app goes there. To choose another folder, put TYPETOTEX_DIR=/some/folder before "bash".
 
 set -euo pipefail
 
@@ -35,7 +35,10 @@ main() {
   local dir="${TYPETOTEX_DIR:-}"
   if [ -z "$dir" ]; then
     dir="/Applications"
-    if [ ! -w "$dir" ]; then dir="$HOME/Applications"; fi
+    # Update a copy in the home folder instead of adding a second one.
+    if [ ! -w "$dir" ] || { [ ! -e "$dir/TypeToTeX.app" ] && [ -e "$HOME/Applications/TypeToTeX.app" ]; }; then
+      dir="$HOME/Applications"
+    fi
   fi
   mkdir -p "$dir" || fail "can't create $dir."
   dir=$(cd "$dir" && pwd -P)
@@ -88,7 +91,9 @@ main() {
 }
 
 stop_if_open() {
-  if ps -axww -o comm= | grep -Fxq "$1/Contents/MacOS/typetotex"; then
+  # Not grep -q: it stops reading at the first match, which makes ps fail, and
+  # with pipefail that looks like "not open".
+  if ps -axww -o comm= | grep -Fx "$1/Contents/MacOS/typetotex" > /dev/null; then
     fail "it is open. Save your work, quit TypeToTeX (and close its tab in Chrome, if you use it there), then run this again."
   fi
 }
