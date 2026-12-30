@@ -1,10 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="160" height="112" viewBox="0 0 160 112" role="img" aria-label="Download macOS Universal DMG" font-family="Helvetica Neue, -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif">
-  <title>Download macOS Universal DMG</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="112" viewBox="0 0 160 112" role="img" aria-label="Download macOS Universal DMG v2.3.1" font-family="Helvetica Neue, -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif">
+  <title>Download macOS Universal DMG v2.3.1</title>
   <style>
     @media (prefers-color-scheme: dark) {
       stop:first-child { stop-color: #34255b }
       stop:last-child { stop-color: #251e43 }
       .card { color: #c0a5ff }
+      .tag { fill: currentColor; opacity: .12 }
       text { fill: #f6f8fc }
     }
   </style>
@@ -12,6 +13,8 @@
   <g class="card" transform="translate(3 3)" color="#7044cd">
     <rect x=".5" y=".5" width="153" height="105" rx="13" fill="url(#g)" stroke="currentColor" stroke-opacity=".27"/>
     <g transform="translate(14 13) scale(1.125)" fill="currentColor"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></g>
+    <rect class="tag" x="56" y="17" width="50" height="20" rx="10" fill="#fff" opacity=".65"/>
+    <text x="81" y="31" text-anchor="middle" font-size="11.5" font-weight="600" fill="currentColor">v2.3.1</text>
     <path transform="translate(121 16) scale(.96)" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M10 2v10m-4-4 4 4 4-4M3 12v3.5A1.5 1.5 0 0 0 4.5 17h11a1.5 1.5 0 0 0 1.5-1.5V12"/>
     <text x="14" y="69" font-size="16" font-weight="700" letter-spacing="-.3" fill="#151b26">macOS</text>
     <text x="14" y="88" font-size="12.5" font-weight="500" fill="#141929" opacity=".78">Universal DMG</text>

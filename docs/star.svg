@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="56" viewBox="0 0 168 56" role="img" aria-labelledby="title desc">
+  <title id="title">Star TypeToTeX on GitHub</title>
+  <desc id="desc">A pointer selects Star. The star turns gold and a plus one appears. Use the Star button at the top of the repository to add your star.</desc>
+  <style>
+    text { font: 600 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; text-anchor: middle; }
+    .pointer, .burst, .after { opacity: 0 }
+    @media (prefers-reduced-motion: no-preference) {
+      .button, .star, .pointer, .burst, .before, .after {
+        animation: 5.5s ease-in-out infinite;
+      }
+      .button { animation-name: press; transform-origin: 84px 26px }
+      .star { animation-name: pop; transform-origin: 29px 26px }
+      .pointer { animation-name: click }
+      .burst { animation-name: sparkle; transform-origin: 29px 26px }
+      .before { animation-name: rollOut }
+      .after { animation-name: rollIn }
+    }
+    @keyframes click {
+      0%, 10%, 57%, 100% { opacity: 0; transform: translate(20px, 17px) }
+      19%, 44% { opacity: 1 }
+      27%, 35% { opacity: 1; transform: translate(0, 0) }
+      31% { opacity: 1; transform: translate(0, 2px) }
+    }
+    @keyframes press {
+      0%, 28%, 35%, 100% { transform: scale(1) }
+      31% { transform: scale(.965) }
+    }
+    @keyframes pop {
+      0%, 30%, 88%, 100% { fill: #282f39; stroke: #c1cbd7; transform: none }
+      32% { transform: scale(.78) rotate(-15deg) }
+      37% { fill: #ffcf57; stroke: #ffcf57; transform: scale(1.25) rotate(8deg) }
+      43%, 80% { fill: #f6c34a; stroke: #f6c34a; transform: none }
+    }
+    @keyframes sparkle {
+      0%, 32% { transform: scale(.45); opacity: 0 }
+      36% { opacity: 1 }
+      47%, 100% { transform: scale(1.15); opacity: 0 }
+    }
+    @keyframes rollOut {
+      0%, 30%, 88%, 100% { opacity: 1; transform: translateY(0) }
+      35%, 82% { opacity: 0; transform: translateY(-9px) }
+    }
+    @keyframes rollIn {
+      0%, 32%, 86%, 100% { opacity: 0; transform: translateY(9px) }
+      38%, 80% { opacity: 1; transform: translateY(0) }
+    }
+  </style>
+  <g class="button">
+    <rect x="3" y="6" width="162" height="40" rx="9" fill="#282f39" stroke="#505965"/>
+    <path d="M122 7v38" stroke="#505965"/>
+    <path class="star" d="M29 16l3.1 6.4 7.1 1-5.1 5 1.2 7-6.3-3.3-6.3 3.3 1.2-7-5.1-5 7.1-1z"
+      fill="#282f39" stroke="#c1cbd7" stroke-width="1.7" stroke-linejoin="round"/>
+    <g class="burst" stroke="#ffd76b" stroke-width="2" stroke-linecap="round">
+      <path d="M29 12V9 M40 15l2-2 M43 26h3 M40 37l2 2 M29 40v3 M18 37l-2 2 M15 26h-3 M18 15l-2-2"/>
+    </g>
+    <g class="before">
+      <text x="77" y="31.5" fill="#f6f8fa">Star</text>
+      <path d="M138 31l10-10m-9 0h9v9" fill="none" stroke="#c1cbd7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g class="after">
+      <text x="77" y="31.5" fill="#f6f8fa">Starred</text>
+      <text x="143" y="31.5" fill="#ffcf57">+1</text>
+    </g>
+  </g>
+  <path class="pointer" d="M108 30v19l5-5 4 8 4-2-4-8h7z" stroke="#11161e" stroke-width="1.6" stroke-linejoin="round" fill="#fff"/>
+</svg>
