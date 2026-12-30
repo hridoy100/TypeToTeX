@@ -170,6 +170,12 @@ curl -fsSL https://typetotex.com/install.sh | bash
 
 It downloads the latest version, checks that the file is intact, puts TypeToTeX in Applications and opens it, without the warning below. Run it again any time to update. You can [read the script](docs/install.sh) first.
 
+Some work and university networks block typetotex.com. The same script is also on GitHub:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/hridoy100/TypeToTeX/main/docs/install.sh | bash
+```
+
 **With the .dmg.**
 
 > [!IMPORTANT]
