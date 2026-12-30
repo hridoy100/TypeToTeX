@@ -25,6 +25,11 @@
   <a href="https://github.com/hridoy100/TypeToTeX/stargazers"><img src="https://img.shields.io/github/stars/hridoy100/TypeToTeX?style=for-the-badge&color=3A3A48&label=Stars" alt="GitHub stars"></a>
 </p>
 
+<p align="center">
+  Help other LaTeX users find TypeToTeX. &nbsp;
+  <a href="https://github.com/hridoy100/TypeToTeX#top"><img src="docs/star.svg" width="168" align="middle" alt="Star TypeToTeX on GitHub" title="Select Star at the top of the public repository"></a>
+</p>
+
 # TypeToTeX: a fast, offline LaTeX editor
 
 **TypeToTeX is a small LaTeX editor for Windows, macOS and Linux that runs on your own computer.** Write LaTeX on the left and see the PDF on the right. It compiles with the TeX distribution already on your machine (MiKTeX, TeX Live or MacTeX), so there's no account, no upload and no compile time limit, and it works without internet.
