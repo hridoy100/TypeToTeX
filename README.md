@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.svg">
-    <img src="docs/hero-light.svg" alt="TypeToTeX in six scenes: the PDF grows while you type, two people write in the same file, AI Fix corrects an error, the AI chat answers with links to the lines, the reading view turns pages, and themes colour the whole window" width="900">
+    <img src="docs/hero-light.svg" alt="TypeToTeX in seven scenes: the PDF grows while you type, two people write in the same file, AI Fix corrects an error, the AI chat answers with links to the lines and about a chart, the reading view turns pages, and themes colour the whole window" width="900">
   </picture>
 </p>
 
