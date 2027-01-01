@@ -5,6 +5,11 @@
   </picture>
 </p>
 
+<p align="center">
+  Help other LaTeX users find TypeToTeX. &nbsp;
+  <a href="https://github.com/hridoy100/TypeToTeX#top"><img src="docs/star.svg" width="168" align="middle" alt="Star TypeToTeX on GitHub" title="Select Star at the top of the public repository"></a>
+</p>
+
 <h3><a href="https://github.com/hridoy100/TypeToTeX/releases/latest">Download TypeToTeX &nbsp;<img src="docs/download/version.svg" alt="Latest release" align="middle"></a></h3>
 
 <p align="center">
@@ -32,11 +37,6 @@ curl -fsSL https://typetotex.com/install.sh | bash
   <a href="https://github.com/hridoy100/TypeToTeX/releases"><img src="https://img.shields.io/github/downloads/hridoy100/TypeToTeX/total?style=for-the-badge&color=047857&label=Downloads" alt="Total downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial-0369A1?style=for-the-badge" alt="PolyForm Noncommercial license"></a>
   <a href="https://github.com/hridoy100/TypeToTeX/stargazers"><img src="https://img.shields.io/github/stars/hridoy100/TypeToTeX?style=for-the-badge&color=3A3A48&label=Stars" alt="GitHub stars"></a>
-</p>
-
-<p align="center">
-  Help other LaTeX users find TypeToTeX. &nbsp;
-  <a href="https://github.com/hridoy100/TypeToTeX#top"><img src="docs/star.svg" width="168" align="middle" alt="Star TypeToTeX on GitHub" title="Select Star at the top of the public repository"></a>
 </p>
 
 # TypeToTeX: a fast, offline LaTeX editor
