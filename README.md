@@ -17,7 +17,7 @@
   <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.exe"><img src="docs/download/windows.svg" alt="Download the Windows x64 installer" width="160"></a>
   <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.AppImage"><img src="docs/download/linux-appimage.svg" alt="Download the Linux x64 AppImage" width="160"></a>
   <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.deb"><img src="docs/download/linux-deb.svg" alt="Download the Debian and Ubuntu x64 DEB package" width="160"></a>
-  <a href="https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX-Chrome.zip"><img src="docs/download/chrome.svg" alt="Download the Chrome extension ZIP (requires the desktop app)" width="160"></a>
+  <a href="https://github.com/hridoy100/TypeToTex-Web-Extension/releases/latest/download/TypeToTeX-Extension.zip"><img src="docs/download/chrome.svg" alt="Download the browser extension ZIP for Chrome, Edge and Brave (TeX included, no app needed)" width="160"></a>
 </p>
 
 <p align="center">
@@ -29,7 +29,7 @@
 curl -fsSL https://typetotex.com/install.sh | bash
 ```
 
-<p align="center"><a href="https://hridoy100.github.io/TypeToTeX/"><b>Website</b></a> · <a href="https://hridoy100.github.io/TypeToTeX/install/"><b>Install guide</b></a> · <a href="#chrome-extension"><b>Chrome setup</b></a></p>
+<p align="center"><a href="https://hridoy100.github.io/TypeToTeX/"><b>Website</b></a> · <a href="https://hridoy100.github.io/TypeToTeX/install/"><b>Install guide</b></a> · <a href="https://github.com/hridoy100/TypeToTex-Web-Extension"><b>Browser extension</b></a></p>
 
 <p align="center"><sub>Free for non-commercial use · No account · Works offline · <a href="#download">All downloads</a> · <a href="https://github.com/hridoy100/TypeToTeX/releases/latest">Release notes</a></sub></p>
 
@@ -76,7 +76,7 @@ https://github.com/user-attachments/assets/1aa8fc16-cea2-4fb6-8563-be529947e5dc
 - **History.** See every version of a shared project, who changed what in it, and bring back a file or the whole project.
 - **Share with roles.** Invite people by GitHub username as *Can edit*, *Can comment* or *Can view*, and see who is in which file.
 - **Drag and drop, or upload.** Drop files or folders from Finder or Explorer onto the file tree, or right-click a folder and pick Upload files or Upload folder. Drag inside the tree to move things. Changes made outside TypeToTeX (another editor, git) show up by themselves.
-- **Also in Chrome.** Prefer a browser tab? The [Chrome extension](#chrome-extension) is the same editor in Chrome, Brave or Edge. It compiles with your local TeX through the TypeToTeX app, so nothing is uploaded.
+- **Also in your browser.** Prefer a browser tab? [TypeToTeX for Browser](https://github.com/hridoy100/TypeToTex-Web-Extension) is a separate extension for Chrome, Edge and Brave with TeX built in, so it needs neither this app nor a TeX installation. [How they differ](#browser-extension).
 - **See your figures.** Click an image or PDF in the file tree to view it read-only, with zoom.
 - **Compile modes.** The arrow beside Compile picks what it runs: **Full** (every pass and the bibliography), **Fast** (one pass with images), **Draft** (one pass with images as boxes, the fastest for big documents) or **Current file only** (just the chapter you're editing, into its own PDF so the full one stays). The same menu has Compile when saving and Recompile from scratch.
 - **Starts you off.** New projects from Blank, Article, Thesis or Slides templates.
@@ -127,8 +127,6 @@ If the model you use for writing can't look at pictures, another one on your com
 
 With **Automatic**, TypeToTeX uses a built-in model you downloaded, or else Ollama or LM Studio if one is running with a model. You can also enter the address of another server on this computer that speaks OpenAI's protocol. On Intel Macs, use one of these or, where the window can use the graphics card (WebGPU), a smaller model that runs in the window. Addresses on other computers and Ollama's cloud models are never used.
 
-The Chrome extension uses the same built-in models through the app, and can also use Chrome's own.
-
 Models make mistakes: read what they suggest before you keep it.
 
 ## Screenshots
@@ -143,8 +141,6 @@ Models make mistakes: read what they suggest before you keep it.
 | TeX setup tells you what to install | Start from a template |
 | ![Welcome screen](docs/screenshots/welcome.png) | ![Settings](docs/screenshots/settings.png) |
 | Recent projects | Settings, per project and global |
-| ![TypeToTeX in a Chrome tab](docs/screenshots/chrome-extension.png) | |
-| The Chrome extension, compiling with local TeX | |
 
 ## Download
 
@@ -154,7 +150,7 @@ Models make mistakes: read what they suggest before you keep it.
 | **Mac** (Apple Silicon or Intel) | [TypeToTeX.dmg](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.dmg) | macOS 11 or later. Or [install it with one line in Terminal](#opening-typetotex-on-a-mac), which skips the first-launch warning |
 | **Linux** x64 | [TypeToTeX.AppImage](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.AppImage) | Any distribution: [make it executable, then run](#opening-typetotex-on-linux) |
 | **Debian / Ubuntu** x64 | [TypeToTeX.deb](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX.deb) | [`sudo apt install ./TypeToTeX.deb`](#opening-typetotex-on-linux) |
-| **Chrome**, Brave, Edge | [TypeToTeX-Chrome.zip](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX-Chrome.zip) | Needs the app above; see [Chrome extension](#chrome-extension) |
+| **Chrome**, Brave, Edge | [TypeToTeX-Extension.zip](https://github.com/hridoy100/TypeToTex-Web-Extension/releases/latest/download/TypeToTeX-Extension.zip) | The separate [browser extension](#browser-extension). TeX is built in; it doesn't need the app |
 
 Setting up takes two steps: **install the app** for your system, then **install TeX** once. Every version is listed under [Releases](https://github.com/hridoy100/TypeToTeX/releases).
 
@@ -278,21 +274,17 @@ sudo pacman -S texlive-basic texlive-latexextra texlive-binextra
 
 Then restart TypeToTeX. It finds TeX on its own, including TinyTeX and TeX Live in your home folder.
 
-### Chrome extension
+<a name="chrome-extension"></a>
 
-Prefer working in a browser tab? TypeToTeX also runs as a Chrome extension (Chrome, Brave and Edge). It is the same editor; compiling and your files go through the TypeToTeX app, which Chrome starts in the background, so your local TeX does the work and nothing is uploaded.
+### Browser extension
 
-> [!NOTE]
-> The extension needs the **TypeToTeX app** installed and opened once, and **TeX** installed (see above).
+Prefer working in a browser tab? [TypeToTeX for Browser](https://github.com/hridoy100/TypeToTex-Web-Extension) is a separate extension for Chrome, Edge and Brave. TeX is built in, so you don't need this app or a TeX installation. It can also compile projects in a supported online LaTeX editor.
 
-<p align="center"><img src="docs/chrome-install.png" alt="Four steps: open the app once; unzip TypeToTeX-Chrome.zip; at chrome://extensions turn on Developer mode and click Load unpacked; click the TypeToTeX toolbar button" width="900"></p>
+[Download TypeToTeX-Extension.zip](https://github.com/hridoy100/TypeToTex-Web-Extension/releases/latest/download/TypeToTeX-Extension.zip) and follow its [install steps](https://github.com/hridoy100/TypeToTex-Web-Extension#install).
 
-1. Install the TypeToTeX app above and open it once. It registers itself with your browsers; no admin rights needed.
-2. Download [TypeToTeX-Chrome.zip](https://github.com/hridoy100/TypeToTeX/releases/latest/download/TypeToTeX-Chrome.zip) and unzip it.
-3. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the unzipped folder.
-4. Click the TypeToTeX button in the toolbar. It opens in a tab.
+Use this app instead if you need LuaLaTeX, Biber, GitHub sync, or writing and reviewing with co-authors. The browser extension doesn't have these yet.
 
-If the tab says TypeToTeX isn't connected, open the app once more (for example after moving it to another folder) and reload the tab.
+Already using the older TypeToTeX-Chrome.zip? It keeps working with the app, but it gets no new versions.
 
 ## Shortcuts
 
